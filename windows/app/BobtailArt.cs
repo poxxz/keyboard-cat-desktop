@@ -8,7 +8,7 @@ internal static class BobtailArt
     private const double BodyWidth = .92;
     private const double BodyTop = 118;
     private static readonly Geometry Head = Shape("M -42,-21 C -45,-30 -47,-49 -46,-61 Q -45,-71 -40,-68 C -33,-65 -22,-50 -16,-44 Q -1,-47 13,-43 C 22,-50 32,-62 40,-65 Q 48,-70 48,-60 Q 49,-37 44,-21 C 49,-6 43,8 33,16 Q 21,25 10,31 Q 1,35 -11,31 C -19,27 -26,23 -33,19 C -46,11 -49,-4 -42,-21 Z");
-    private static readonly Geometry Body = Shape("M -30,-4 C -34,18 -44,39 -49,64 C -56,88 -54,103 -49,110 C -49,120 -38,124 -30,116 C -14,119 13,119 32,115 C 42,123 53,117 50,106 C 56,95 56,81 52,63 C 47,40 36,13 30,-4 Z");
+    private static readonly Geometry Body = Shape("M -28,-2 C -34,18 -44,39 -49,64 C -56,88 -54,103 -49,110 C -49,120 -38,124 -30,116 C -14,119 13,119 32,115 C 42,123 53,117 50,106 C 56,95 56,81 52,63 C 47,40 36,14 28,-2 C 24,-14 13,-17 0,-17 C -13,-17 -24,-14 -28,-2 Z");
     private static readonly Geometry Tail = Shape("M -4,3 C -9,-7 -3,-16 5,-17 Q 7,-25 13,-22 Q 19,-27 20,-22 C 33,-25 37,-12 32,-8 Q 36,-2 30,0 Q 28,7 20,7 Q 8,12 -4,3 Z");
     private static readonly Geometry Eye = Shape("M -12,1.2 C -11,-4.8 -6.9,-9 0,-9 Q 8,-9.1 12,-3 C 12,3.1 8,8.5 1,9 Q -8,9.4 -12,1.2 Z");
     private static readonly Geometry ClosedEye = Shape("M -11,0 Q -1,6 12,-1");
@@ -303,8 +303,11 @@ internal static class BobtailArt
         dc.Pop();
         dc.Pop();
 
-        double torsoShear = 0.285 * lean - 0.12 * lift;
-        double torsoOffset = -233 * 0.285 * lean + 108 * 0.12 * lift;
+        double nuzzleLean = -mood.PetNuzzleX * 0.10 * happy;
+        double bodyLean = lean + nuzzleLean;
+        double reachLean = Math.Max(0, bodyLean);
+        double torsoShear = 0.285 * bodyLean - 0.12 * lift;
+        double torsoOffset = -233 * 0.285 * bodyLean + 108 * 0.12 * lift;
         dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
         dc.PushTransform(new TranslateTransform(214,BodyTop + bodyYShift));
         dc.PushTransform(new ScaleTransform(BodyWidth * sxScale, syScale));
@@ -322,11 +325,11 @@ internal static class BobtailArt
         bool groomLeftFront = groom > 0.08 && groomSide < 0;
         bool groomRightFront = groom > 0.08 && groomSide > 0;
         double rSy = BodyTop + bodyYShift + 17.0 * syScale;
-        double lSy = BodyTop + bodyYShift + (17.0 - 5.0 * lean) * syScale;
-        double rShear = (rSy - 233.0) * 0.285 * lean;
-        double lShear = (lSy - 233.0) * 0.285 * lean;
+        double lSy = BodyTop + bodyYShift + (17.0 - 5.0 * reachLean) * syScale;
+        double rShear = (rSy - 233.0) * 0.285 * bodyLean;
+        double lShear = (lSy - 233.0) * 0.285 * bodyLean;
         Point rShoulder = new Point(214+22*BodyWidth*sxScale+rShear, rSy);
-        Point lShoulder = new Point(214-(22*BodyWidth*sxScale+2.5*lean)+lShear, lSy);
+        Point lShoulder = new Point(214-(22*BodyWidth*sxScale+2.5*reachLean)+lShear, lSy);
         if (!groomRightFront) DrawArm(dc,rShoulder,rightPaw,1,rightActivity,pawRaised);
         if (!groomLeftFront) DrawArm(dc,lShoulder,leftPaw,-1,leftActivity,pawRaised);
 
@@ -334,14 +337,14 @@ internal static class BobtailArt
         double twitchR = CatArt.Limit(mood.EarTwitchR, 0, 1) * (1 - sleep) * (1 - lift);
         double breathFreq = sleep > 0.5 ? 1.15 : 1.7;
         double breathAmp = sleep > 0.5 ? 1.6 : 0.6;
-        double nuzzleX = mood.PetNuzzleX * 4.5 * happy;
-        double nuzzleY = mood.PetNuzzleY * 2.5 * happy - 1.5 * happy + 2.2 * impatient;
+        double nuzzleX = mood.PetNuzzleX * 3.2 * happy;
+        double nuzzleY = mood.PetNuzzleY * 1.5 * happy + 1.0 * happy + 2.2 * impatient;
         double shakeX = impatient > 0.02 ? Math.Sin(time * 26.0) * 1.9 * impatient : 0;
         double hx = 214 - 32.8*lean + 2.5*gazeX*(1 - sleep) - 2.0*sleep + nuzzleX + shakeX - 9.5*lift + groomSide * 4.2 * groom;
         double hyNorm = BodyTop - 2 + 2*gazeY + Math.Sin(time*breathFreq)*breathAmp + 12.0*crouch + nuzzleY + 4.5*lift
             + (6.5 + 3.2 * groomLick) * groom - Math.Max(twitchL, twitchR) * 1.6;
         double hy = hyNorm + (186 + Math.Sin(time*1.15)*1.8 - hyNorm)*sleep;
-        double rot = (3.2 + 2.8*gazeX - 2.4*lean + mood.PetNuzzleX * 6.5 * happy + Math.Sin(time * 5.2) * 2.6 * happy + Math.Sin(time * 22.0) * 2.8 * impatient
+        double rot = (3.2 + 2.8*gazeX - 2.4*lean + mood.PetNuzzleX * 5.2 * happy + Math.Sin(time * 5.2) * 2.2 * happy + Math.Sin(time * 22.0) * 2.8 * impatient
             + groomSide * (8.5 + 3.5 * groomLick) * groom + (twitchR - twitchL) * 3.8)*(1 - sleep)*(1 - lift)
             - 8.5*sleep - 10.5*lift - mood.DragSwing * 0.15 * lift;
         double browAnger = Math.Max(mood.Anger, impatient * 0.92) * (1 - lift);

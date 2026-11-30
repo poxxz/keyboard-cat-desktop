@@ -499,18 +499,21 @@ internal static class CustomSkinArt
         double syScale = 1.0 - 0.45 * sleep - 0.10 * crouch + 0.025 * happy * Math.Sin(t * 5.0) + 0.075 * lift;
         double sxScale = (1.0 + 0.04 * sleep + 0.04 * crouch + 0.02 * happy - 0.065 * lift) * baseWidthFactor;
 
+        double nuzzleLean = -mood.PetNuzzleX * 0.10 * happy;
+        double bodyLean = lean + nuzzleLean;
+
         // 1. Tail & optional back wings (AngelWings / DevilWings)
         DrawTail(dc, skin, fluffy, t, mood, happy, impatient, sleep, crouch, lift);
         if (skin.Data.Accessory == SkinAccessory.AngelWings || skin.Data.Accessory == SkinAccessory.DevilWings)
         {
             double wingY = 152.0 + 28.0 * sleep + 8.0 * crouch + 4.0 * lift;
-            double wingX = 214.0 - 16.0 * lean - 4.0 * lift;
+            double wingX = 214.0 - 16.0 * bodyLean - 4.0 * lift;
             DrawBackWings(dc, skin, t, wingX, wingY, baseWidthFactor * (1.0 - 0.14 * sleep), happy + lift * 0.6);
         }
 
         // 2. Torso
-        double torsoShear = lean * 0.282 - lift * 0.13;
-        double torsoOffset = -233 * lean * 0.282 + 108 * lift * 0.13;
+        double torsoShear = bodyLean * 0.282 - lift * 0.13;
+        double torsoOffset = -233 * bodyLean * 0.282 + 108 * lift * 0.13;
         if (fluffy)
         {
             double bodyYShift = (1.0 - syScale) * (235.0 - TabbyArt.BodyTop);
@@ -554,8 +557,8 @@ internal static class CustomSkinArt
         double groomLick = CatArt.Limit(mood.GroomLick, 0, 1) * groom;
         bool groomLeftFront = groom > 0.08 && groomSide < 0;
         bool groomRightFront = groom > 0.08 && groomSide > 0;
-        if (!groomRightFront) DrawArm(dc, skin, false, rightPaw, lean, rightActivity, pawRaised, sxScale, syScale);
-        if (!groomLeftFront) DrawArm(dc, skin, true, leftPaw, lean, leftActivity, pawRaised, sxScale, syScale);
+        if (!groomRightFront) DrawArm(dc, skin, false, rightPaw, bodyLean, rightActivity, pawRaised, sxScale, syScale);
+        if (!groomLeftFront) DrawArm(dc, skin, true, leftPaw, bodyLean, leftActivity, pawRaised, sxScale, syScale);
 
         // Fluffy chest ruff sits over upper arms when selected on fluffy base.
         if (fluffy && (skin.Data.BellyStyle == SkinBellyStyle.Ruff || skin.Data.BellyStyle == SkinBellyStyle.FullBelly))
@@ -573,14 +576,14 @@ internal static class CustomSkinArt
         // 5. Head
         double twitchL = CatArt.Limit(mood.EarTwitchL, 0, 1) * (1 - sleep) * (1 - lift);
         double twitchR = CatArt.Limit(mood.EarTwitchR, 0, 1) * (1 - sleep) * (1 - lift);
-        double nuzzleX = mood.PetNuzzleX * 4.5 * happy;
-        double nuzzleY = mood.PetNuzzleY * 2.5 * happy - 1.5 * happy + 2.2 * impatient;
+        double nuzzleX = mood.PetNuzzleX * 3.2 * happy;
+        double nuzzleY = mood.PetNuzzleY * 1.5 * happy + 1.0 * happy + 2.2 * impatient;
         double shakeX = impatient > 0.02 ? Math.Sin(t * 26.0) * 1.9 * impatient : 0;
         double hx = 214 - (fluffy ? 33.5 : 36.8) * lean + gx * 3.2 * (1 - sleep) - 2.0 * sleep + nuzzleX + shakeX - 9.5 * lift + groomSide * 4.2 * groom;
         double hyNorm = (fluffy ? TabbyArt.BodyTop - 2 : 86) + breath + gy * 2.0 + lean * 1.4 + 12.0 * crouch + nuzzleY + 5.0 * lift
             + (6.5 + 3.2 * groomLick) * groom - Math.Max(twitchL, twitchR) * 1.6;
         double hy = hyNorm + ((fluffy ? 186 : 180) + breath - hyNorm) * sleep;
-        double hrot = (gx * 2.8 - lean * 2.4 + mood.PetNuzzleX * 6.5 * happy + Math.Sin(t * 5.2) * 2.6 * happy + Math.Sin(t * 22.0) * 2.8 * impatient
+        double hrot = (gx * 2.8 - lean * 2.4 + mood.PetNuzzleX * 5.2 * happy + Math.Sin(t * 5.2) * 2.2 * happy + Math.Sin(t * 22.0) * 2.8 * impatient
             + groomSide * (8.5 + 3.5 * groomLick) * groom + (twitchR - twitchL) * 3.8) * (1 - sleep) * (1 - lift)
             - 8.5 * sleep - 10.5 * lift - mood.DragSwing * 0.15 * lift;
         double browAnger = Math.Max(mood.Anger, impatient * 0.92) * (1 - lift);
@@ -613,8 +616,8 @@ internal static class CustomSkinArt
         dc.Pop();
         dc.Pop();
 
-        if (groomRightFront) DrawArm(dc, skin, false, rightPaw, lean, rightActivity, pawRaised, sxScale, syScale);
-        if (groomLeftFront) DrawArm(dc, skin, true, leftPaw, lean, leftActivity, pawRaised, sxScale, syScale);
+        if (groomRightFront) DrawArm(dc, skin, false, rightPaw, bodyLean, rightActivity, pawRaised, sxScale, syScale);
+        if (groomLeftFront) DrawArm(dc, skin, true, leftPaw, bodyLean, leftActivity, pawRaised, sxScale, syScale);
         if (groomLick > .04)
         {
             dc.PushTransform(new TranslateTransform(hx, hy));

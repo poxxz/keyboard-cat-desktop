@@ -15,7 +15,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("键盘小黑猫")]
 [assembly: AssemblyDescription("会跟着键盘和鼠标一起动的小黑猫桌宠")]
-[assembly: AssemblyVersion("1.8.2.0")]
+[assembly: AssemblyVersion("1.8.3.0")]
 internal static class Program
 {
     [STAThread]
@@ -502,39 +502,124 @@ internal sealed class PetWindow : Window
                 ExitApp = delegate { Close(); }
             });
             if (pendingUpdate != null) settingsWindow.NotifyUpdateAvailable(pendingUpdate);
+            settingsWindow.SizeChanged += delegate
+            {
+                if (settingsWindow != null && settingsWindow.IsVisible)
+                    ClampSettingsWindow(ScreenForSettingsWindow());
+            };
         }
         settingsWindow.SyncFromState();
         if (tabIndex.HasValue) settingsWindow.OpenTab(tabIndex.Value);
         if (anchorToPet || !settingsWindow.IsVisible)
         {
-            double w = settingsWindow.Width;
-            double h = settingsWindow.ActualHeight > 120 ? settingsWindow.ActualHeight : 576;
-            if (anchorToPet)
-            {
-                Point petCenterDip = new Point(Left + Width * 0.5, Top + Height * 0.5);
-                Point petCenterDev = source.CompositionTarget.TransformToDevice.Transform(petCenterDip);
-                Rect area = LogicalArea(Forms.Screen.FromPoint(new Drawing.Point((int)petCenterDev.X, (int)petCenterDev.Y)).WorkingArea);
-                double x;
-                if (Left - w + 10 >= area.Left + 8) x = Left - w + 10;
-                else if (Left + Width - 10 + w <= area.Right - 8) x = Left + Width - 10;
-                else x = petCenterDip.X - w * 0.5;
-                double y = petCenterDip.Y - h * 0.5;
-                settingsWindow.Left = Math.Max(area.Left + 8, Math.Min(area.Right - w - 8, x));
-                settingsWindow.Top = Math.Max(area.Top + 8, Math.Min(area.Bottom - h - 8, y));
-            }
-            else
-            {
-                Point curDip = CursorInDips();
-                Rect area = LogicalArea(Forms.Screen.FromPoint(Forms.Cursor.Position).WorkingArea);
-                double x = curDip.X - w * 0.5;
-                double y = curDip.Y - h - 14;
-                if (y < area.Top + 8) y = curDip.Y + 14;
-                settingsWindow.Left = Math.Max(area.Left + 8, Math.Min(area.Right - w - 8, x));
-                settingsWindow.Top = Math.Max(area.Top + 8, Math.Min(area.Bottom - h - 8, y));
-            }
-            if (!settingsWindow.IsVisible) settingsWindow.Show();
+            PositionSettingsWindow(anchorToPet);
+        }
+        else
+        {
+            ClampSettingsWindow(ScreenForSettingsWindow());
         }
         settingsWindow.Activate();
+    }
+    private Rect LogicalAreaFor(Drawing.Rectangle r, Visual target)
+    {
+        PresentationSource ps = target != null ? PresentationSource.FromVisual(target) : null;
+        if (ps == null || ps.CompositionTarget == null) ps = source;
+        if (ps == null || ps.CompositionTarget == null)
+            return new Rect(r.Left, r.Top, r.Width, r.Height);
+        Matrix transform = ps.CompositionTarget.TransformFromDevice;
+        return new Rect(transform.Transform(new Point(r.Left, r.Top)), transform.Transform(new Point(r.Right, r.Bottom)));
+    }
+    private Rect SettingsSafeArea(Forms.Screen screen, Visual target)
+    {
+        Rect area = LogicalAreaFor(screen.WorkingArea, target);
+        double bottomSafe = 16.0;
+        // If the Windows taskbar is set to auto-hide (WorkingArea == Bounds),
+        // still reserve a safe bottom strip so a popping taskbar never obscures controls.
+        if (screen.WorkingArea == screen.Bounds) bottomSafe = 52.0;
+        double left = area.Left + 8.0;
+        double top = area.Top + 8.0;
+        double width = Math.Max(320.0, area.Width - 16.0);
+        double height = Math.Max(360.0, area.Height - 8.0 - bottomSafe);
+        return new Rect(left, top, width, height);
+    }
+    private Forms.Screen ScreenForSettingsWindow()
+    {
+        if (settingsWindow == null || !Preferences.Finite(settingsWindow.Left) || !Preferences.Finite(settingsWindow.Top))
+            return Forms.Screen.PrimaryScreen;
+        PresentationSource ps = PresentationSource.FromVisual(settingsWindow) ?? source;
+        if (ps == null || ps.CompositionTarget == null) return Forms.Screen.PrimaryScreen;
+        double w = settingsWindow.ActualWidth > 120 ? settingsWindow.ActualWidth : settingsWindow.Width;
+        double h = settingsWindow.ActualHeight > 120 ? settingsWindow.ActualHeight : 650.0;
+        Point dev = ps.CompositionTarget.TransformToDevice.Transform(
+            new Point(settingsWindow.Left + w * 0.5, settingsWindow.Top + h * 0.5));
+        return Forms.Screen.FromPoint(new Drawing.Point((int)dev.X, (int)dev.Y));
+    }
+    private void ClampSettingsWindow(Forms.Screen screen)
+    {
+        if (settingsWindow == null) return;
+        Rect safe = SettingsSafeArea(screen, settingsWindow);
+        settingsWindow.MaxHeight = safe.Height;
+        double w = settingsWindow.ActualWidth > 120 ? settingsWindow.ActualWidth : settingsWindow.Width;
+        double h = settingsWindow.ActualHeight > 120 ? settingsWindow.ActualHeight : Math.Min(650.0, safe.Height);
+        if (h > safe.Height) h = safe.Height;
+        double left = settingsWindow.Left;
+        double top = settingsWindow.Top;
+        if (!Preferences.Finite(left)) left = safe.Left + (safe.Width - w) * 0.5;
+        if (!Preferences.Finite(top)) top = safe.Top + (safe.Height - h) * 0.5;
+        settingsWindow.Left = Math.Max(safe.Left, Math.Min(safe.Right - w, left));
+        settingsWindow.Top = Math.Max(safe.Top, Math.Min(safe.Bottom - h, top));
+    }
+    private void PositionSettingsWindow(bool anchorToPet)
+    {
+        Point petCenterDip = new Point(Left + Width * 0.5, Top + Height * 0.5);
+        Forms.Screen screen;
+        if (anchorToPet)
+        {
+            Point petCenterDev = source.CompositionTarget.TransformToDevice.Transform(petCenterDip);
+            screen = Forms.Screen.FromPoint(new Drawing.Point((int)petCenterDev.X, (int)petCenterDev.Y));
+        }
+        else
+        {
+            screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
+        }
+
+        // Pass 1: estimate bounds before Show() so the window appears close to its final spot.
+        Rect safe = SettingsSafeArea(screen, settingsWindow);
+        settingsWindow.MaxHeight = safe.Height;
+        double w = settingsWindow.ActualWidth > 120 ? settingsWindow.ActualWidth : settingsWindow.Width;
+        double h = settingsWindow.ActualHeight > 120 ? settingsWindow.ActualHeight : Math.Min(650.0, safe.Height);
+        ApplyAnchoredSettingsCoords(safe, anchorToPet, petCenterDip, w, h);
+
+        if (!settingsWindow.IsVisible) settingsWindow.Show();
+        settingsWindow.UpdateLayout();
+
+        // Pass 2: re-clamp using the exact realized height and monitor DPI after layout.
+        Rect finalSafe = SettingsSafeArea(screen, settingsWindow);
+        settingsWindow.MaxHeight = finalSafe.Height;
+        double actualW = settingsWindow.ActualWidth > 120 ? settingsWindow.ActualWidth : settingsWindow.Width;
+        double actualH = settingsWindow.ActualHeight > 120 ? settingsWindow.ActualHeight : h;
+        if (actualH > finalSafe.Height) actualH = finalSafe.Height;
+        ApplyAnchoredSettingsCoords(finalSafe, anchorToPet, petCenterDip, actualW, actualH);
+    }
+    private void ApplyAnchoredSettingsCoords(Rect safe, bool anchorToPet, Point petCenterDip, double w, double h)
+    {
+        double x, y;
+        if (anchorToPet)
+        {
+            if (Left - w + 10 >= safe.Left) x = Left - w + 10;
+            else if (Left + Width - 10 + w <= safe.Right) x = Left + Width - 10;
+            else x = petCenterDip.X - w * 0.5;
+            y = petCenterDip.Y - h * 0.5;
+        }
+        else
+        {
+            Point curDip = CursorInDips();
+            x = curDip.X - w * 0.5;
+            y = curDip.Y - h - 14;
+            if (y < safe.Top) y = curDip.Y + 14;
+        }
+        settingsWindow.Left = Math.Max(safe.Left, Math.Min(safe.Right - w, x));
+        settingsWindow.Top = Math.Max(safe.Top, Math.Min(safe.Bottom - h, y));
     }
     private void BuildMenu(object sender, CancelEventArgs e)
     {

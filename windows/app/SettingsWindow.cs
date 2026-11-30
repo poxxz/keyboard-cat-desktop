@@ -329,8 +329,14 @@ internal sealed partial class SettingsWindow : Window
         tabPanels.Add(BuildInteractionTab());
         tabPanels.Add(BuildSystemTab());
         for (int i = 0; i < tabPanels.Count; ++i) contentHost.Children.Add(tabPanels[i]);
-        Grid.SetColumn(contentHost, 1);
-        body.Children.Add(contentHost);
+        ScrollViewer contentScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = contentHost
+        };
+        Grid.SetColumn(contentScroll, 1);
+        body.Children.Add(contentScroll);
 
         shell.Children.Add(body);
         frame.Child = shell;

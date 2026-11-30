@@ -14,10 +14,10 @@ internal static class TabbyArt
                  "Q 50,17 51,19 Q 49,21 44,20 C 39,24 34,25 28,27 Q 23,32 11,32 Q 3,36 -5,35 " +
                  "Q -16,34 -23,30 Q -34,29 -41,25 Q -46,25 -50,24 Q -48,21 -48,20 Q -54,19 -56,18 " +
                  "Q -53,15 -52,13 Q -57,14 -58,12 C -56,8 -54,6 -53,2 Q -56,3 -57,2 Q -53,-7 -49,-13 Q -47,-19 -41,-24 Z");
-    internal static readonly Geometry Body = Shape("M -29,-5 C -35,8 -41,21 -46,34 Q -49,39 -50,46 L -48,45 Q -54,59 -55,72 " +
+    internal static readonly Geometry Body = Shape("M -27,-3 C -34,9 -41,21 -46,34 Q -49,39 -50,46 L -48,45 Q -54,59 -55,72 " +
                  "C -56,91 -53,105 -48,113 Q -49,120 -42,122 Q -35,123 -30,117 C -11,121 13,122 32,117 " +
                  "Q 37,123 45,120 Q 50,118 49,112 C 55,103 56,92 55,78 Q 54,62 49,48 L 51,50 Q 48,36 44,29 " +
-                 "Q 38,12 29,-5 Z");
+                 "Q 38,12 27,-3 C 23,-15 13,-18 0,-18 C -13,-18 -23,-15 -27,-3 Z");
     internal static readonly Geometry Tail = Shape("M -8,-3 C 8,9 27,2 33,-9 C 38,-18 34,-27 40,-38 L 42,-35 Q 47,-53 57,-59 L 56,-54 Q 68,-64 74,-58 Q 81,-52 76,-43 L 79,-44 C 82,-24 67,-4 43,6 C 23,15 6,14 -8,8 Z");
     private static readonly Geometry Eye = Shape("M -12,1.2 C -11,-4.8 -6.9,-9 0,-9 Q 8,-9.1 12,-3 C 12,3.1 8,8.5 1,9 Q -8,9.4 -12,1.2 Z");
     private static readonly Geometry ClosedEye = Shape("M -11,0 Q -1,6 12,-1");
@@ -460,7 +460,11 @@ internal static class TabbyArt
         dc.Pop();
         dc.Pop();
 
-        PushBodyPose(dc,lean - 0.42 * lift,sxScale,syScale,bodyYShift);
+        double nuzzleLean = -mood.PetNuzzleX * 0.10 * happy;
+        double bodyLean = lean + nuzzleLean;
+        double reachLean = Math.Max(0, bodyLean);
+
+        PushBodyPose(dc,bodyLean - 0.42 * lift,sxScale,syScale,bodyYShift);
         dc.DrawDrawing(BodyCoat);
         dc.Pop();
         dc.Pop();
@@ -475,16 +479,16 @@ internal static class TabbyArt
         bool groomLeftFront = groom > 0.08 && groomSide < 0;
         bool groomRightFront = groom > 0.08 && groomSide > 0;
         double rSy = BodyTop + bodyYShift + 17.0 * syScale;
-        double lSy = BodyTop + bodyYShift + (17.0 - 5.0 * lean) * syScale;
-        double rShear = (rSy - 233.0) * 0.285 * lean;
-        double lShear = (lSy - 233.0) * 0.285 * lean;
+        double lSy = BodyTop + bodyYShift + (17.0 - 5.0 * reachLean) * syScale;
+        double rShear = (rSy - 233.0) * 0.285 * bodyLean;
+        double lShear = (lSy - 233.0) * 0.285 * bodyLean;
         Point rShoulder = new Point(214+22*BodyWidth*sxScale+rShear, rSy);
-        Point lShoulder = new Point(214-(22*BodyWidth*sxScale+2.5*lean)+lShear, lSy);
+        Point lShoulder = new Point(214-(22*BodyWidth*sxScale+2.5*reachLean)+lShear, lSy);
         if (!groomRightFront) DrawArm(dc,rShoulder,rightPaw,1,rightActivity,pawRaised);
         if (!groomLeftFront) DrawArm(dc,lShoulder,leftPaw,-1,leftActivity,pawRaised);
 
         // This front ruff overlaps the upper arm stripes, and tucks slightly inward during sleep.
-        PushBodyPose(dc,lean - 0.42 * lift,sxScale * (1.0 - 0.22 * sleep),syScale,bodyYShift);
+        PushBodyPose(dc,bodyLean - 0.42 * lift,sxScale * (1.0 - 0.22 * sleep),syScale,bodyYShift);
         dc.DrawGeometry(RuffFur,null,Ruff);
         dc.Pop();
         dc.Pop();
@@ -494,14 +498,14 @@ internal static class TabbyArt
         double twitchR = CatArt.Limit(mood.EarTwitchR, 0, 1) * (1 - sleep) * (1 - lift);
         double breathFreq = sleep > 0.5 ? 1.15 : 1.7;
         double breathAmp = sleep > 0.5 ? 1.6 : 0.6;
-        double nuzzleX = mood.PetNuzzleX * 4.5 * happy;
-        double nuzzleY = mood.PetNuzzleY * 2.5 * happy - 1.5 * happy + 2.2 * impatient;
+        double nuzzleX = mood.PetNuzzleX * 3.2 * happy;
+        double nuzzleY = mood.PetNuzzleY * 1.5 * happy + 1.0 * happy + 2.2 * impatient;
         double shakeX = impatient > 0.02 ? Math.Sin(time * 26.0) * 1.9 * impatient : 0;
         double hx = 214 - 33.5*lean + 2.5*gazeX*(1 - sleep) - 2.0*sleep + nuzzleX + shakeX - 9.5*lift + groomSide * 4.2 * groom;
         double hyNorm = BodyTop - 2 + 2*gazeY + Math.Sin(time*breathFreq)*breathAmp + 12.0*crouch + nuzzleY + 4.5*lift
             + (6.5 + 3.2 * groomLick) * groom - Math.Max(twitchL, twitchR) * 1.6;
         double hy = hyNorm + (186 + Math.Sin(time*1.15)*1.8 - hyNorm)*sleep;
-        double rot = (-2.25 + 2.8*gazeX - 2.4*lean + mood.PetNuzzleX * 6.5 * happy + Math.Sin(time * 5.2) * 2.6 * happy + Math.Sin(time * 22.0) * 2.8 * impatient
+        double rot = (-2.25 + 2.8*gazeX - 2.4*lean + mood.PetNuzzleX * 5.2 * happy + Math.Sin(time * 5.2) * 2.2 * happy + Math.Sin(time * 22.0) * 2.8 * impatient
             + groomSide * (8.5 + 3.5 * groomLick) * groom + (twitchR - twitchL) * 3.8)*(1 - sleep)*(1 - lift)
             - 8.5*sleep - 10.5*lift - mood.DragSwing * 0.15 * lift;
         double browAnger = Math.Max(mood.Anger, impatient * 0.92) * (1 - lift);

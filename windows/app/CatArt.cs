@@ -54,11 +54,12 @@ public static partial class CatArt
     private static readonly Pen PawLight = Stroke(Ink(92,89,91), 0.95);
 
     internal static readonly Geometry Body = Shape(
-        "M 175,102 C 175,121 173,140 168,156 C 163,173 157,195 160,210 " +
+        "M 179,106 C 177,122 173,140 168,156 C 163,173 157,195 160,210 " +
         "C 161,219 163,225 167,228 C 165,234 169,239 175,239 " +
         "C 181,239 185,235 186,231 C 199,234 223,235 240,230 " +
         "C 241,235 245,238 251,238 C 258,238 262,232 260,227 " +
-        "C 267,218 269,201 267,185 C 264,159 253,130 251,103 Z");
+        "C 267,218 269,201 267,185 C 264,159 253,130 246,106 " +
+        "C 242,91 229,84 213,84 C 197,84 183,91 179,106 Z");
 
     internal static readonly Geometry Head = Shape(
         "M -45,-21 C -45,-32 -43,-52 -39,-59 C -37,-63 -34,-63 -31,-61 " +
@@ -152,10 +153,11 @@ public static partial class CatArt
     internal static Point ShoulderPoint(bool left, double lean, double sxScale, double syScale)
     {
         double side = left ? -1 : 1;
-        double rawSy = 136.0 - (left ? 10.0 * lean : 0.0);
+        double reachLean = Math.Max(0, lean);
+        double rawSy = 136.0 - (left ? 10.0 * reachLean : 0.0);
         double sy = 235.0 + (rawSy - 235.0) * syScale;
         double sxShear = (sy - 233.0) * 0.282 * lean;
-        return new Point(214.0 + side * (23.5 * sxScale + (left ? 3.2 * lean : 0.0)) + sxShear, sy);
+        return new Point(214.0 + side * (23.5 * sxScale + (left ? 3.2 * reachLean : 0.0)) + sxShear, sy);
     }
 
     internal static void ComputeArmControls(Point a, Point paw, double side, double raised, out Point b, out Point c)
@@ -301,8 +303,10 @@ public static partial class CatArt
         Brush bodyBrush = siamese ? Siamese.BodyFur : silver ? SilverShaded.BodyFur : coffee ? Coffee.BodyFur : ginger ? Ginger.BodyFur : Fur;
 
         // Keep the hips planted while the chest follows the outstretched mouse paw, and gently curve 3/4 sideways when lifted by the nape.
-        double torsoShear = lean * 0.282 - lift * 0.13;
-        double torsoShearOffset = -233 * lean * 0.282 + 108 * lift * 0.13;
+        double nuzzleLean = -mood.PetNuzzleX * 0.10 * happy;
+        double bodyLean = lean + nuzzleLean;
+        double torsoShear = bodyLean * 0.282 - lift * 0.13;
+        double torsoShearOffset = -233 * bodyLean * 0.282 + 108 * lift * 0.13;
         dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoShearOffset, 0));
         dc.PushTransform(new TranslateTransform(214, 235));
         dc.PushTransform(new ScaleTransform(sxScale, syScale));
@@ -340,25 +344,25 @@ public static partial class CatArt
         bool groomRightFront = groom > 0.08 && groomSide > 0;
         if (styled)
         {
-            if (!groomRightFront) ArmStyled(dc,false,rightPaw,lean,rightActivity,style,pawRaised,sxScale,syScale);
-            if (!groomLeftFront) ArmStyled(dc,true,leftPaw,lean,leftActivity,style,pawRaised,sxScale,syScale);
+            if (!groomRightFront) ArmStyled(dc,false,rightPaw,bodyLean,rightActivity,style,pawRaised,sxScale,syScale);
+            if (!groomLeftFront) ArmStyled(dc,true,leftPaw,bodyLean,leftActivity,style,pawRaised,sxScale,syScale);
         }
         else
         {
-            if (!groomRightFront) Arm(dc,false,rightPaw,lean,rightActivity,ginger,pawRaised,sxScale,syScale);
-            if (!groomLeftFront) Arm(dc,true,leftPaw,lean,leftActivity,ginger,pawRaised,sxScale,syScale);
+            if (!groomRightFront) Arm(dc,false,rightPaw,bodyLean,rightActivity,ginger,pawRaised,sxScale,syScale);
+            if (!groomLeftFront) Arm(dc,true,leftPaw,bodyLean,leftActivity,ginger,pawRaised,sxScale,syScale);
         }
 
         double twitchL = Limit(mood.EarTwitchL, 0, 1) * (1 - sleep) * (1 - lift);
         double twitchR = Limit(mood.EarTwitchR, 0, 1) * (1 - sleep) * (1 - lift);
-        double nuzzleX = mood.PetNuzzleX * 4.5 * happy;
-        double nuzzleY = mood.PetNuzzleY * 2.5 * happy - 1.5 * happy + 2.2 * impatient;
+        double nuzzleX = mood.PetNuzzleX * 3.2 * happy;
+        double nuzzleY = mood.PetNuzzleY * 1.5 * happy + 1.0 * happy + 2.2 * impatient;
         double shakeX = impatient > 0.02 ? Math.Sin(t * 26.0) * 1.9 * impatient : 0;
         double hx = 214 - 36.8*lean + gx*3.2*(1 - sleep) - 2.0*sleep + nuzzleX + shakeX - 9.5*lift + groomSide * 4.2 * groom;
         double hyNorm = 86 + breath + gy*2.0 + lean*1.4 + 12.0*crouch + nuzzleY + 5.0*lift
             + (6.5 + 3.2 * groomLick) * groom - Math.Max(twitchL, twitchR) * 1.6;
         double hy = hyNorm + (180 + breath - hyNorm) * sleep;
-        double hrot = (gx*2.8 - lean*2.4 + mood.PetNuzzleX * 6.5 * happy + Math.Sin(t * 5.2) * 2.6 * happy + Math.Sin(t * 22.0) * 2.8 * impatient
+        double hrot = (gx*2.8 - lean*2.4 + mood.PetNuzzleX * 5.2 * happy + Math.Sin(t * 5.2) * 2.2 * happy + Math.Sin(t * 22.0) * 2.8 * impatient
             + groomSide * (8.5 + 3.5 * groomLick) * groom + (twitchR - twitchL) * 3.8)*(1 - sleep)*(1 - lift)
             - 8.5*sleep - 10.5*lift - mood.DragSwing * 0.15 * lift;
         double browAnger = Math.Max(mood.Anger, impatient * 0.92) * (1 - lift);
@@ -382,13 +386,13 @@ public static partial class CatArt
 
         if (styled)
         {
-            if (groomRightFront) ArmStyled(dc,false,rightPaw,lean,rightActivity,style,pawRaised,sxScale,syScale);
-            if (groomLeftFront) ArmStyled(dc,true,leftPaw,lean,leftActivity,style,pawRaised,sxScale,syScale);
+            if (groomRightFront) ArmStyled(dc,false,rightPaw,bodyLean,rightActivity,style,pawRaised,sxScale,syScale);
+            if (groomLeftFront) ArmStyled(dc,true,leftPaw,bodyLean,leftActivity,style,pawRaised,sxScale,syScale);
         }
         else
         {
-            if (groomRightFront) Arm(dc,false,rightPaw,lean,rightActivity,ginger,pawRaised,sxScale,syScale);
-            if (groomLeftFront) Arm(dc,true,leftPaw,lean,leftActivity,ginger,pawRaised,sxScale,syScale);
+            if (groomRightFront) Arm(dc,false,rightPaw,bodyLean,rightActivity,ginger,pawRaised,sxScale,syScale);
+            if (groomLeftFront) Arm(dc,true,leftPaw,bodyLean,leftActivity,ginger,pawRaised,sxScale,syScale);
         }
         if (groomLick > .04)
         {
