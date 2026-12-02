@@ -632,8 +632,29 @@ internal sealed partial class SettingsWindow : Window
         };
     }
 
-    private static DockPanel MakeSectionHeader(string title, string hint)
+    private static UIElement MakeSectionHeader(string title, string hint)
     {
+        if (!string.IsNullOrEmpty(hint) && (title.Length + hint.Length > 24))
+        {
+            StackPanel stack = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            stack.Children.Add(new TextBlock
+            {
+                Text = title,
+                FontSize = 12.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = TextPrimary
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = hint,
+                FontSize = 11,
+                Foreground = TextSecondary,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 16,
+                Margin = new Thickness(0, 3, 0, 0)
+            });
+            return stack;
+        }
         DockPanel row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         TextBlock left = new TextBlock
         {

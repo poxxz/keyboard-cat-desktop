@@ -17,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("键盘小黑猫")]
 [assembly: AssemblyDescription("会跟着键盘和鼠标一起动的小黑猫桌宠")]
-[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyVersion("1.9.1.0")]
 internal static class Program
 {
     [STAThread]
@@ -82,6 +82,7 @@ internal sealed class PetWindow : Window
     private readonly Dictionary<string, DateTime> appToastCooldown = new Dictionary<string, DateTime>();
     private SettingsWindow settingsWindow;
     private SpeechBubbleWindow bubbleWindow;
+    private WhatsNewWindow whatsNewWindow;
     private UpdateManager.CheckResult pendingUpdate;
     private IntPtr hwnd, inputBuffer;
     private Drawing.Rectangle cursorMonitor;
@@ -220,6 +221,18 @@ internal sealed class PetWindow : Window
         else DockToCorner();
         timer.Start();
         if (settings.AutoCheckUpdate) StartBackgroundUpdateCheck();
+        if (!string.Equals(settings.LastSeenReleaseNotesVersion, WhatsNewWindow.ReleaseNotesId, StringComparison.Ordinal))
+        {
+            settings.LastSeenReleaseNotesVersion = WhatsNewWindow.ReleaseNotesId;
+            Save();
+            DispatcherTimer introTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(850) };
+            introTimer.Tick += delegate
+            {
+                introTimer.Stop();
+                if (!disposed) ShowWhatsNew();
+            };
+            introTimer.Start();
+        }
     }
 
     private void StartBackgroundUpdateCheck()
@@ -1149,6 +1162,46 @@ internal sealed class PetWindow : Window
         settingsWindow.Left = Math.Max(safe.Left, Math.Min(safe.Right - w, x));
         settingsWindow.Top = Math.Max(safe.Top, Math.Min(safe.Bottom - h, y));
     }
+    private void ShowWhatsNew()
+    {
+        if (disposed) return;
+        if (whatsNewWindow != null && whatsNewWindow.IsVisible)
+        {
+            whatsNewWindow.Activate();
+            return;
+        }
+        WhatsNewWindow w = new WhatsNewWindow(delegate
+        {
+            Reveal();
+            OpenSettings(3, true);
+        });
+        whatsNewWindow = w;
+        w.Closed += delegate { if (whatsNewWindow == w) whatsNewWindow = null; };
+        Point petCenterDip = new Point(Left + Width * 0.5, Top + Height * 0.5);
+        Forms.Screen screen = Forms.Screen.PrimaryScreen;
+        if (source != null && source.CompositionTarget != null)
+        {
+            Point petCenterDev = source.CompositionTarget.TransformToDevice.Transform(petCenterDip);
+            screen = Forms.Screen.FromPoint(new Drawing.Point((int)petCenterDev.X, (int)petCenterDev.Y));
+        }
+        Rect safe = SettingsSafeArea(screen, w);
+        w.MaxHeight = safe.Height;
+        w.MaxWidth = Math.Max(420.0, safe.Width);
+        double estW = Math.Min(w.Width, w.MaxWidth);
+        double estH = Math.Min(560.0, safe.Height);
+        w.Left = safe.Left + Math.Max(0, (safe.Width - estW) * 0.5);
+        w.Top = safe.Top + Math.Max(0, (safe.Height - estH) * 0.5);
+        w.Show();
+        w.UpdateLayout();
+        Rect finalSafe = SettingsSafeArea(screen, w);
+        w.MaxHeight = finalSafe.Height;
+        double actualW = w.ActualWidth > 120 ? w.ActualWidth : estW;
+        double actualH = w.ActualHeight > 120 ? w.ActualHeight : estH;
+        if (actualH > finalSafe.Height) actualH = finalSafe.Height;
+        w.Left = Math.Max(finalSafe.Left, Math.Min(finalSafe.Right - actualW, finalSafe.Left + (finalSafe.Width - actualW) * 0.5));
+        w.Top = Math.Max(finalSafe.Top, Math.Min(finalSafe.Bottom - actualH, finalSafe.Top + (finalSafe.Height - actualH) * 0.5));
+        w.Activate();
+    }
     private void BuildMenu(object sender, CancelEventArgs e)
     {
         menuOpen = true;
@@ -1156,6 +1209,7 @@ internal sealed class PetWindow : Window
         var openItem = Item("打开设置…", false, delegate { OpenSettings(null, false); });
         openItem.Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
         menu.Items.Add(openItem);
+        menu.Items.Add(Item("更新说明与使用简图", false, delegate { ShowWhatsNew(); }));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Item("回到屏幕右下角", false, delegate { DockToCorner(); Reveal(); Save(); }));
         menu.Items.Add(Item(IsVisible ? "暂时隐藏" : "显示小猫", false, delegate
@@ -1169,6 +1223,12 @@ internal sealed class PetWindow : Window
     {
         disposed = true;
         timer.Stop(); Save();
+        if (whatsNewWindow != null)
+        {
+            WhatsNewWindow wn = whatsNewWindow;
+            whatsNewWindow = null;
+            try { wn.Close(); } catch (Exception) { }
+        }
         if (settingsWindow != null)
         {
             SettingsWindow w = settingsWindow;

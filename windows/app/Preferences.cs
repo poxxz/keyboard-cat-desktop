@@ -17,6 +17,7 @@ internal sealed class Preferences
     public string LastLunchDate = "";
     public string LastDinnerDate = "";
     public int BreakReminderMinutes = 45;
+    public string LastSeenReleaseNotesVersion = "";
     public CatStyle Cat = CatStyle.Wednesday;
     public string CustomSkinId = "";
     public KeyboardStyle Keyboard = KeyboardStyle.Classic;
@@ -62,6 +63,7 @@ internal sealed class Preferences
                 p.LastDinnerDate = ((string)root.Attribute("lastDinnerDate") ?? "").Trim();
                 int brk = (int?)root.Attribute("breakReminderMinutes") ?? 45;
                 p.BreakReminderMinutes = Math.Max(0, Math.Min(180, brk));
+                p.LastSeenReleaseNotesVersion = ((string)root.Attribute("lastSeenReleaseNotesVersion") ?? "").Trim();
                 p.Cat = ReadStyle(root, "catStyle", p.Cat);
                 if (p.Cat == CatStyle.Black) p.Cat = CatStyle.Wednesday;
                 p.CustomSkinId = ((string)root.Attribute("customSkinId") ?? "").Trim();
@@ -118,6 +120,7 @@ internal sealed class Preferences
                 new XAttribute("lastLunchDate", LastLunchDate ?? ""),
                 new XAttribute("lastDinnerDate", LastDinnerDate ?? ""),
                 new XAttribute("breakReminderMinutes", BreakReminderMinutes),
+                new XAttribute("lastSeenReleaseNotesVersion", LastSeenReleaseNotesVersion ?? ""),
                 new XAttribute("catStyle", Cat), new XAttribute("customSkinId", CustomSkinId ?? ""),
                 new XAttribute("keyboard", Keyboard), new XAttribute("mouse", Mouse),
                 new XAttribute("gamepad", Gamepad), new XAttribute("gamepadMode", Mode));
