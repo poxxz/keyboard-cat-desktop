@@ -9,6 +9,14 @@ internal sealed class Preferences
     public double X = double.NaN, Y = double.NaN, Scale = 1.0;
     public bool Labels = true, ClickThrough = false, OnTop = true, PasswordMode = true, AutoCheckUpdate = true;
     public int IdleMinutes = 5;
+    public bool ContextInteraction = true, MusicInteraction = true, VideoInteraction = true, AppInteraction = true;
+    public bool MealReminder = true;
+    public string LunchTime = "11:45";
+    public string DinnerTime = "17:45";
+    public string CustomMealText = "";
+    public string LastLunchDate = "";
+    public string LastDinnerDate = "";
+    public int BreakReminderMinutes = 45;
     public CatStyle Cat = CatStyle.Wednesday;
     public string CustomSkinId = "";
     public KeyboardStyle Keyboard = KeyboardStyle.Classic;
@@ -41,6 +49,19 @@ internal sealed class Preferences
                 p.AutoCheckUpdate = (bool?)root.Attribute("autoCheckUpdate") ?? true;
                 int idle = (int?)root.Attribute("idleMinutes") ?? 5;
                 p.IdleMinutes = Math.Max(0, Math.Min(60, idle));
+                p.ContextInteraction = (bool?)root.Attribute("contextInteraction") ?? true;
+                p.MusicInteraction = (bool?)root.Attribute("musicInteraction") ?? true;
+                p.VideoInteraction = (bool?)root.Attribute("videoInteraction") ?? true;
+                p.AppInteraction = (bool?)root.Attribute("appInteraction") ?? true;
+                p.MealReminder = (bool?)root.Attribute("mealReminder") ?? true;
+                p.LunchTime = NormalizeTime((string)root.Attribute("lunchTime"), "11:45");
+                p.DinnerTime = NormalizeTime((string)root.Attribute("dinnerTime"), "17:45");
+                p.CustomMealText = ((string)root.Attribute("customMealText") ?? "").Trim();
+                if (p.CustomMealText.Length > 48) p.CustomMealText = p.CustomMealText.Substring(0, 48);
+                p.LastLunchDate = ((string)root.Attribute("lastLunchDate") ?? "").Trim();
+                p.LastDinnerDate = ((string)root.Attribute("lastDinnerDate") ?? "").Trim();
+                int brk = (int?)root.Attribute("breakReminderMinutes") ?? 45;
+                p.BreakReminderMinutes = Math.Max(0, Math.Min(180, brk));
                 p.Cat = ReadStyle(root, "catStyle", p.Cat);
                 if (p.Cat == CatStyle.Black) p.Cat = CatStyle.Wednesday;
                 p.CustomSkinId = ((string)root.Attribute("customSkinId") ?? "").Trim();
@@ -52,6 +73,22 @@ internal sealed class Preferences
         }
         catch (Exception) { return new Preferences(); }
         return p;
+    }
+    public static string NormalizeTime(string raw, string fallback)
+    {
+        int h, m;
+        if (TryParseHourMinute(raw, out h, out m))
+            return string.Format(CultureInfo.InvariantCulture, "{0:00}:{1:00}", h, m);
+        return fallback;
+    }
+    public static bool TryParseHourMinute(string raw, out int hour, out int minute)
+    {
+        hour = 0; minute = 0;
+        if (string.IsNullOrEmpty(raw)) return false;
+        string[] parts = raw.Trim().Split(':');
+        if (parts.Length != 2) return false;
+        if (!int.TryParse(parts[0], out hour) || !int.TryParse(parts[1], out minute)) return false;
+        return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
     }
     public static bool Finite(double number) { return !double.IsInfinity(number) && !double.IsNaN(number); }
     private static T ReadStyle<T>(XElement settings, string attribute, T fallback) where T : struct
@@ -70,6 +107,17 @@ internal sealed class Preferences
                 new XAttribute("clickThrough", ClickThrough), new XAttribute("onTop", OnTop),
                 new XAttribute("passwordMode", PasswordMode), new XAttribute("autoCheckUpdate", AutoCheckUpdate),
                 new XAttribute("idleMinutes", IdleMinutes),
+                new XAttribute("contextInteraction", ContextInteraction),
+                new XAttribute("musicInteraction", MusicInteraction),
+                new XAttribute("videoInteraction", VideoInteraction),
+                new XAttribute("appInteraction", AppInteraction),
+                new XAttribute("mealReminder", MealReminder),
+                new XAttribute("lunchTime", LunchTime ?? "11:45"),
+                new XAttribute("dinnerTime", DinnerTime ?? "17:45"),
+                new XAttribute("customMealText", CustomMealText ?? ""),
+                new XAttribute("lastLunchDate", LastLunchDate ?? ""),
+                new XAttribute("lastDinnerDate", LastDinnerDate ?? ""),
+                new XAttribute("breakReminderMinutes", BreakReminderMinutes),
                 new XAttribute("catStyle", Cat), new XAttribute("customSkinId", CustomSkinId ?? ""),
                 new XAttribute("keyboard", Keyboard), new XAttribute("mouse", Mouse),
                 new XAttribute("gamepad", Gamepad), new XAttribute("gamepadMode", Mode));

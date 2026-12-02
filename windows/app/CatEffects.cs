@@ -20,8 +20,36 @@ public struct CatMood
     public double Groom;
     public double GroomLick;
     public double GroomSide;
+    public double GroomWash;
     public double EarTwitchL;
     public double EarTwitchR;
+    // Extended natural cat idle behaviors
+    public double Yawn;
+    public double SlowBlink;
+    public double Knead;
+    public double KneadPhase;
+    public double CatLoaf;
+    public double Stretch;
+    public double StretchQuiver;
+    public double PushLean;
+    public double HeadTiltDeg;
+    // Real-time PC context & wellness interactions
+    public double MusicHeadphones;
+    public double MusicSpeaker;
+    public double AudioBeat;
+    public double VideoPopcorn;
+    public double PopcornMunch;
+    public double ClaudeMode;
+    public double WorkBuddyMode;
+    public double AiMode;
+    public double CodingMode;
+    public double MeetingMode;
+    public double GamingMode;
+    public double CreativeDesignMode;
+    public double EngineeringCadMode;
+    public double MealReminder;
+    public double HydrateReminder;
+    public double CelebrateHeart;
 }
 
 public static partial class CatArt

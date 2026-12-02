@@ -46,6 +46,26 @@ internal sealed partial class SettingsWindow : Window
         public Action TogglePetVisible;
         public Action DockToCorner;
         public Action ExitApp;
+        public Func<bool> GetContextInteraction;
+        public Action<bool> SetContextInteraction;
+        public Func<bool> GetMusicInteraction;
+        public Action<bool> SetMusicInteraction;
+        public Func<bool> GetVideoInteraction;
+        public Action<bool> SetVideoInteraction;
+        public Func<bool> GetAppInteraction;
+        public Action<bool> SetAppInteraction;
+        public Func<bool> GetMealReminder;
+        public Action<bool> SetMealReminder;
+        public Func<string> GetLunchTime;
+        public Action<string> SetLunchTime;
+        public Func<string> GetDinnerTime;
+        public Action<string> SetDinnerTime;
+        public Func<string> GetCustomMealText;
+        public Action<string> SetCustomMealText;
+        public Func<int> GetBreakReminderMinutes;
+        public Action<int> SetBreakReminderMinutes;
+        public Func<string> GetLiveContextStatus;
+        public Action<ContextPreviewKind> TriggerContextPreview;
     }
 
     private sealed class SelectableCard
@@ -327,6 +347,7 @@ internal sealed partial class SettingsWindow : Window
         tabPanels.Add(BuildAppearanceTab());
         tabPanels.Add(BuildWorkshopTab());
         tabPanels.Add(BuildInteractionTab());
+        tabPanels.Add(BuildContextTab());
         tabPanels.Add(BuildSystemTab());
         for (int i = 0; i < tabPanels.Count; ++i) contentHost.Children.Add(tabPanels[i]);
         ScrollViewer contentScroll = new ScrollViewer
@@ -458,7 +479,7 @@ internal sealed partial class SettingsWindow : Window
         DockPanel layout = new DockPanel { LastChildFill = false };
 
         StackPanel navStack = new StackPanel();
-        string[] labels = { "外观装扮", "皮肤工坊", "互动模式", "系统窗口" };
+        string[] labels = { "外观装扮", "皮肤工坊", "互动模式", "场景互动", "系统窗口" };
         string[] iconPaths =
         {
             // Cat head silhouette
@@ -467,6 +488,8 @@ internal sealed partial class SettingsWindow : Window
             "M 12.6,3.2 L 6.6,9.2 C 5.8,9.1 4.9,9.5 4.5,10.4 C 4.2,11.1 3.7,11.8 2.8,12.1 C 4.3,13.2 6.6,12.8 7.4,11.4 C 7.7,10.9 7.8,10.3 7.7,9.8 L 13.4,4.0 C 13.7,3.7 13.7,3.2 13.4,2.9 C 13.1,2.6 12.9,2.9 12.6,3.2 Z M 3.5,4.2 L 4.7,4.2 M 4.1,3.6 L 4.1,4.8",
             // Gamepad outline
             "M 5.5,4.5 L 10.5,4.5 A 3.5,3.5 0 0 1 10.5,11.5 L 5.5,11.5 A 3.5,3.5 0 0 1 5.5,4.5 Z M 5.5,6.8 L 5.5,9.2 M 4.3,8 L 6.7,8",
+            // Smart context starburst icon
+            "M 8,2.2 L 9.4,6.6 L 13.8,8 L 9.4,9.4 L 8,13.8 L 6.6,9.4 L 2.2,8 L 6.6,6.6 Z",
             // System sliders
             "M 3,4.5 L 13,4.5 M 3,8 L 13,8 M 3,11.5 L 13,11.5"
         };
@@ -502,7 +525,7 @@ internal sealed partial class SettingsWindow : Window
             DockPanel.SetDock(sp, Dock.Left);
             row.Children.Add(sp);
 
-            if (i == 3)
+            if (i == 4)
             {
                 updateNavDot = new Ellipse
                 {
@@ -1105,7 +1128,7 @@ internal sealed partial class SettingsWindow : Window
 
         // Idle time
         StackPanel idleSec = new StackPanel();
-        idleSec.Children.Add(MakeSectionHeader("闲置互动时间", "无操作超时后随机趴睡、捉虫、舔毛或抖耳朵"));
+        idleSec.Children.Add(MakeSectionHeader("闲置互动时间", "短停手偶发哈欠/慢眨眼/歪头盯空气；超时后随机趴睡、洗脸、踩奶、揣手手、伸懒腰、捉虫、玩毛线球或手欠推水杯"));
         idleSec.Children.Add(MakeSegmentBar(
             idleSegs,
             new[] { "1 分钟", "3 分钟", "5 分钟", "10 分钟", "关闭" },
@@ -1582,6 +1605,7 @@ internal sealed partial class SettingsWindow : Window
             startupToggle.SetValue(StartupManager.IsEnabled());
             if (cb.GetPetVisible != null && hideBtnText != null)
                 hideBtnText.Text = cb.GetPetVisible() ? "暂时隐藏小猫" : "显示小猫";
+            SyncContextTabFromState();
         }
         finally
         {

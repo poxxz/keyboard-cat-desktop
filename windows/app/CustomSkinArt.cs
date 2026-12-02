@@ -495,26 +495,49 @@ internal static class CustomSkinArt
         double breath = Math.Sin(t * (sleep > 0.5 ? 1.15 : 1.7)) * (sleep > 0.5 ? 1.7 : 0.72);
         double angerBreath = 0.5 + 0.5 * Math.Sin(t * 6.8);
 
+        double yawn = CatArt.Limit(mood.Yawn, 0, 1) * (1 - sleep) * (1 - lift);
+        double knead = CatArt.Limit(mood.Knead, 0, 1) * (1 - sleep) * (1 - lift);
+        double loaf = CatArt.Limit(mood.CatLoaf, 0, 1) * (1 - sleep) * (1 - lift);
+        double stretch = CatArt.Limit(mood.Stretch, 0, 1) * (1 - sleep) * (1 - lift);
+        double musicActive = Math.Max(mood.MusicHeadphones, mood.MusicSpeaker) * (1 - sleep) * (1 - lift);
+
         double baseWidthFactor = chubby ? 1.07 : 1.0;
-        double syScale = 1.0 - 0.45 * sleep - 0.10 * crouch + 0.025 * happy * Math.Sin(t * 5.0) + 0.075 * lift;
-        double sxScale = (1.0 + 0.04 * sleep + 0.04 * crouch + 0.02 * happy - 0.065 * lift) * baseWidthFactor;
+        double syScale = 1.0 - 0.45 * sleep - 0.10 * crouch + 0.025 * happy * Math.Sin(t * 5.0) + 0.075 * lift
+            + 0.045 * yawn - 0.18 * loaf + 0.025 * knead * Math.Sin(mood.KneadPhase * 2.0);
+        double sxScale = (1.0 + 0.04 * sleep + 0.04 * crouch + 0.02 * happy - 0.065 * lift
+            + 0.035 * yawn + 0.14 * loaf) * baseWidthFactor;
 
         double nuzzleLean = -mood.PetNuzzleX * 0.10 * happy;
-        double bodyLean = lean + nuzzleLean;
+        double bodyLean = (lean + nuzzleLean - mood.PushLean) * (1.0 - stretch);
 
         // 1. Tail & optional back wings (AngelWings / DevilWings)
         DrawTail(dc, skin, fluffy, t, mood, happy, impatient, sleep, crouch, lift);
         if (skin.Data.Accessory == SkinAccessory.AngelWings || skin.Data.Accessory == SkinAccessory.DevilWings)
         {
-            double wingY = 152.0 + 28.0 * sleep + 8.0 * crouch + 4.0 * lift;
-            double wingX = 214.0 - 16.0 * bodyLean - 4.0 * lift;
-            DrawBackWings(dc, skin, t, wingX, wingY, baseWidthFactor * (1.0 - 0.14 * sleep), happy + lift * 0.6);
+            double wingY = 152.0 + 28.0 * sleep + 8.0 * crouch + 4.0 * lift + 12.0 * stretch + 8.0 * loaf;
+            double wingX = 214.0 - 16.0 * bodyLean - 4.0 * lift - 18.0 * stretch;
+            DrawBackWings(dc, skin, t, wingX, wingY, baseWidthFactor * (1.0 - 0.14 * sleep), happy + lift * 0.6 + mood.GamingMode * 0.5);
         }
 
         // 2. Torso
         double torsoShear = bodyLean * 0.282 - lift * 0.13;
         double torsoOffset = -233 * bodyLean * 0.282 + 108 * lift * 0.13;
-        if (fluffy)
+        if (stretch > 0.02)
+        {
+            Geometry stretchBody = CatArt.BuildStretchTorsoGeometry(stretch, mood.StretchQuiver);
+            dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
+            dc.PushTransform(new TranslateTransform(214, 235));
+            dc.PushTransform(new ScaleTransform(sxScale, syScale));
+            dc.PushTransform(new TranslateTransform(-214, -235));
+            CatArt.DrawStretchBackHindLeg(dc, fluffy ? skin.HeadFur : skin.BodyFur, stretch, mood.StretchQuiver);
+            dc.DrawGeometry(fluffy ? skin.HeadFur : skin.BodyFur, null, stretchBody);
+            DrawBodyMarkingsShort(dc, skin, stretchBody);
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+        }
+        else if (fluffy)
         {
             double bodyYShift = (1.0 - syScale) * (235.0 - TabbyArt.BodyTop);
             dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
@@ -533,7 +556,7 @@ internal static class CustomSkinArt
             dc.PushTransform(new ScaleTransform(sxScale, syScale));
             dc.PushTransform(new TranslateTransform(-214, -235));
             dc.DrawGeometry(skin.BodyFur, null, CatArt.Body);
-            DrawBodyMarkingsShort(dc, skin);
+            DrawBodyMarkingsShort(dc, skin, CatArt.Body);
             dc.Pop();
             dc.Pop();
             dc.Pop();
@@ -557,13 +580,22 @@ internal static class CustomSkinArt
         double groomLick = CatArt.Limit(mood.GroomLick, 0, 1) * groom;
         bool groomLeftFront = groom > 0.08 && groomSide < 0;
         bool groomRightFront = groom > 0.08 && groomSide > 0;
-        if (!groomRightFront) DrawArm(dc, skin, false, rightPaw, bodyLean, rightActivity, pawRaised, sxScale, syScale);
-        if (!groomLeftFront) DrawArm(dc, skin, true, leftPaw, bodyLean, leftActivity, pawRaised, sxScale, syScale);
+        if (!groomRightFront) DrawArm(dc, skin, false, rightPaw, bodyLean, rightActivity, pawRaised, sxScale, syScale, stretch);
+        if (!groomLeftFront) DrawArm(dc, skin, true, leftPaw, bodyLean, leftActivity, pawRaised, sxScale, syScale, stretch);
+
+        // Plush rounded chest tuck over inward paws during CatLoaf
+        if (loaf > 0.18)
+        {
+            dc.PushOpacity(CatArt.Smooth((loaf - 0.18) / 0.45));
+            dc.DrawEllipse(fluffy ? skin.HeadFur : skin.BodyFur, null, new Point(214, 212), 48.0 * baseWidthFactor, 22.0);
+            dc.Pop();
+        }
 
         // Fluffy chest ruff sits over upper arms when selected on fluffy base.
-        if (fluffy && (skin.Data.BellyStyle == SkinBellyStyle.Ruff || skin.Data.BellyStyle == SkinBellyStyle.FullBelly))
+        if (fluffy && stretch < 0.25 && (skin.Data.BellyStyle == SkinBellyStyle.Ruff || skin.Data.BellyStyle == SkinBellyStyle.FullBelly))
         {
             double bodyYShift = (1.0 - syScale) * (235.0 - TabbyArt.BodyTop);
+            dc.PushOpacity(1.0 - CatArt.Smooth(stretch / 0.25));
             dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
             dc.PushTransform(new TranslateTransform(214, TabbyArt.BodyTop + bodyYShift));
             dc.PushTransform(new ScaleTransform(TabbyArt.BodyWidth * sxScale * (1.0 - 0.22 * sleep), TabbyArt.BodyHeight * syScale));
@@ -571,43 +603,59 @@ internal static class CustomSkinArt
             dc.Pop();
             dc.Pop();
             dc.Pop();
+            dc.Pop();
         }
 
         // 5. Head
-        double twitchL = CatArt.Limit(mood.EarTwitchL, 0, 1) * (1 - sleep) * (1 - lift);
-        double twitchR = CatArt.Limit(mood.EarTwitchR, 0, 1) * (1 - sleep) * (1 - lift);
+        double twitchL = Math.Max(CatArt.Limit(mood.EarTwitchL, 0, 1), 0.36 * yawn) * (1 - sleep) * (1 - lift);
+        double twitchR = Math.Max(CatArt.Limit(mood.EarTwitchR, 0, 1), 0.36 * yawn) * (1 - sleep) * (1 - lift);
         double nuzzleX = mood.PetNuzzleX * 3.2 * happy;
         double nuzzleY = mood.PetNuzzleY * 1.5 * happy + 1.0 * happy + 2.2 * impatient;
         double shakeX = impatient > 0.02 ? Math.Sin(t * 26.0) * 1.9 * impatient : 0;
-        double hx = 214 - (fluffy ? 33.5 : 36.8) * lean + gx * 3.2 * (1 - sleep) - 2.0 * sleep + nuzzleX + shakeX - 9.5 * lift + groomSide * 4.2 * groom;
+        double musicBobY = Math.Sin(t * 7.2) * (1.2 + 2.0 * mood.AudioBeat) * musicActive;
+        double musicBobRot = Math.Sin(t * 3.6) * (2.4 + 3.0 * mood.AudioBeat) * musicActive;
+        double munchY = Math.Sin(t * 14.0) * 1.3 * mood.PopcornMunch * (1 - sleep) * (1 - lift);
+        double stretchS = CatArt.Smooth(stretch);
+        double hx = 214 - (fluffy ? 33.5 : 36.8) * lean * (1 - stretchS) - 26.0 * stretchS + mood.PushLean * 26.0
+            + gx * 3.2 * (1 - sleep) - 2.0 * sleep + nuzzleX + shakeX - 9.5 * lift + groomSide * 4.2 * groom;
         double hyNorm = (fluffy ? TabbyArt.BodyTop - 2 : 86) + breath + gy * 2.0 + lean * 1.4 + 12.0 * crouch + nuzzleY + 5.0 * lift
-            + (6.5 + 3.2 * groomLick) * groom - Math.Max(twitchL, twitchR) * 1.6;
+            + (6.5 + 3.2 * groomLick) * groom - Math.Max(mood.EarTwitchL, mood.EarTwitchR) * 1.6
+            - 5.5 * yawn + 18.0 * loaf + 90.0 * stretchS + Math.Sin(mood.KneadPhase) * 2.2 * knead + musicBobY + munchY;
         double hy = hyNorm + ((fluffy ? 186 : 180) + breath - hyNorm) * sleep;
         double hrot = (gx * 2.8 - lean * 2.4 + mood.PetNuzzleX * 5.2 * happy + Math.Sin(t * 5.2) * 2.2 * happy + Math.Sin(t * 22.0) * 2.8 * impatient
-            + groomSide * (8.5 + 3.5 * groomLick) * groom + (twitchR - twitchL) * 3.8) * (1 - sleep) * (1 - lift)
+            + groomSide * (8.5 + 3.5 * groomLick) * groom + (mood.EarTwitchR - mood.EarTwitchL) * 3.8
+            + mood.HeadTiltDeg + musicBobRot + Math.Sin(mood.KneadPhase) * 3.6 * knead - 6.5 * yawn - 5.0 * stretchS + mood.PushLean * 12.0) * (1 - sleep) * (1 - lift)
             - 8.5 * sleep - 10.5 * lift - mood.DragSwing * 0.15 * lift;
         double browAnger = Math.Max(mood.Anger, impatient * 0.92) * (1 - lift);
-        double eyeBoost = Math.Max(crouch, lift * 0.55);
+        double eyeBoost = Math.Max(crouch, Math.Max(lift * 0.55, mood.GamingMode * 0.42));
+        double happyEyes = Math.Max(happy, Math.Max(yawn * 0.92, Math.Max(knead * 0.85, Math.Max(stretch * 0.85, mood.CelebrateHeart))));
         double headScaleX = fluffy ? 1.04 : (chubby ? 1.04 : 1.0);
         bool isFold = skin.Data.BodyBase == SkinBodyBase.FoldEar;
+        bool hasGlasses = skin.Data.Accessory == SkinAccessory.Glasses;
+        bool hasNeckAcc = skin.Data.Accessory == SkinAccessory.CollarBell || skin.Data.Accessory == SkinAccessory.BowTie;
+        bool hasHeadAcc = skin.Data.Accessory == SkinAccessory.WizardHat || skin.Data.Accessory == SkinAccessory.Crown
+            || skin.Data.Accessory == SkinAccessory.Halo || skin.Data.Accessory == SkinAccessory.HeadOrange
+            || skin.Data.Accessory == SkinAccessory.DevilWings || skin.Data.Accessory == SkinAccessory.HeadRibbon
+            || skin.Data.Accessory == SkinAccessory.Ahoge;
 
         dc.PushTransform(new TranslateTransform(hx, hy));
         dc.PushTransform(new RotateTransform(hrot));
         dc.PushTransform(new ScaleTransform(headScaleX, 1.0));
         if (isFold)
         {
-            DrawHead(dc, skin, gx, gy, blink, browAnger, angerBreath, eyeBoost, happy, twitchL, twitchR);
+            DrawHead(dc, skin, gx, gy, blink, browAnger, angerBreath, eyeBoost, happyEyes, twitchL, twitchR);
         }
         else
         {
             CatArt.DrawHeadWithEarTwitch(dc, twitchL, twitchR, delegate
             {
-                DrawHead(dc, skin, gx, gy, blink, browAnger, angerBreath, eyeBoost, happy, 0, 0);
+                DrawHead(dc, skin, gx, gy, blink, browAnger, angerBreath, eyeBoost, happyEyes, 0, 0);
             });
         }
-        if (twitchL > .08) CatArt.DrawEarTwitchMark(dc, -1, twitchL);
-        if (twitchR > .08) CatArt.DrawEarTwitchMark(dc, 1, twitchR);
-        double blushAmt = Math.Max(happy, Math.Max(lift * 0.38, groom * 0.45));
+        CatArt.DrawContextHeadOverlays(dc, t, mood, hasGlasses, hasNeckAcc, hasHeadAcc);
+        if (mood.EarTwitchL > .08) CatArt.DrawEarTwitchMark(dc, -1, mood.EarTwitchL);
+        if (mood.EarTwitchR > .08) CatArt.DrawEarTwitchMark(dc, 1, mood.EarTwitchR);
+        double blushAmt = Math.Max(happy, Math.Max(lift * 0.38, Math.Max(groom * 0.45, Math.Max(knead * 0.72, mood.CelebrateHeart))));
         if (blushAmt > .05) CatArt.DrawBlush(dc, blushAmt);
         if (mood.Sweat > .01) CatArt.DrawSweat(dc, t, mood.Sweat);
         if (mood.Anger > .01 && lift < .5) CatArt.DrawAnger(dc, t, mood.Anger);
@@ -616,9 +664,9 @@ internal static class CustomSkinArt
         dc.Pop();
         dc.Pop();
 
-        if (groomRightFront) DrawArm(dc, skin, false, rightPaw, bodyLean, rightActivity, pawRaised, sxScale, syScale);
-        if (groomLeftFront) DrawArm(dc, skin, true, leftPaw, bodyLean, leftActivity, pawRaised, sxScale, syScale);
-        if (groomLick > .04)
+        if (groomRightFront) DrawArm(dc, skin, false, rightPaw, bodyLean, rightActivity, pawRaised, sxScale, syScale, stretch);
+        if (groomLeftFront) DrawArm(dc, skin, true, leftPaw, bodyLean, leftActivity, pawRaised, sxScale, syScale, stretch);
+        if (groomLick > .04 && mood.GroomWash < 0.45)
         {
             dc.PushTransform(new TranslateTransform(hx, hy));
             dc.PushTransform(new RotateTransform(hrot));
@@ -634,12 +682,17 @@ internal static class CustomSkinArt
                                  double happy, double impatient, double sleep, double crouch, double lift)
     {
         // Cute short pom-pom bobtail works on every body base.
+        double music = Math.Max(mood.MusicHeadphones, mood.MusicSpeaker);
+        double stretch = CatArt.Limit(mood.Stretch, 0, 1) * (1 - sleep) * (1 - lift);
         if (skin.Data.TailStyle == SkinTailStyle.BobtailPom)
         {
-            double pomSpeed = 2.0 + mood.Anger * 2.8 + impatient * 3.4 + happy * 0.6;
-            double pomAmp = 3.2 + mood.Anger * 2.6 + impatient * 3.0 + happy * 1.1;
-            dc.PushTransform(new TranslateTransform(254, 206 + 8 * sleep + 6 * lift));
-            dc.PushTransform(new RotateTransform(Math.Sin(t * pomSpeed) * pomAmp));
+            double stretchS = CatArt.Smooth(stretch);
+            double pomSpeed = 2.0 + mood.Anger * 2.8 + impatient * 3.4 + happy * 0.6 + mood.GamingMode * 1.8 + music * 0.8 + stretch * 2.6;
+            double pomAmp = 3.2 + mood.Anger * 2.6 + impatient * 3.0 + happy * 1.1 + mood.GamingMode * 1.8 + music * 0.9;
+            double px = 254.0 + 8.0 * stretchS;
+            double py = 206.0 + 8.0 * sleep + 6.0 * lift - 118.0 * stretchS + mood.StretchQuiver * stretchS;
+            dc.PushTransform(new TranslateTransform(px, py));
+            dc.PushTransform(new RotateTransform(Math.Sin(t * pomSpeed) * pomAmp - 12.0 * stretchS));
             dc.DrawGeometry(skin.TailFur, null, BobtailPomShape);
             dc.PushClip(BobtailPomShape);
             dc.PushOpacity(0.52);
@@ -651,10 +704,10 @@ internal static class CustomSkinArt
             return;
         }
 
-        if (fluffy)
+        if (fluffy && stretch <= 0.02)
         {
-            double tailSpeed = 1.8 + mood.Anger * 2.8 + impatient * 3.4 + crouch * 2.2 - sleep * 1.1 + happy * 0.45;
-            double tailAmp = 2.1 + mood.Anger * 2.0 + impatient * 2.6 + crouch * 2.5 + happy * 0.9;
+            double tailSpeed = 1.8 + mood.Anger * 2.8 + impatient * 3.4 + crouch * 2.2 - sleep * 1.1 + happy * 0.45 + mood.GamingMode * 1.8 + music * 0.85;
+            double tailAmp = 2.1 + mood.Anger * 2.0 + impatient * 2.6 + crouch * 2.5 + happy * 0.9 + mood.GamingMode * 1.6 + music * 0.9;
             double thick = skin.Data.TailStyle == SkinTailStyle.ThickPlush ? 1.24 : 1.1;
             dc.PushTransform(new TranslateTransform(187, 184 + 14 * sleep + 8 * lift));
             dc.PushTransform(new RotateTransform(186 - 10 * lift + Math.Sin(t * tailSpeed) * tailAmp));
@@ -687,17 +740,19 @@ internal static class CustomSkinArt
             return;
         }
 
-        double freq = 1.9 + mood.Anger * 3.0 + impatient * 3.4 + crouch * 2.4 - sleep * 1.2 + happy * 0.45;
-        double amp = 1.0 + mood.Anger * 0.65 + impatient * 0.72 + crouch * 0.75 - sleep * 0.65 + happy * 0.25;
+        double freq = 1.9 + mood.Anger * 3.0 + impatient * 3.4 + crouch * 2.4 - sleep * 1.2 + happy * 0.45 + mood.GamingMode * 1.8 + music * 0.85 + stretch * 2.2;
+        double amp = 1.0 + mood.Anger * 0.65 + impatient * 0.72 + crouch * 0.75 - sleep * 0.65 + happy * 0.25 + mood.GamingMode * 0.45 + music * 0.30;
         double wave = Math.Sin(t * freq) * amp;
         double tip = Math.Sin(t * freq - 0.68) * amp;
         double droop = sleep * 24.0 + lift * 16.0;
-        StreamGeometry tail = skin.Data.TailStyle == SkinTailStyle.ThickPlush
-            ? BuildPlushTailGeometry(wave, tip, droop)
-            : CatArt.BuildTailGeometry(wave, tip, droop);
+        StreamGeometry tail = stretch > 0.02
+            ? CatArt.BuildStretchTailGeometry(wave, tip, stretch, mood.StretchQuiver)
+            : (skin.Data.TailStyle == SkinTailStyle.ThickPlush
+                ? BuildPlushTailGeometry(wave, tip, droop)
+                : CatArt.BuildTailGeometry(wave, tip, droop));
         dc.DrawGeometry(skin.TailFur, null, tail);
 
-        if (skin.Data.TailStyle == SkinTailStyle.TabbyRings)
+        if (skin.Data.TailStyle == SkinTailStyle.TabbyRings && stretch <= 0.15)
         {
             dc.PushClip(tail);
             TailMark(dc, TailBand, skin.AccentSoftBrush, 275, 208 + wave * .7 + droop * .15, -7);
@@ -709,13 +764,17 @@ internal static class CustomSkinArt
         else if (skin.Data.TailStyle == SkinTailStyle.LightTip)
         {
             dc.PushClip(tail);
-            TailMark(dc, TailTipGeo, skin.BellyBrush, 318, 174 + tip * 5 + droop * .95, -13 + tip * 8);
+            double tx = 318.0 + 12.0 * stretch;
+            double ty = (174.0 + tip * 5 + droop * .95) * (1 - stretch) + (74.0 + tip * 3.5 + mood.StretchQuiver) * stretch;
+            TailMark(dc, TailTipGeo, skin.BellyBrush, tx, ty, -13 + tip * 8 - 35.0 * stretch);
             dc.Pop();
         }
         else if (skin.Data.TailStyle == SkinTailStyle.DarkTip)
         {
             dc.PushClip(tail);
-            TailMark(dc, TailTipGeo, skin.AccentBrush, 316, 175 + tip * 5 + droop * .95, -13 + tip * 8);
+            double tx = 316.0 + 12.0 * stretch;
+            double ty = (175.0 + tip * 5 + droop * .95) * (1 - stretch) + (74.0 + tip * 3.5 + mood.StretchQuiver) * stretch;
+            TailMark(dc, TailTipGeo, skin.AccentBrush, tx, ty, -13 + tip * 8 - 35.0 * stretch);
             dc.Pop();
         }
     }
@@ -755,9 +814,9 @@ internal static class CustomSkinArt
         dc.Pop();
     }
 
-    private static void DrawBodyMarkingsShort(DrawingContext dc, CompiledSkin skin)
+    private static void DrawBodyMarkingsShort(DrawingContext dc, CompiledSkin skin, Geometry bodyClip)
     {
-        dc.PushClip(CatArt.Body);
+        dc.PushClip(bodyClip);
         switch (skin.Data.BodyPattern)
         {
             case SkinBodyPattern.FlankStripes:
@@ -917,13 +976,14 @@ internal static class CustomSkinArt
     }
 
     private static void DrawArm(DrawingContext dc, CompiledSkin skin, bool left, Point paw, double lean, double activity,
-                                double pawRaised, double sxScale, double syScale)
+                                double pawRaised, double sxScale, double syScale, double stretch = 0)
     {
         double side = left ? -1 : 1;
         double raised = pawRaised >= 0 ? pawRaised : CatArt.Smooth((221 - paw.Y) / 32);
         Point a = CatArt.ShoulderPoint(left, lean, sxScale, syScale);
+        if (stretch > 0.01) a = CatArt.StretchShoulderPoint(left, a, stretch);
         Point b, c;
-        CatArt.ComputeArmControls(a, paw, side, raised, out b, out c);
+        CatArt.ComputeArmControls(a, paw, side, raised, out b, out c, stretch);
         double pawRadius = 8.4 + CatArt.Limit(activity, 0, 1) * 1.0;
         StreamGeometry limb = CatArt.BuildArmGeometry(a, b, c, paw, pawRadius);
 

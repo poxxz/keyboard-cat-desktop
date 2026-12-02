@@ -3,6 +3,21 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
 
+public enum ContextPreviewKind
+{
+    None,
+    Meal,
+    Hydrate,
+    Headphones,
+    Speaker,
+    Popcorn,
+    Ai,
+    Gaming,
+    Design,
+    Cad,
+    RandomIdle
+}
+
 // All positions are expressed on a 480 x 320 drawing surface.
 internal sealed class CatScene : FrameworkElement
 {
@@ -19,7 +34,22 @@ internal sealed class CatScene : FrameworkElement
         public double X, Y, Vx, Vy, Born, Life, Scale, Rot, Phase;
     }
 
-    private enum IdleAction { None, Sleep, HuntBug, Groom, EarTwitch }
+    private enum IdleAction
+    {
+        None,
+        Sleep,
+        HuntBug,
+        Groom,
+        EarTwitch,
+        Yawn,
+        SlowBlink,
+        StareSpace,
+        Knead,
+        CatLoaf,
+        Stretch,
+        PlayYarn,
+        PushThing
+    }
 
     private static readonly Point IdleLeft = new Point(192, 233);
     private static readonly Point IdleRight = new Point(229, 233);
@@ -39,11 +69,35 @@ internal sealed class CatScene : FrameworkElement
     private double time, lastKey = -10, leftAt = -10, rightAt = -10;
     private double lastMove = -10, leftClickAt = -10, rightClickAt = -10, lastPet = -10, nextBlink = 2.7;
     private double lastActivity, idleActionStart, idleActionDuration;
+    private double nextMicroIdleDelay = 30.0;
+    private bool microIdleActive;
     private double gazeX, gazeY, blink, leftActivity, rightActivity;
     private double fastDuration, fastCoolDelay, sweatBlend, angerBlend;
     private double passwordBlend, sleepBlend, crouchBlend;
-    private double groomBlend, groomLick, groomSide = -1.0, activeGroomSide = -1.0;
+    private double groomBlend, groomLick, groomWash, groomSide = -1.0, activeGroomSide = -1.0;
     private double earTwitchL, earTwitchR;
+    // Extended natural idle blends & animation variables
+    private double yawnBlend, slowBlinkBlend, kneadBlend, kneadPhase, loafBlend, stretchBlend, stretchQuiver, pushLeanBlend, headTiltDeg;
+    private double dustX = 214, dustY = 58, dustBlend;
+    private double yarnX = 160, yarnY = 232, yarnRot, yarnBlend;
+    private Point yarnLeftTarget = IdleLeft, yarnRightTarget = IdleRight;
+    private double pushCupX = 276, pushCupTilt, pushClink, pushCupBlend;
+    private Point pushRightTarget = IdleRight;
+    private double kneadPressL, kneadPressR;
+    // Real-time PC context & wellness reminder state
+    private ActivitySnapshot activitySnap = ActivitySnapshot.Empty;
+    private bool musicInteractEnabled = true, videoInteractEnabled = true, appInteractEnabled = true;
+    private double musicHeadphonesBlend, musicSpeakerBlend, audioBeatLevel;
+    private double videoPopcornBlend, popcornMunchBlend, meetingNotepadBlend;
+    private double claudeBlend, workBuddyBlend, aiBlend, codingBlend, meetingBlend, gamingBlend;
+    private double creativeDesignBlend, engineeringCadBlend;
+    private double mealReminderBlend, hydrateReminderBlend, celebrateBlend;
+    private bool mealReminderActive, hydrateReminderActive, breakStretchActive;
+    private double reminderUntil = -10, celebrateUntil = -10;
+    private Point popcornCarryPaw = IdleRight;
+    private bool popcornCarrying;
+    private ContextPreviewKind previewKind = ContextPreviewKind.None;
+    private double previewUntil = -10;
     private double petSpeed, petVelX, petHandPhase, petRubHold, fastRubDuration, impatientHold;
     private double happyPetBlend, impatientBlend, petNuzzleX, petNuzzleY, nextPetParticleAt;
     private bool allowPetHand = true, dragActive;
@@ -74,6 +128,8 @@ internal sealed class CatScene : FrameworkElement
     }
 
     public PetZone CurrentPetZone { get { return petZone; } }
+    public double LastActivityTime { get { return lastActivity; } }
+    public bool IsReminderActive { get { return mealReminderActive || hydrateReminderActive || breakStretchActive; } }
     public bool IsPetHandVisible
     {
         get
@@ -167,10 +223,107 @@ internal sealed class CatScene : FrameworkElement
         }
     }
 
+    public void ApplyActivitySnapshot(ActivitySnapshot snap, bool musicOn, bool videoOn, bool appOn)
+    {
+        activitySnap = snap ?? ActivitySnapshot.Empty;
+        musicInteractEnabled = musicOn;
+        videoInteractEnabled = videoOn;
+        appInteractEnabled = appOn;
+    }
+
+    public void TriggerMealReminder(double now, double durationSeconds)
+    {
+        if (InPasswordMode) return;
+        idleAction = IdleAction.None;
+        microIdleActive = false;
+        hydrateReminderActive = false;
+        breakStretchActive = false;
+        mealReminderActive = true;
+        reminderUntil = now + Math.Max(4.0, durationSeconds);
+    }
+
+    public void TriggerBreakReminder(bool drinkWater, double now, double durationSeconds)
+    {
+        if (InPasswordMode) return;
+        idleAction = IdleAction.None;
+        microIdleActive = false;
+        mealReminderActive = false;
+        hydrateReminderActive = drinkWater;
+        breakStretchActive = !drinkWater;
+        reminderUntil = now + Math.Max(4.0, durationSeconds);
+    }
+
+    public void ClearReminderPose()
+    {
+        mealReminderActive = false;
+        hydrateReminderActive = false;
+        breakStretchActive = false;
+        reminderUntil = -10;
+    }
+
+    public void CelebrateReminderAccepted(double now)
+    {
+        ClearReminderPose();
+        celebrateUntil = now + 2.6;
+        for (int i = 0; i < 4; ++i)
+        {
+            SpawnPetParticle(new Point(194 + i * 14, 72 - (i % 2) * 10), now, i % 2 == 0);
+        }
+    }
+
+    public void StartPreview(ContextPreviewKind kind, double now)
+    {
+        previewKind = kind;
+        previewUntil = now + 8.5;
+        if (kind == ContextPreviewKind.RandomIdle)
+        {
+            ClearReminderPose();
+            IdleAction[] showcase = new IdleAction[]
+            {
+                IdleAction.Yawn, IdleAction.Knead, IdleAction.CatLoaf, IdleAction.Stretch,
+                IdleAction.StareSpace, IdleAction.PlayYarn, IdleAction.PushThing, IdleAction.Groom
+            };
+            IdleAction picked = showcase[random.Next(showcase.Length)];
+            if (picked == idleAction) picked = showcase[(Array.IndexOf(showcase, picked) + 1) % showcase.Length];
+            idleAction = picked;
+            microIdleActive = false;
+            idleActionStart = now;
+            idleActionDuration = 8.5;
+            if (picked == IdleAction.Groom) groomSide = random.Next(2) == 0 ? -1.0 : 1.0;
+        }
+        else if (kind == ContextPreviewKind.Meal)
+        {
+            TriggerMealReminder(now, 8.5);
+        }
+        else if (kind == ContextPreviewKind.Hydrate)
+        {
+            TriggerBreakReminder(true, now, 8.5);
+        }
+        else
+        {
+            ClearReminderPose();
+            idleAction = IdleAction.None;
+            microIdleActive = false;
+        }
+    }
+
+    public Point GetHeadCanvasPoint()
+    {
+        double s = Clamp(sleepBlend, 0, 1);
+        double highLeft = Smooth((195 - left.Y) / 45);
+        double lean = Smooth((157 - left.X) / 50) * (1 - s) * (1 - highLeft);
+        double hx = 214.0 - 36.8 * lean + Clamp(gazeX, -1, 1) * 3.2 * (1 - s) - 2.0 * s;
+        double hy = 86.0 + (180.0 - 86.0) * s;
+        return new Point(hx, hy - 56.0 * (1 - s) - 34.0 * s);
+    }
+
     private void WakeFromIdle(double now)
     {
         lastActivity = now;
-        if (idleAction != IdleAction.None) idleAction = IdleAction.None;
+        microIdleActive = false;
+        nextMicroIdleDelay = 25.0 + random.NextDouble() * 20.0;
+        if (idleAction != IdleAction.None && previewKind != ContextPreviewKind.RandomIdle)
+            idleAction = IdleAction.None;
     }
 
     private void RecordFastInput(double now)
@@ -523,49 +676,72 @@ internal sealed class CatScene : FrameworkElement
 
     private void UpdateIdleState(double now, double dt)
     {
-        if (IdleMinutes <= 0 || InPasswordMode)
+        if (previewKind != ContextPreviewKind.None && now >= previewUntil)
+        {
+            previewKind = ContextPreviewKind.None;
+            if (idleAction != IdleAction.None && now - lastActivity < IdleMinutes * 60.0)
+                idleAction = IdleAction.None;
+        }
+        if (IsReminderActive && now >= reminderUntil)
+        {
+            ClearReminderPose();
+        }
+
+        bool previewIdle = previewKind == ContextPreviewKind.RandomIdle && now < previewUntil;
+        bool blockIdle = InPasswordMode || dragActive || IsReminderActive || videoPopcornBlend > 0.25;
+        if (blockIdle && !previewIdle)
         {
             idleAction = IdleAction.None;
+            microIdleActive = false;
         }
-        else if (now - lastActivity >= IdleMinutes * 60.0)
+        else if (!previewIdle)
         {
-            if (idleAction == IdleAction.None || now - idleActionStart >= idleActionDuration)
+            double idleFor = Math.Max(0, now - lastActivity);
+            if (IdleMinutes <= 0)
             {
-                if (showingGamepad && GamepadMode == GamepadMode.Auto)
-                {
-                    showingGamepad = false;
-                    lastModeSwitch = now;
-                }
-                if (showingGamepad)
-                {
-                    idleAction = idleAction == IdleAction.Sleep ? IdleAction.EarTwitch : IdleAction.Sleep;
-                    idleActionDuration = idleAction == IdleAction.Sleep ? 50.0 : 12.0;
-                }
-                else
-                {
-                    IdleAction prev = idleAction;
-                    IdleAction[] pool = { IdleAction.Sleep, IdleAction.HuntBug, IdleAction.Groom, IdleAction.EarTwitch };
-                    IdleAction picked = pool[random.Next(pool.Length)];
-                    if (picked == prev) picked = pool[(Array.IndexOf(pool, picked) + 1 + random.Next(pool.Length - 1)) % pool.Length];
-                    idleAction = picked;
-                    if (idleAction == IdleAction.Sleep)
-                        idleActionDuration = 42.0 + random.NextDouble() * 30.0;
-                    else if (idleAction == IdleAction.HuntBug)
-                        idleActionDuration = 24.0 + random.NextDouble() * 14.0;
-                    else if (idleAction == IdleAction.Groom)
-                    {
-                        groomSide = random.Next(2) == 0 ? -1.0 : 1.0;
-                        idleActionDuration = 16.0 + random.NextDouble() * 8.0;
-                    }
-                    else
-                        idleActionDuration = 9.0 + random.NextDouble() * 5.0;
-                }
-                idleActionStart = now;
+                idleAction = IdleAction.None;
+                microIdleActive = false;
             }
-        }
-        else
-        {
-            idleAction = IdleAction.None;
+            else if (idleFor >= IdleMinutes * 60.0)
+            {
+                microIdleActive = false;
+                if (idleAction == IdleAction.None || now - idleActionStart >= idleActionDuration)
+                {
+                    if (showingGamepad && GamepadMode == GamepadMode.Auto)
+                    {
+                        showingGamepad = false;
+                        lastModeSwitch = now;
+                    }
+                    PickNextDeepIdleAction(now);
+                }
+            }
+            else if (idleFor >= nextMicroIdleDelay && !showingGamepad)
+            {
+                if (!microIdleActive)
+                {
+                    IdleAction[] microPool = new IdleAction[]
+                    {
+                        IdleAction.Yawn, IdleAction.EarTwitch, IdleAction.SlowBlink, IdleAction.StareSpace
+                    };
+                    idleAction = microPool[random.Next(microPool.Length)];
+                    idleActionStart = now;
+                    if (idleAction == IdleAction.Yawn) idleActionDuration = 4.6;
+                    else if (idleAction == IdleAction.SlowBlink) idleActionDuration = 4.4;
+                    else if (idleAction == IdleAction.StareSpace) idleActionDuration = 6.2;
+                    else idleActionDuration = 4.8;
+                    microIdleActive = true;
+                }
+                else if (now - idleActionStart >= idleActionDuration)
+                {
+                    idleAction = IdleAction.None;
+                    microIdleActive = false;
+                    nextMicroIdleDelay = idleFor + 25.0 + random.NextDouble() * 22.0;
+                }
+            }
+            else if (!microIdleActive)
+            {
+                idleAction = IdleAction.None;
+            }
         }
 
         double targetSleep = idleAction == IdleAction.Sleep ? 1.0 : 0.0;
@@ -576,10 +752,26 @@ internal sealed class CatScene : FrameworkElement
         double targetCrouch = 0.0;
         double targetGroom = 0.0;
         double targetGroomLick = 0.0;
+        double targetGroomWash = 0.0;
         double targetTwitchL = 0.0;
         double targetTwitchR = 0.0;
+        double targetYawn = 0.0;
+        double targetSlowBlink = 0.0;
+        double targetKnead = 0.0;
+        double targetLoaf = 0.0;
+        double targetStretch = breakStretchActive ? 1.0 : 0.0;
+        double targetQuiver = breakStretchActive ? Math.Sin(now * 28.0) * 2.2 : 0.0;
+        double targetPushLean = 0.0;
+        double targetTilt = 0.0;
+        double targetDust = 0.0;
+        double targetYarn = 0.0;
+        double targetPushCup = 0.0;
         swatFlash = 0.0;
         huntSwatSide = 0;
+        kneadPressL = 0.0;
+        kneadPressR = 0.0;
+        pushClink = 0.0;
+
         if (idleAction == IdleAction.HuntBug)
         {
             double phase = (now - idleActionStart) % 3.6;
@@ -680,29 +872,42 @@ internal sealed class CatScene : FrameworkElement
         }
         else if (idleAction == IdleAction.Groom)
         {
+            // Upgraded authentic cat grooming: lick paw twice, then sweep paw across cheek to wash face!
             double elapsed = Math.Max(0, now - idleActionStart);
-            int sideFlip = ((int)(elapsed / 5.4)) % 2;
+            int sideFlip = ((int)(elapsed / 9.2)) % 2;
             activeGroomSide = sideFlip == 0 ? groomSide : -groomSide;
-            double phase = elapsed % 2.7;
+            double phase = elapsed % 4.6;
             targetGroom = 1.0;
             Point raisedPaw;
-            if (phase < 0.35)
+            if (phase < 0.38)
             {
-                double k = Smooth(phase / 0.35);
+                double k = Smooth(phase / 0.38);
                 raisedPaw = Mix(new Point(214.0 + activeGroomSide * 24.0, 210.0), new Point(214.0 + activeGroomSide * 16.0, 120.0), k);
             }
-            else if (phase < 2.15)
+            else if (phase < 2.05)
             {
-                double lickPhase = ((phase - 0.35) % 0.60) / 0.60;
+                // Lick paw phase
+                double lickPhase = ((phase - 0.38) % 0.56) / 0.56;
                 targetGroomLick = Math.Sin(lickPhase * Math.PI);
                 raisedPaw = new Point(
                     214.0 + activeGroomSide * (16.5 - 2.2 * targetGroomLick),
                     121.0 - 5.5 * targetGroomLick);
             }
+            else if (phase < 3.95)
+            {
+                // Face-wash sweep across cheek & ear!
+                targetGroomWash = 1.0;
+                double washCycle = ((phase - 2.05) % 0.95) / 0.95;
+                double arc = Math.Sin(washCycle * Math.PI);
+                double wx = 214.0 + activeGroomSide * (14.0 + 18.0 * arc);
+                double wy = 114.0 - 26.0 * arc + Math.Sin(washCycle * Math.PI * 2.0) * 4.0;
+                raisedPaw = new Point(wx, wy);
+                targetTilt = activeGroomSide * (6.5 * arc);
+            }
             else
             {
-                double k = Smooth((phase - 2.15) / 0.55);
-                raisedPaw = Mix(new Point(214.0 + activeGroomSide * 16.5, 121.0), new Point(214.0 + activeGroomSide * 19.0, 134.0), k);
+                double k = Smooth((phase - 3.95) / 0.65);
+                raisedPaw = Mix(new Point(214.0 + activeGroomSide * 16.5, 118.0), new Point(214.0 + activeGroomSide * 20.0, 140.0), k);
             }
             if (activeGroomSide < 0)
             {
@@ -733,22 +938,402 @@ internal sealed class CatScene : FrameworkElement
             else if (mode == 1) targetTwitchR = flick;
             else { targetTwitchL = flick; targetTwitchR = flick; }
         }
+        else if (idleAction == IdleAction.Yawn)
+        {
+            double elapsed = Math.Max(0, now - idleActionStart);
+            double p = Clamp(elapsed / Math.Max(1.0, idleActionDuration), 0, 1);
+            if (p < 0.28) targetYawn = Smooth(p / 0.28);
+            else if (p < 0.70) targetYawn = 1.0 - 0.06 * Math.Sin((p - 0.28) * 14.0);
+            else targetYawn = 1.0 - Smooth((p - 0.70) / 0.30);
+        }
+        else if (idleAction == IdleAction.SlowBlink)
+        {
+            double elapsed = Math.Max(0, now - idleActionStart);
+            double cp = elapsed % 2.2;
+            if (cp >= 0.25 && cp < 1.65)
+                targetSlowBlink = Math.Sin(((cp - 0.25) / 1.40) * Math.PI);
+            targetTilt = Math.Sin(elapsed * 0.9) * 3.5;
+        }
+        else if (idleAction == IdleAction.StareSpace)
+        {
+            double elapsed = Math.Max(0, now - idleActionStart);
+            targetDust = 1.0;
+            dustX = 214.0 + Math.Sin(elapsed * 0.72) * 72.0;
+            dustY = 54.0 + Math.Cos(elapsed * 1.15) * 18.0;
+            targetTilt = Math.Sin(elapsed * 0.72) * 12.5;
+            double cp = elapsed % 2.8;
+            if (cp > 1.0 && cp < 1.18)
+            {
+                if (dustX < 214) targetTwitchL = Math.Sin(((cp - 1.0) / 0.18) * Math.PI);
+                else targetTwitchR = Math.Sin(((cp - 1.0) / 0.18) * Math.PI);
+            }
+        }
+        else if (idleAction == IdleAction.Knead)
+        {
+            double elapsed = Math.Max(0, now - idleActionStart);
+            targetKnead = 1.0;
+            kneadPhase = elapsed * 3.6;
+            kneadPressL = Math.Max(0.0, Math.Sin(kneadPhase));
+            kneadPressR = Math.Max(0.0, Math.Sin(kneadPhase + Math.PI));
+        }
+        else if (idleAction == IdleAction.CatLoaf)
+        {
+            double elapsed = Math.Max(0, now - idleActionStart);
+            targetLoaf = 1.0;
+            double cp = elapsed % 4.6;
+            if (cp >= 1.2 && cp < 2.8)
+                targetSlowBlink = Math.Sin(((cp - 1.2) / 1.6) * Math.PI);
+        }
+        else if (idleAction == IdleAction.Stretch)
+        {
+            // Soft, fluid 3/4 plush cat stretch + gentle rump/tail shiver + cute finishing mini-yawn
+            double elapsed = Math.Max(0, now - idleActionStart);
+            double p = Clamp(elapsed / Math.Max(1.0, idleActionDuration), 0, 1);
+            if (p < 0.28) targetStretch = Smooth(p / 0.28);
+            else if (p < 0.68) targetStretch = 1.0;
+            else
+            {
+                targetStretch = 1.0 - Smooth((p - 0.68) / 0.28);
+            }
+            if (p >= 0.54 && p <= 0.78)
+            {
+                double env = Math.Sin(((p - 0.54) / 0.24) * Math.PI);
+                targetQuiver = Math.Sin(elapsed * 28.0) * 2.4 * env;
+            }
+            if (p >= 0.72 && p <= 0.96)
+            {
+                targetYawn = 0.76 * Math.Sin(((p - 0.72) / 0.24) * Math.PI);
+            }
+        }
+        else if (idleAction == IdleAction.PlayYarn)
+        {
+            double elapsed = Math.Max(0, now - idleActionStart);
+            targetYarn = 1.0;
+            double cycle = elapsed % 3.2;
+            if (cycle < 1.6)
+            {
+                double k = Smooth(cycle / 1.6);
+                yarnX = 148.0 + (282.0 - 148.0) * k;
+                yarnY = 230.0 - Math.Sin(k * Math.PI) * 14.0;
+                yarnRot = k * 340.0;
+                double bat = cycle < 0.45 ? Math.Sin((cycle / 0.45) * Math.PI) : 0.0;
+                yarnLeftTarget = Mix(new Point(186, 224), new Point(156, 226), bat);
+                yarnRightTarget = new Point(242, 224);
+            }
+            else
+            {
+                double k = Smooth((cycle - 1.6) / 1.6);
+                yarnX = 282.0 - (282.0 - 148.0) * k;
+                yarnY = 230.0 - Math.Sin(k * Math.PI) * 14.0;
+                yarnRot = 340.0 - k * 340.0;
+                double bat = (cycle - 1.6) < 0.45 ? Math.Sin(((cycle - 1.6) / 0.45) * Math.PI) : 0.0;
+                yarnLeftTarget = new Point(186, 224);
+                yarnRightTarget = Mix(new Point(242, 224), new Point(274, 226), bat);
+            }
+        }
+        else if (idleAction == IdleAction.PushThing)
+        {
+            // Authentic cat mischief: deadpan stare at user while leaning right & nudging a cup to the desk edge!
+            double elapsed = Math.Max(0, now - idleActionStart);
+            targetPushCup = 1.0;
+            pushCupTilt = 0.0;
+            if (elapsed < 1.8)
+            {
+                pushCupX = 274.0;
+                pushRightTarget = new Point(236.0, 226.0);
+                targetPushLean = 0.04;
+            }
+            else if (elapsed < 3.4)
+            {
+                double k = Smooth((elapsed - 1.8) / 1.6);
+                pushCupX = 274.0 + 16.0 * k;
+                pushRightTarget = Mix(new Point(246, 224), new Point(278, 222), Math.Sin(k * Math.PI * 0.5));
+                pushCupTilt = Math.Sin(k * Math.PI) * 6.5;
+                targetPushLean = 0.06 + 0.06 * k;
+            }
+            else if (elapsed < 5.0)
+            {
+                // Pause mid-crime and stare innocently at user
+                pushCupX = 290.0;
+                pushRightTarget = new Point(270.0, 224.0);
+                targetTilt = -4.5;
+                targetPushLean = 0.11;
+            }
+            else if (elapsed < 6.6)
+            {
+                double k = Smooth((elapsed - 5.0) / 1.6);
+                pushCupX = 290.0 + 15.0 * k;
+                pushRightTarget = Mix(new Point(270, 224), new Point(294, 222), k);
+                pushCupTilt = Math.Sin(k * Math.PI) * 9.5;
+                targetPushLean = 0.11 + 0.05 * k;
+            }
+            else if (elapsed < 8.0)
+            {
+                pushCupX = 305.0;
+                pushRightTarget = new Point(290.0, 224.0);
+                targetTilt = 4.0;
+                targetPushLean = 0.15;
+            }
+            else if (elapsed < 9.5)
+            {
+                // Final mischievous tip & clink!
+                double k = Smooth((elapsed - 8.0) / 1.5);
+                pushCupX = 305.0 + 11.0 * k;
+                pushRightTarget = Mix(new Point(290, 224), new Point(306, 220), k);
+                pushCupTilt = Math.Sin(k * Math.PI) * 26.0;
+                pushClink = Math.Sin(k * Math.PI);
+                targetPushLean = 0.18;
+            }
+            else
+            {
+                // Pull paw back and give an innocent slow blink
+                double k = Smooth(Clamp((elapsed - 9.5) / 0.8, 0, 1));
+                pushCupX = 316.0;
+                pushCupTilt = Math.Sin((elapsed - 9.5) * 9.0) * Math.Exp(-(elapsed - 9.5) * 2.2) * 11.0;
+                pushRightTarget = Mix(new Point(306, 220), new Point(236, 228), k);
+                targetPushLean = 0.18 * (1.0 - k);
+                if (elapsed > 10.1 && elapsed < 11.7)
+                    targetSlowBlink = Math.Sin(((elapsed - 10.1) / 1.6) * Math.PI);
+            }
+        }
 
-        double crouchRate = 1 - Math.Exp(-dt * 6.0);
-        crouchBlend += (targetCrouch - crouchBlend) * crouchRate;
+        double fastRate = 1 - Math.Exp(-dt * 8.0);
+        crouchBlend += (targetCrouch - crouchBlend) * (1 - Math.Exp(-dt * 6.0));
         if (crouchBlend < .002 && targetCrouch == 0) crouchBlend = 0;
 
-        double groomRate = 1 - Math.Exp(-dt * 7.5);
-        groomBlend += (targetGroom - groomBlend) * groomRate;
+        groomBlend += (targetGroom - groomBlend) * fastRate;
         if (groomBlend < .002 && targetGroom == 0) groomBlend = 0;
         groomLick += (targetGroomLick - groomLick) * (1 - Math.Exp(-dt * 24.0));
         if (groomLick < .002 && targetGroomLick == 0) groomLick = 0;
+        groomWash += (targetGroomWash - groomWash) * (1 - Math.Exp(-dt * 12.0));
+        if (groomWash < .002 && targetGroomWash == 0) groomWash = 0;
 
         double twitchRate = 1 - Math.Exp(-dt * 38.0);
         earTwitchL += (targetTwitchL - earTwitchL) * twitchRate;
         earTwitchR += (targetTwitchR - earTwitchR) * twitchRate;
         if (earTwitchL < .004 && targetTwitchL == 0) earTwitchL = 0;
         if (earTwitchR < .004 && targetTwitchR == 0) earTwitchR = 0;
+
+        yawnBlend += (targetYawn - yawnBlend) * fastRate;
+        if (yawnBlend < .002 && targetYawn == 0) yawnBlend = 0;
+        slowBlinkBlend += (targetSlowBlink - slowBlinkBlend) * (1 - Math.Exp(-dt * 10.0));
+        if (slowBlinkBlend < .002 && targetSlowBlink == 0) slowBlinkBlend = 0;
+        kneadBlend += (targetKnead - kneadBlend) * fastRate;
+        if (kneadBlend < .002 && targetKnead == 0) kneadBlend = 0;
+        loafBlend += (targetLoaf - loafBlend) * (1 - Math.Exp(-dt * 5.0));
+        if (loafBlend < .002 && targetLoaf == 0) loafBlend = 0;
+        stretchBlend += (targetStretch - stretchBlend) * (1 - Math.Exp(-dt * 6.0));
+        if (stretchBlend < .002 && targetStretch == 0) stretchBlend = 0;
+        stretchQuiver += (targetQuiver - stretchQuiver) * (1 - Math.Exp(-dt * 26.0));
+        if (Math.Abs(stretchQuiver) < .002 && targetQuiver == 0) stretchQuiver = 0;
+        pushLeanBlend += (targetPushLean - pushLeanBlend) * (1 - Math.Exp(-dt * 8.0));
+        if (pushLeanBlend < .002 && targetPushLean == 0) pushLeanBlend = 0;
+        dustBlend += (targetDust - dustBlend) * (1 - Math.Exp(-dt * 5.0));
+        if (dustBlend < .002 && targetDust == 0) dustBlend = 0;
+        yarnBlend += (targetYarn - yarnBlend) * fastRate;
+        if (yarnBlend < .002 && targetYarn == 0) yarnBlend = 0;
+        pushCupBlend += (targetPushCup - pushCupBlend) * fastRate;
+        if (pushCupBlend < .002 && targetPushCup == 0) pushCupBlend = 0;
+
+        // Add subtle thinking/inspecting head tilt when hands rest in Claude / AI / CreativeDesign / EngineeringCad mode
+        bool aiThinkingTilt = (claudeBlend > 0.4 || aiBlend > 0.4 || creativeDesignBlend > 0.4 || engineeringCadBlend > 0.4)
+            && idleAction == IdleAction.None
+            && (now - lastKey > 2.0 && now - lastMove > 2.0) && !IsReminderActive;
+        if (aiThinkingTilt) targetTilt = 7.2 * Math.Sin(now * 0.65);
+        headTiltDeg += (targetTilt - headTiltDeg) * (1 - Math.Exp(-dt * 6.0));
+    }
+
+    private void PickNextDeepIdleAction(double now)
+    {
+        IdleAction prev = idleAction;
+        if (showingGamepad)
+        {
+            idleAction = prev == IdleAction.Sleep ? IdleAction.EarTwitch : IdleAction.Sleep;
+            idleActionDuration = idleAction == IdleAction.Sleep ? 50.0 : 12.0;
+            idleActionStart = now;
+            return;
+        }
+
+        // Authentic cat transition: waking from Sleep has 55% chance to chain into Stretch or Yawn!
+        if (prev == IdleAction.Sleep)
+        {
+            double roll = random.NextDouble();
+            if (roll < 0.32)
+            {
+                idleAction = IdleAction.Stretch;
+                idleActionDuration = 7.6 + random.NextDouble() * 1.4;
+                idleActionStart = now;
+                return;
+            }
+            if (roll < 0.55)
+            {
+                idleAction = IdleAction.Yawn;
+                idleActionDuration = 4.8 + random.NextDouble() * 0.9;
+                idleActionStart = now;
+                return;
+            }
+        }
+
+        IdleAction[] pool;
+        if (meetingBlend > 0.4)
+        {
+            // Stay calm and respectful during online meetings
+            pool = new IdleAction[] { IdleAction.CatLoaf, IdleAction.SlowBlink, IdleAction.EarTwitch, IdleAction.Yawn, IdleAction.Groom };
+        }
+        else
+        {
+            pool = new IdleAction[]
+            {
+                IdleAction.Sleep, IdleAction.HuntBug, IdleAction.Groom, IdleAction.EarTwitch,
+                IdleAction.Yawn, IdleAction.SlowBlink, IdleAction.StareSpace, IdleAction.Knead,
+                IdleAction.CatLoaf, IdleAction.Stretch, IdleAction.PlayYarn, IdleAction.PushThing
+            };
+        }
+
+        IdleAction picked = pool[random.Next(pool.Length)];
+        if (picked == prev && pool.Length > 1)
+            picked = pool[(Array.IndexOf(pool, picked) + 1 + random.Next(pool.Length - 1)) % pool.Length];
+
+        idleAction = picked;
+        idleActionStart = now;
+        switch (picked)
+        {
+            case IdleAction.Sleep: idleActionDuration = 42.0 + random.NextDouble() * 28.0; break;
+            case IdleAction.HuntBug: idleActionDuration = 22.0 + random.NextDouble() * 12.0; break;
+            case IdleAction.Groom:
+                groomSide = random.Next(2) == 0 ? -1.0 : 1.0;
+                idleActionDuration = 18.0 + random.NextDouble() * 7.0;
+                break;
+            case IdleAction.EarTwitch: idleActionDuration = 8.0 + random.NextDouble() * 4.5; break;
+            case IdleAction.Yawn: idleActionDuration = 4.8 + random.NextDouble() * 0.8; break;
+            case IdleAction.SlowBlink: idleActionDuration = 4.6 + random.NextDouble() * 1.2; break;
+            case IdleAction.StareSpace: idleActionDuration = 7.5 + random.NextDouble() * 3.5; break;
+            case IdleAction.Knead: idleActionDuration = 14.0 + random.NextDouble() * 6.0; break;
+            case IdleAction.CatLoaf: idleActionDuration = 20.0 + random.NextDouble() * 12.0; break;
+            case IdleAction.Stretch: idleActionDuration = 7.6 + random.NextDouble() * 1.4; break;
+            case IdleAction.PlayYarn: idleActionDuration = 16.0 + random.NextDouble() * 8.0; break;
+            case IdleAction.PushThing: idleActionDuration = 12.6; break;
+            default: idleActionDuration = 10.0; break;
+        }
+    }
+
+    private void UpdateContextState(double now, double dt)
+    {
+        bool suppress = InPasswordMode || dragActive || sleepBlend > 0.35;
+        bool activePreview = previewKind != ContextPreviewKind.None && now < previewUntil;
+
+        bool wantHeadphones = false;
+        bool wantSpeaker = false;
+        bool wantPopcorn = false;
+        bool wantClaude = false;
+        bool wantWorkBuddy = false;
+        bool wantAi = false;
+        bool wantCoding = false;
+        bool wantMeeting = false;
+        bool wantGaming = false;
+        bool wantDesign = false;
+        bool wantCad = false;
+        double targetBeat = 0.0;
+
+        if (!suppress)
+        {
+            if (activePreview && previewKind != ContextPreviewKind.RandomIdle && previewKind != ContextPreviewKind.Meal && previewKind != ContextPreviewKind.Hydrate)
+            {
+                if (previewKind == ContextPreviewKind.Headphones) { wantHeadphones = true; targetBeat = 0.72; }
+                else if (previewKind == ContextPreviewKind.Speaker) { wantSpeaker = true; targetBeat = 0.72; }
+                else if (previewKind == ContextPreviewKind.Popcorn) { wantPopcorn = true; wantHeadphones = activitySnap.IsUsingHeadphones; targetBeat = 0.35; }
+                else if (previewKind == ContextPreviewKind.Ai) { wantClaude = true; }
+                else if (previewKind == ContextPreviewKind.Gaming) { wantGaming = true; }
+                else if (previewKind == ContextPreviewKind.Design) { wantDesign = true; }
+                else if (previewKind == ContextPreviewKind.Cad) { wantCad = true; }
+            }
+            else
+            {
+                AppContextKind ctx = activitySnap.Context;
+                if (appInteractEnabled)
+                {
+                    wantClaude = ctx == AppContextKind.Claude;
+                    wantWorkBuddy = ctx == AppContextKind.WorkBuddy;
+                    wantAi = ctx == AppContextKind.AiAssistant;
+                    wantCoding = ctx == AppContextKind.Coding;
+                    wantMeeting = ctx == AppContextKind.Meeting;
+                    wantGaming = ctx == AppContextKind.Gaming;
+                    wantDesign = ctx == AppContextKind.CreativeDesign;
+                    wantCad = ctx == AppContextKind.EngineeringCad;
+                }
+
+                bool handsIdleForVideo = (now - lastKey > 2.0) && (now - lastMove > 2.0) && !IsReminderActive && !showingGamepad;
+                if (videoInteractEnabled && ctx == AppContextKind.Video)
+                {
+                    if (handsIdleForVideo) wantPopcorn = true;
+                    // When watching video with active audio on Headphones/Headset, also wear headphones!
+                    if (activitySnap.IsVideoAudioActive && activitySnap.IsUsingHeadphones)
+                    {
+                        wantHeadphones = true;
+                        targetBeat = Math.Max(0.25, activitySnap.AudioLevel);
+                    }
+                }
+                else if (musicInteractEnabled && activitySnap.IsListeningMusic && !wantMeeting && !wantGaming)
+                {
+                    if (activitySnap.IsUsingHeadphones) wantHeadphones = true;
+                    else wantSpeaker = true;
+                    targetBeat = Math.Max(0.32, activitySnap.AudioLevel);
+                }
+            }
+        }
+
+        bool wantMeetingPad = wantMeeting && (now - lastKey > 1.8) && (now - lastMove > 1.8) && !IsReminderActive && idleAction == IdleAction.None && !showingGamepad;
+        double rate = 1 - Math.Exp(-dt * 7.0);
+        double fastPopRate = wantPopcorn ? (1 - Math.Exp(-dt * 6.5)) : (1 - Math.Exp(-dt * 14.0));
+
+        musicHeadphonesBlend += ((wantHeadphones ? 1.0 : 0.0) - musicHeadphonesBlend) * rate;
+        musicSpeakerBlend += ((wantSpeaker ? 1.0 : 0.0) - musicSpeakerBlend) * rate;
+        audioBeatLevel += (targetBeat - audioBeatLevel) * (1 - Math.Exp(-dt * 6.0));
+        videoPopcornBlend += ((wantPopcorn ? 1.0 : 0.0) - videoPopcornBlend) * fastPopRate;
+        claudeBlend += ((wantClaude ? 1.0 : 0.0) - claudeBlend) * rate;
+        workBuddyBlend += ((wantWorkBuddy ? 1.0 : 0.0) - workBuddyBlend) * rate;
+        aiBlend += ((wantAi ? 1.0 : 0.0) - aiBlend) * rate;
+        codingBlend += ((wantCoding ? 1.0 : 0.0) - codingBlend) * rate;
+        meetingBlend += ((wantMeeting ? 1.0 : 0.0) - meetingBlend) * rate;
+        meetingNotepadBlend += ((wantMeetingPad ? 1.0 : 0.0) - meetingNotepadBlend) * rate;
+        gamingBlend += ((wantGaming ? 1.0 : 0.0) - gamingBlend) * rate;
+        creativeDesignBlend += ((wantDesign ? 1.0 : 0.0) - creativeDesignBlend) * rate;
+        engineeringCadBlend += ((wantCad ? 1.0 : 0.0) - engineeringCadBlend) * rate;
+
+        double targetMeal = (!InPasswordMode && !dragActive && mealReminderActive) ? 1.0 : 0.0;
+        double targetHydrate = (!InPasswordMode && !dragActive && hydrateReminderActive) ? 1.0 : 0.0;
+        double targetCelebrate = (!InPasswordMode && now < celebrateUntil) ? 1.0 : 0.0;
+        mealReminderBlend += (targetMeal - mealReminderBlend) * rate;
+        hydrateReminderBlend += (targetHydrate - hydrateReminderBlend) * rate;
+        celebrateBlend += (targetCelebrate - celebrateBlend) * (1 - Math.Exp(-dt * 8.0));
+
+        if (musicHeadphonesBlend < 0.003 && !wantHeadphones) musicHeadphonesBlend = 0;
+        if (musicSpeakerBlend < 0.003 && !wantSpeaker) musicSpeakerBlend = 0;
+        if (videoPopcornBlend < 0.003 && !wantPopcorn) videoPopcornBlend = 0;
+        if (claudeBlend < 0.003 && !wantClaude) claudeBlend = 0;
+        if (workBuddyBlend < 0.003 && !wantWorkBuddy) workBuddyBlend = 0;
+        if (aiBlend < 0.003 && !wantAi) aiBlend = 0;
+        if (codingBlend < 0.003 && !wantCoding) codingBlend = 0;
+        if (meetingBlend < 0.003 && !wantMeeting) meetingBlend = 0;
+        if (meetingNotepadBlend < 0.003 && !wantMeetingPad) meetingNotepadBlend = 0;
+        if (gamingBlend < 0.003 && !wantGaming) gamingBlend = 0;
+        if (creativeDesignBlend < 0.003 && !wantDesign) creativeDesignBlend = 0;
+        if (engineeringCadBlend < 0.003 && !wantCad) engineeringCadBlend = 0;
+        if (mealReminderBlend < 0.003 && targetMeal == 0) mealReminderBlend = 0;
+        if (hydrateReminderBlend < 0.003 && targetHydrate == 0) hydrateReminderBlend = 0;
+        if (celebrateBlend < 0.003 && targetCelebrate == 0) celebrateBlend = 0;
+
+        // Munch cycle while eating popcorn
+        double targetMunch = 0.0;
+        popcornCarrying = false;
+        if (videoPopcornBlend > 0.35)
+        {
+            double cyc = now % 2.4;
+            if (cyc >= 0.55 && cyc < 1.15) popcornCarrying = true;
+            if (cyc >= 1.15 && cyc < 1.85) targetMunch = 1.0;
+        }
+        popcornMunchBlend += (targetMunch - popcornMunchBlend) * (1 - Math.Exp(-dt * 12.0));
+        if (popcornMunchBlend < 0.003 && targetMunch == 0) popcornMunchBlend = 0;
     }
 
     public void Advance(double now)
@@ -784,6 +1369,7 @@ internal sealed class CatScene : FrameworkElement
             dragSwingVel = 0;
         }
 
+        UpdateContextState(now, dt);
         UpdateIdleState(now, dt);
         UpdateFastMood(now, dt);
         UpdatePetMood(now, dt);
@@ -791,6 +1377,7 @@ internal sealed class CatScene : FrameworkElement
         if (now > nextBlink + 0.30) nextBlink = now + 2.6 + random.NextDouble() * 3.7;
         blink = Math.Max(Pulse(now - nextBlink, .23), Pulse(now - lastPet, .36));
         blink = Math.Max(blink, passwordBlend);
+        blink = Math.Max(blink, slowBlinkBlend);
         if (sleepBlend > .15) blink = Math.Max(blink, Smooth((sleepBlend - .15) / .45));
         if (groomBlend > .20) blink = Math.Max(blink, 0.88 * Smooth((groomBlend - .20) / .50));
 
@@ -855,6 +1442,72 @@ internal sealed class CatScene : FrameworkElement
             gazeY += (0.15 - gazeY) * eyeEase;
             return;
         }
+
+        // Health reminders (meal bowl / water cup / lead stretch)
+        if (mealReminderBlend > 0.35 || hydrateReminderBlend > 0.35)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double remEase = 1 - Math.Exp(-dt * 12);
+            double bob = Math.Sin(now * 4.8) * 2.5;
+            left = freeLeft = Mix(left, new Point(191, 196 + bob), remEase);
+            right = Mix(right, new Point(237, 196 + bob), remEase);
+            leftActivity = rightActivity = 0.25;
+            gazeX += (0 - gazeX) * eyeEase;
+            gazeY += (-0.18 - gazeY) * eyeEase;
+            return;
+        }
+        if (breakStretchActive || idleAction == IdleAction.Stretch || stretchBlend > 0.01)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double s = Smooth(stretchBlend);
+            double stEase = 1 - Math.Exp(-dt * 18);
+            Point targetL = Mix(IdleLeft, new Point(132, 242), s);
+            Point targetR = Mix(IdleRight, new Point(178, 246), s);
+            left = freeLeft = Mix(left, targetL, stEase);
+            right = Mix(right, targetR, stEase);
+            leftActivity = rightActivity = 0.22 * s;
+            gazeX += (-0.32 * s - gazeX) * eyeEase;
+            gazeY += (0.24 * s - gazeY) * eyeEase;
+            return;
+        }
+        // Video popcorn munching when hands are idle
+        if (videoPopcornBlend > 0.35)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double popEase = 1 - Math.Exp(-dt * 14);
+            double cyc = now % 2.4;
+            Point targetR;
+            if (cyc < 0.55)
+            {
+                double k = Smooth(cyc / 0.55);
+                targetR = Mix(new Point(236, 204), new Point(222, 186), k);
+            }
+            else if (cyc < 1.15)
+            {
+                double k = Smooth((cyc - 0.55) / 0.60);
+                targetR = Mix(new Point(222, 186), new Point(222, 118), k);
+            }
+            else if (cyc < 1.85)
+            {
+                targetR = new Point(224, 130 + Math.Sin(now * 14.0) * 3.0);
+            }
+            else
+            {
+                double k = Smooth((cyc - 1.85) / 0.55);
+                targetR = Mix(new Point(224, 130), new Point(236, 204), k);
+            }
+            left = freeLeft = Mix(left, new Point(190, 202), popEase);
+            right = Mix(right, targetR, popEase);
+            popcornCarryPaw = right;
+            leftActivity = 0.22;
+            rightActivity = 0.32;
+            gazeX += (Math.Sin(now * 0.8) * 0.22 - gazeX) * eyeEase;
+            gazeY += (-0.18 - gazeY) * eyeEase;
+            return;
+        }
         if (idleAction == IdleAction.Sleep)
         {
             grip += Clamp(-grip, -dt * 10, dt * 12);
@@ -909,6 +1562,98 @@ internal sealed class CatScene : FrameworkElement
             gazeY += (curiousY - gazeY) * eyeEase;
             return;
         }
+        if (idleAction == IdleAction.Yawn || idleAction == IdleAction.SlowBlink)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double calmEase = 1 - Math.Exp(-dt * 10);
+            left = freeLeft = Mix(left, new Point(190, 230), calmEase);
+            right = Mix(right, new Point(236, 230), calmEase);
+            leftActivity = rightActivity = 0;
+            gazeX += (0 - gazeX) * eyeEase;
+            gazeY += (-0.12 - gazeY) * eyeEase;
+            return;
+        }
+        if (idleAction == IdleAction.StareSpace)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double calmEase = 1 - Math.Exp(-dt * 10);
+            left = freeLeft = Mix(left, new Point(190, 228), calmEase);
+            right = Mix(right, new Point(236, 228), calmEase);
+            leftActivity = rightActivity = 0;
+            double dtx = Clamp((dustX - 214.0) / 80.0, -1, 1);
+            double dty = Clamp((dustY - 92.0) / 65.0, -1, 1);
+            gazeX += (dtx - gazeX) * eyeEase;
+            gazeY += (dty - gazeY) * eyeEase;
+            return;
+        }
+        if (idleAction == IdleAction.Knead)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double knEase = 1 - Math.Exp(-dt * 16);
+            left = freeLeft = Mix(left, new Point(190, 220 + kneadPressL * 11.0), knEase);
+            right = Mix(right, new Point(236, 220 + kneadPressR * 11.0), knEase);
+            leftActivity = kneadPressL * 0.45;
+            rightActivity = kneadPressR * 0.45;
+            gazeX += (Math.Sin(kneadPhase) * 0.16 - gazeX) * eyeEase;
+            gazeY += (0.35 - gazeY) * eyeEase;
+            return;
+        }
+        if (idleAction == IdleAction.CatLoaf)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double loafEase = 1 - Math.Exp(-dt * 8);
+            left = freeLeft = Mix(left, new Point(203, 214), loafEase);
+            right = Mix(right, new Point(225, 214), loafEase);
+            leftActivity = rightActivity = 0;
+            gazeX += (0 - gazeX) * eyeEase;
+            gazeY += (0.05 - gazeY) * eyeEase;
+            return;
+        }
+        if (idleAction == IdleAction.PlayYarn)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double yEase = 1 - Math.Exp(-dt * 20);
+            left = freeLeft = Mix(left, yarnLeftTarget, yEase);
+            right = Mix(right, yarnRightTarget, yEase);
+            leftActivity = 0.25;
+            rightActivity = 0.25;
+            double ytx = Clamp((yarnX - 214.0) / 90.0, -1, 1);
+            gazeX += (ytx - gazeX) * eyeEase;
+            gazeY += (0.72 - gazeY) * eyeEase;
+            return;
+        }
+        if (idleAction == IdleAction.PushThing)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double pEase = 1 - Math.Exp(-dt * 14);
+            left = freeLeft = Mix(left, new Point(190, 228), pEase);
+            right = Mix(right, pushRightTarget, pEase);
+            leftActivity = 0;
+            rightActivity = 0.28;
+            // Deadpan eye contact straight at the user while pushing the cup!
+            gazeX += (0 - gazeX) * eyeEase;
+            gazeY += (-0.12 - gazeY) * eyeEase;
+            return;
+        }
+        if (meetingNotepadBlend > 0.35)
+        {
+            grip += Clamp(-grip, -dt * 10, dt * 12);
+            mouseOffset += (-mouseOffset) * (1 - Math.Exp(-dt * 14));
+            double mEase = 1 - Math.Exp(-dt * 12);
+            left = freeLeft = Mix(left, new Point(192, 212), mEase);
+            right = Mix(right, new Point(224 + Math.Sin(now * 6.5) * 6.0, 208), mEase);
+            leftActivity = 0.1;
+            rightActivity = 0.22;
+            gazeX += (0.05 - gazeX) * eyeEase;
+            gazeY += (0.48 - gazeY) * eyeEase;
+            return;
+        }
 
         bool beingPetted = allowPetHand && (petZone != PetZone.None || dragActive || dragHoldProgress > 0.03);
         double typing = 1 - Smooth((now - lastKey - .95) / .48);
@@ -921,6 +1666,12 @@ internal sealed class CatScene : FrameworkElement
         mouseOffset += (travel * grip - mouseOffset) * (1 - Math.Exp(-dt * 32));
         Point leftRest = Mix(IdleLeft, new Point(188, 189), typing);
         Point rightRest = Mix(IdleRight, new Point(233, 193), typing);
+        // Subtle chin-prop thinking/inspecting pose when hands pause in Claude / AI / CreativeDesign / EngineeringCad mode
+        if ((claudeBlend > 0.4 || aiBlend > 0.4 || creativeDesignBlend > 0.4 || engineeringCadBlend > 0.4)
+            && typing < 0.05 && grip < 0.05 && (now - lastKey > 2.0) && (now - lastMove > 2.0) && !beingPetted)
+        {
+            rightRest = new Point(246, 114);
+        }
         double la = Beat(now - leftAt);
         double ra = Beat(now - rightAt);
         leftRest = Mix(leftRest, leftKey, la);
@@ -1090,8 +1841,34 @@ internal sealed class CatScene : FrameworkElement
             Groom = groomBlend,
             GroomLick = groomLick,
             GroomSide = activeGroomSide,
+            GroomWash = groomWash,
             EarTwitchL = earTwitchL,
-            EarTwitchR = earTwitchR
+            EarTwitchR = earTwitchR,
+            Yawn = yawnBlend,
+            SlowBlink = slowBlinkBlend,
+            Knead = kneadBlend,
+            KneadPhase = kneadPhase,
+            CatLoaf = loafBlend,
+            Stretch = stretchBlend,
+            StretchQuiver = stretchQuiver,
+            PushLean = pushLeanBlend,
+            HeadTiltDeg = headTiltDeg,
+            MusicHeadphones = musicHeadphonesBlend,
+            MusicSpeaker = musicSpeakerBlend,
+            AudioBeat = audioBeatLevel,
+            VideoPopcorn = videoPopcornBlend,
+            PopcornMunch = popcornMunchBlend,
+            ClaudeMode = claudeBlend,
+            WorkBuddyMode = workBuddyBlend,
+            AiMode = aiBlend,
+            CodingMode = codingBlend,
+            MeetingMode = meetingBlend,
+            GamingMode = gamingBlend,
+            CreativeDesignMode = creativeDesignBlend,
+            EngineeringCadMode = engineeringCadBlend,
+            MealReminder = mealReminderBlend,
+            HydrateReminder = hydrateReminderBlend,
+            CelebrateHeart = celebrateBlend
         };
 
         bool lifted = lift > 0.005;
@@ -1128,6 +1905,19 @@ internal sealed class CatScene : FrameworkElement
             {
                 DeskArt.DrawDesk(dc, InPasswordMode ? null : highlights, lGlow, rGlow,
                     Keyboard, Mouse, mouseOffset);
+                if (musicSpeakerBlend > 0.02)
+                    CatArt.DrawRetroSpeaker(dc, time, musicSpeakerBlend, audioBeatLevel);
+                if (pushCupBlend < 0.05)
+                {
+                    if (workBuddyBlend > 0.02)
+                        CatArt.DrawCoffeeMug(dc, time, workBuddyBlend);
+                    if (creativeDesignBlend > 0.02)
+                        CatArt.DrawDesignPalette(dc, time, creativeDesignBlend);
+                    if (engineeringCadBlend > 0.02)
+                        CatArt.DrawCadBlueprint(dc, time, engineeringCadBlend);
+                }
+                if (codingBlend > 0.02)
+                    CatArt.DrawCodingMotes(dc, time, codingBlend);
                 DrawActiveCat(dc, -1, null, mood);
                 if (passwordBlend > .005) DeskArt.DrawPasswordCover(dc, passwordBlend);
             }
@@ -1164,6 +1954,29 @@ internal sealed class CatScene : FrameworkElement
             CatArt.DrawDangleLines(dc, lift, dragSwingDeg, time);
             dc.Pop();
             dc.Pop();
+        }
+
+        if (!lifted && !showingGamepad)
+        {
+            if (kneadBlend > 0.02)
+            {
+                CatArt.DrawKneadRipples(dc, left.X, left.Y, kneadPressL, kneadBlend);
+                CatArt.DrawKneadRipples(dc, right.X, right.Y, kneadPressR, kneadBlend);
+            }
+            if (dustBlend > 0.02)
+                CatArt.DrawDustMotes(dc, time, dustX, dustY, dustBlend);
+            if (yarnBlend > 0.02)
+                CatArt.DrawYarnBall(dc, yarnX, yarnY, yarnRot, yarnBlend);
+            if (pushCupBlend > 0.02)
+                CatArt.DrawPushCup(dc, pushCupX, 224.0, pushCupTilt, pushClink, pushCupBlend);
+            if (meetingNotepadBlend > 0.02)
+                CatArt.DrawMeetingNotepad(dc, time, meetingNotepadBlend);
+            if (videoPopcornBlend > 0.02)
+                CatArt.DrawPopcornBucket(dc, time, videoPopcornBlend, popcornMunchBlend, popcornCarryPaw, popcornCarrying);
+            if (mealReminderBlend > 0.02)
+                CatArt.DrawMealBowl(dc, time, mealReminderBlend);
+            if (hydrateReminderBlend > 0.02)
+                CatArt.DrawWaterCup(dc, time, hydrateReminderBlend);
         }
 
         if (sleepBlend > .35 && !lifted)

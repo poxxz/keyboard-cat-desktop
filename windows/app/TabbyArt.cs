@@ -44,6 +44,8 @@ internal static class TabbyArt
     private static readonly Brush MiddleStripe = Ink("#6B5642");
     private static readonly Brush LowerStripe = Ink("#78654E");
     private static readonly Brush WristStripe = Ink("#88745A");
+    private static readonly Brush StretchBodyFur = Shade("#AB9170","#82705D");
+    private static readonly Brush StretchTailFur = Shade("#81796D","#6E6053");
 
     private static readonly DrawingGroup HeadCoat = Coat(Head,"#AB9170","#968066",FaceMarkings);
     private static readonly DrawingGroup BodyCoat = Coat(Body,"#AB9170","#82705D",ChestMarkings);
@@ -445,30 +447,57 @@ internal static class TabbyArt
         double happy = Math.Max(0, Math.Min(1, mood.HappyPet)) * (1 - sleep) * (1 - lift);
         double impatient = Math.Max(0, Math.Min(1, mood.Impatient)) * (1 - sleep) * (1 - lift);
         double lean=Lean(leftPaw) * (1 - sleep) * (1 - lift);
-        double syScale = 1.0 - 0.45 * sleep - 0.10 * crouch + 0.025 * happy * Math.Sin(time * 5.0) + 0.07 * lift;
-        double sxScale = 1.0 + 0.04 * sleep + 0.04 * crouch + 0.02 * happy - 0.06 * lift;
+        double yawn = CatArt.Limit(mood.Yawn, 0, 1) * (1 - sleep) * (1 - lift);
+        double knead = CatArt.Limit(mood.Knead, 0, 1) * (1 - sleep) * (1 - lift);
+        double loaf = CatArt.Limit(mood.CatLoaf, 0, 1) * (1 - sleep) * (1 - lift);
+        double stretch = CatArt.Limit(mood.Stretch, 0, 1) * (1 - sleep) * (1 - lift);
+        double musicActive = Math.Max(mood.MusicHeadphones, mood.MusicSpeaker) * (1 - sleep) * (1 - lift);
+
+        double syScale = 1.0 - 0.45 * sleep - 0.10 * crouch + 0.025 * happy * Math.Sin(time * 5.0) + 0.07 * lift
+            + 0.045 * yawn - 0.18 * loaf + 0.025 * knead * Math.Sin(mood.KneadPhase * 2.0);
+        double sxScale = 1.0 + 0.04 * sleep + 0.04 * crouch + 0.02 * happy - 0.06 * lift
+            + 0.035 * yawn + 0.14 * loaf;
         double bodyYShift = (1.0 - syScale) * (235.0 - BodyTop);
         double angerBreath = 0.5 + 0.5 * Math.Sin(time * 6.8);
 
-        double tailSpeed = 1.8 + mood.Anger * 2.8 + impatient * 3.4 + crouch * 2.2 - sleep * 1.1 + happy * 0.45;
-        double tailAmp = 2.1 + mood.Anger * 2.0 + impatient * 2.6 + crouch * 2.5 + happy * 0.9;
-        dc.PushTransform(new TranslateTransform(187,184 + 14 * sleep + 8 * lift));
-        dc.PushTransform(new RotateTransform(186 - 10 * lift + Math.Sin(time*tailSpeed)*tailAmp));
-        dc.PushTransform(new ScaleTransform(1.1,1.22));
-        dc.DrawDrawing(TailCoat);
-        dc.Pop();
-        dc.Pop();
-        dc.Pop();
+        double tailSpeed = 1.8 + mood.Anger * 2.8 + impatient * 3.4 + crouch * 2.2 - sleep * 1.1 + happy * 0.45 + mood.GamingMode * 1.8 + musicActive * 0.85 + stretch * 2.2;
+        double tailAmp = 2.1 + mood.Anger * 2.0 + impatient * 2.6 + crouch * 2.5 + happy * 0.9 + mood.GamingMode * 1.6 + musicActive * 0.9;
+        if (stretch > 0.02)
+        {
+            double wave = Math.Sin(time * tailSpeed);
+            double tip = Math.Sin(time * tailSpeed - 0.68);
+            StreamGeometry stTail = CatArt.BuildStretchTailGeometry(wave, tip, stretch, mood.StretchQuiver);
+            dc.DrawGeometry(StretchTailFur, null, stTail);
+        }
+        else
+        {
+            dc.PushTransform(new TranslateTransform(187,184 + 14 * sleep + 8 * lift));
+            dc.PushTransform(new RotateTransform(186 - 10 * lift + Math.Sin(time*tailSpeed)*tailAmp));
+            dc.PushTransform(new ScaleTransform(1.1,1.22));
+            dc.DrawDrawing(TailCoat);
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+        }
 
         double nuzzleLean = -mood.PetNuzzleX * 0.10 * happy;
-        double bodyLean = lean + nuzzleLean;
+        double bodyLean = (lean + nuzzleLean - mood.PushLean) * (1.0 - stretch);
         double reachLean = Math.Max(0, bodyLean);
 
-        PushBodyPose(dc,bodyLean - 0.42 * lift,sxScale,syScale,bodyYShift);
-        dc.DrawDrawing(BodyCoat);
-        dc.Pop();
-        dc.Pop();
-        dc.Pop();
+        if (stretch > 0.02)
+        {
+            Geometry stretchBody = CatArt.BuildStretchTorsoGeometry(stretch, mood.StretchQuiver);
+            CatArt.DrawStretchBackHindLeg(dc, StretchBodyFur, stretch, mood.StretchQuiver);
+            dc.DrawGeometry(StretchBodyFur, null, stretchBody);
+        }
+        else
+        {
+            PushBodyPose(dc,bodyLean - 0.42 * lift,sxScale,syScale,bodyYShift);
+            dc.DrawDrawing(BodyCoat);
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+        }
         if (lift > .02) CatArt.DrawScruffNape(dc, LidFur, lift);
         // Same layering as the base cat: a caller-supplied layer (the
         // gamepad or hugged keyboard & mouse) goes between the torso and the forelegs.
@@ -484,42 +513,67 @@ internal static class TabbyArt
         double lShear = (lSy - 233.0) * 0.285 * bodyLean;
         Point rShoulder = new Point(214+22*BodyWidth*sxScale+rShear, rSy);
         Point lShoulder = new Point(214-(22*BodyWidth*sxScale+2.5*reachLean)+lShear, lSy);
+        if (stretch > 0.01)
+        {
+            rShoulder = CatArt.StretchShoulderPoint(false, rShoulder, stretch);
+            lShoulder = CatArt.StretchShoulderPoint(true, lShoulder, stretch);
+        }
         if (!groomRightFront) DrawArm(dc,rShoulder,rightPaw,1,rightActivity,pawRaised);
         if (!groomLeftFront) DrawArm(dc,lShoulder,leftPaw,-1,leftActivity,pawRaised);
 
-        // This front ruff overlaps the upper arm stripes, and tucks slightly inward during sleep.
-        PushBodyPose(dc,bodyLean - 0.42 * lift,sxScale * (1.0 - 0.22 * sleep),syScale,bodyYShift);
-        dc.DrawGeometry(RuffFur,null,Ruff);
-        dc.Pop();
-        dc.Pop();
-        dc.Pop();
+        if (loaf > 0.18)
+        {
+            dc.PushOpacity(CatArt.Smooth((loaf - 0.18) / 0.45));
+            dc.DrawEllipse(StretchBodyFur, null, new Point(214, 212), 50.0, 22.0);
+            dc.Pop();
+        }
 
-        double twitchL = CatArt.Limit(mood.EarTwitchL, 0, 1) * (1 - sleep) * (1 - lift);
-        double twitchR = CatArt.Limit(mood.EarTwitchR, 0, 1) * (1 - sleep) * (1 - lift);
+        // This front ruff overlaps the upper arm stripes, and tucks slightly inward during sleep.
+        if (stretch < 0.25)
+        {
+            dc.PushOpacity(1.0 - CatArt.Smooth(stretch / 0.25));
+            PushBodyPose(dc,bodyLean - 0.42 * lift,sxScale * (1.0 - 0.22 * sleep),syScale,bodyYShift);
+            dc.DrawGeometry(RuffFur,null,Ruff);
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+        }
+
+        double twitchL = Math.Max(CatArt.Limit(mood.EarTwitchL, 0, 1), 0.36 * yawn) * (1 - sleep) * (1 - lift);
+        double twitchR = Math.Max(CatArt.Limit(mood.EarTwitchR, 0, 1), 0.36 * yawn) * (1 - sleep) * (1 - lift);
         double breathFreq = sleep > 0.5 ? 1.15 : 1.7;
         double breathAmp = sleep > 0.5 ? 1.6 : 0.6;
         double nuzzleX = mood.PetNuzzleX * 3.2 * happy;
         double nuzzleY = mood.PetNuzzleY * 1.5 * happy + 1.0 * happy + 2.2 * impatient;
         double shakeX = impatient > 0.02 ? Math.Sin(time * 26.0) * 1.9 * impatient : 0;
-        double hx = 214 - 33.5*lean + 2.5*gazeX*(1 - sleep) - 2.0*sleep + nuzzleX + shakeX - 9.5*lift + groomSide * 4.2 * groom;
+        double musicBobY = Math.Sin(time * 7.2) * (1.2 + 2.0 * mood.AudioBeat) * musicActive;
+        double musicBobRot = Math.Sin(time * 3.6) * (2.4 + 3.0 * mood.AudioBeat) * musicActive;
+        double munchY = Math.Sin(time * 14.0) * 1.3 * mood.PopcornMunch * (1 - sleep) * (1 - lift);
+        double stretchS = CatArt.Smooth(stretch);
+        double hx = 214 - 33.5*lean*(1 - stretchS) - 26.0*stretchS + mood.PushLean*26.0 + 2.5*gazeX*(1 - sleep) - 2.0*sleep + nuzzleX + shakeX - 9.5*lift + groomSide * 4.2 * groom;
         double hyNorm = BodyTop - 2 + 2*gazeY + Math.Sin(time*breathFreq)*breathAmp + 12.0*crouch + nuzzleY + 4.5*lift
-            + (6.5 + 3.2 * groomLick) * groom - Math.Max(twitchL, twitchR) * 1.6;
+            + (6.5 + 3.2 * groomLick) * groom - Math.Max(mood.EarTwitchL, mood.EarTwitchR) * 1.6
+            - 5.5 * yawn + 18.0 * loaf + 82.0 * stretchS + Math.Sin(mood.KneadPhase) * 2.2 * knead + musicBobY + munchY;
         double hy = hyNorm + (186 + Math.Sin(time*1.15)*1.8 - hyNorm)*sleep;
         double rot = (-2.25 + 2.8*gazeX - 2.4*lean + mood.PetNuzzleX * 5.2 * happy + Math.Sin(time * 5.2) * 2.2 * happy + Math.Sin(time * 22.0) * 2.8 * impatient
-            + groomSide * (8.5 + 3.5 * groomLick) * groom + (twitchR - twitchL) * 3.8)*(1 - sleep)*(1 - lift)
+            + groomSide * (8.5 + 3.5 * groomLick) * groom + (mood.EarTwitchR - mood.EarTwitchL) * 3.8
+            + mood.HeadTiltDeg + musicBobRot + Math.Sin(mood.KneadPhase) * 3.6 * knead - 6.5 * yawn - 5.0 * stretchS + mood.PushLean * 12.0)*(1 - sleep)*(1 - lift)
             - 8.5*sleep - 10.5*lift - mood.DragSwing * 0.15 * lift;
         double browAnger = Math.Max(mood.Anger, impatient * 0.92) * (1 - lift);
-        double eyeBoost = Math.Max(crouch, lift * 0.55);
+        double eyeBoost = Math.Max(crouch, Math.Max(lift * 0.55, mood.GamingMode * 0.42));
+        double happyEyes = Math.Max(happy, Math.Max(yawn * 0.92, Math.Max(knead * 0.85, Math.Max(stretch * 0.85, mood.CelebrateHeart))));
         dc.PushTransform(new TranslateTransform(hx, hy));
         dc.PushTransform(new RotateTransform(rot));
         dc.PushTransform(new ScaleTransform(1.055, 1.0));
         CatArt.DrawHeadWithEarTwitch(dc, twitchL, twitchR, delegate
         {
-            DrawHead(dc,gazeX,gazeY,blink,browAnger,angerBreath,eyeBoost,happy);
+            DrawHead(dc,gazeX,gazeY,blink,browAnger,angerBreath,eyeBoost,happyEyes);
         });
-        if (twitchL > .08) CatArt.DrawEarTwitchMark(dc, -1, twitchL);
-        if (twitchR > .08) CatArt.DrawEarTwitchMark(dc, 1, twitchR);
-        double blushAmt = Math.Max(happy, Math.Max(lift * 0.38, groom * 0.45));
+        CatArt.DrawContextHeadOverlays(dc, time, mood, false, false);
+        if (mood.EarTwitchL > .08) CatArt.DrawEarTwitchMark(dc, -1, mood.EarTwitchL);
+        if (mood.EarTwitchR > .08) CatArt.DrawEarTwitchMark(dc, 1, mood.EarTwitchR);
+        double blushAmt = Math.Max(happy, Math.Max(lift * 0.38, Math.Max(groom * 0.45, Math.Max(knead * 0.72, mood.CelebrateHeart))));
         if (blushAmt > .05) CatArt.DrawBlush(dc, blushAmt);
         if (mood.Sweat > .01) CatArt.DrawSweat(dc, time, mood.Sweat);
         if (mood.Anger > .01 && lift < .5) CatArt.DrawAnger(dc, time, mood.Anger);
@@ -530,7 +584,7 @@ internal static class TabbyArt
 
         if (groomRightFront) DrawArm(dc,rShoulder,rightPaw,1,rightActivity,pawRaised);
         if (groomLeftFront) DrawArm(dc,lShoulder,leftPaw,-1,leftActivity,pawRaised);
-        if (groomLick > .04)
+        if (groomLick > .04 && mood.GroomWash < 0.45)
         {
             dc.PushTransform(new TranslateTransform(hx, hy));
             dc.PushTransform(new RotateTransform(rot));

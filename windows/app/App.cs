@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -15,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("键盘小黑猫")]
 [assembly: AssemblyDescription("会跟着键盘和鼠标一起动的小黑猫桌宠")]
-[assembly: AssemblyVersion("1.8.3.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 internal static class Program
 {
     [STAThread]
@@ -42,6 +44,29 @@ internal sealed class PetWindow : Window
     private const double LongPressDragSeconds = 0.20;
     private const double HoldCancelDistance = 12.0;
 
+    private static readonly string[] LunchMessages = new string[]
+    {
+        "到饭点啦，记得吃饭喵~",
+        "中午啦，先歇一会儿记得吃饭喵~",
+        "小猫敲碗提醒：记得按时吃饭喵~"
+    };
+    private static readonly string[] DinnerMessages = new string[]
+    {
+        "到晚饭点啦，记得吃饭喵~",
+        "忙碌一天辛苦啦，记得好好吃饭喵~",
+        "小猫敲碗提醒：晚饭时间到，记得吃饭喵~"
+    };
+    private static readonly string[] WaterMessages = new string[]
+    {
+        "已经连续用电脑好久啦，先起来喝口温水润润嗓子吧~",
+        "喝水提醒喵！顺便眨眨眼看看远处放松一下~"
+    };
+    private static readonly string[] StretchMessages = new string[]
+    {
+        "坐太久肩膀会僵哦，跟小猫一起伸个大懒腰吧~",
+        "主人专注好久啦，起身活动下肩颈歇两分钟喵~"
+    };
+
     private readonly Preferences settings = Preferences.Load();
     private readonly CatScene cat = new CatScene();
     private readonly Canvas stage = new Canvas();
@@ -53,7 +78,10 @@ internal sealed class PetWindow : Window
     private readonly Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
     private readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
     private readonly Drawing.Icon icon;
+    private readonly Random uiRandom = new Random();
+    private readonly Dictionary<string, DateTime> appToastCooldown = new Dictionary<string, DateTime>();
     private SettingsWindow settingsWindow;
+    private SpeechBubbleWindow bubbleWindow;
     private UpdateManager.CheckResult pendingUpdate;
     private IntPtr hwnd, inputBuffer;
     private Drawing.Rectangle cursorMonitor;
@@ -64,6 +92,21 @@ internal sealed class PetWindow : Window
     private Point? dragStart;
     private Point dragOrigin;
     private HwndSource source;
+    // Context & wellness reminder scheduler state
+    private double lastContextCheckAt = -10;
+    private DateTime lastContextCheckUtc = DateTime.UtcNow;
+    private double continuousUsageSeconds;
+    private bool nextBreakIsWater = true;
+    private bool deferredBreakReminder;
+    private DateTime breakSnoozeUntil = DateTime.MinValue;
+    private bool deferredMealActive, deferredMealIsDinner;
+    private DateTime deferredMealExpires = DateTime.MinValue;
+    private bool mealSnoozeActive, mealSnoozeIsDinner;
+    private DateTime mealSnoozeUntil = DateTime.MinValue;
+    private AppContextKind lastSeenAppContext = AppContextKind.None;
+    private string lastSeenAppName = "";
+    private double designCadUnsavedSeconds;
+    private double designCadAwaySeconds;
 
     public PetWindow()
     {
@@ -98,6 +141,7 @@ internal sealed class PetWindow : Window
         };
         DualSenseInput.Start(cat);
         PasswordMonitor.Start();
+        if (settings.ContextInteraction) ActivityMonitor.Start();
         UpdateManager.CleanupLeftovers();
         ApplySize();
         icon = Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
@@ -109,7 +153,7 @@ internal sealed class PetWindow : Window
             if (e.Button == Forms.MouseButtons.Left) OpenSettings(null, false);
         };
         tray.DoubleClick += delegate { Reveal(); OpenSettings(null, false); };
-        tray.BalloonTipClicked += delegate { Reveal(); OpenSettings(3, false); };
+        tray.BalloonTipClicked += delegate { Reveal(); OpenSettings(4, false); };
         menu.Font = new Drawing.Font("Microsoft YaHei UI", 9f);
         menu.Opening += BuildMenu;
         menu.Closed += delegate { menuOpen = false; };
@@ -243,6 +287,8 @@ internal sealed class PetWindow : Window
         double now = clock.Elapsed.TotalSeconds;
         bool leftDown = WindowsInput.GetAsyncKeyState(1) < 0;
         bool rightDown = WindowsInput.GetAsyncKeyState(2) < 0;
+        if (designCadUnsavedSeconds > 0 && WindowsInput.GetAsyncKeyState(0x11) < 0 && WindowsInput.GetAsyncKeyState(0x53) < 0)
+            designCadUnsavedSeconds = 0.0;
 
         double holdProgress = 0.0;
         if (holdingForDrag && !dragging)
@@ -285,10 +331,441 @@ internal sealed class PetWindow : Window
             cat.Pointer(new Point(p.X / settings.Scale, p.Y / settings.Scale), leftDown, rightDown, now, onMonitor);
         }
         cat.SetPasswordFocused(PasswordMonitor.IsPasswordFocused);
+        ActivitySnapshot snap = settings.ContextInteraction ? ActivityMonitor.Current : ActivitySnapshot.Empty;
+        cat.ApplyActivitySnapshot(snap,
+            settings.ContextInteraction && settings.MusicInteraction,
+            settings.ContextInteraction && settings.VideoInteraction,
+            settings.ContextInteraction && settings.AppInteraction);
         cat.Advance(now);
+
+        if (now - lastContextCheckAt >= 1.0)
+        {
+            lastContextCheckAt = now;
+            UpdateContextAndReminders(now, snap);
+        }
+        if (bubbleWindow != null && bubbleWindow.IsVisible)
+        {
+            PositionBubbleNearCat();
+        }
 
         Cursor desired = (!settings.ClickThrough && cat.IsPetHandVisible) ? Cursors.None : Cursors.Arrow;
         if (Cursor != desired) Cursor = desired;
+    }
+
+    private string FormatLiveContextStatus()
+    {
+        if (!settings.ContextInteraction) return "当前识别：实时场景互动已关闭";
+        ActivitySnapshot s = ActivityMonitor.Current;
+        string status = s != null && !string.IsNullOrEmpty(s.StatusText) ? s.StatusText : "待机陪伴";
+        if (settings.BreakReminderMinutes > 0)
+        {
+            int mins = (int)(continuousUsageSeconds / 60.0);
+            return "当前识别：" + status + " · 已连续使用 " + mins + " 分钟";
+        }
+        return "当前识别：" + status;
+    }
+
+    private void UpdateContextAndReminders(double now, ActivitySnapshot snap)
+    {
+        DateTime nowUtc = DateTime.UtcNow;
+        double wallGap = (nowUtc - lastContextCheckUtc).TotalSeconds;
+        lastContextCheckUtc = nowUtc;
+
+        bool quietMode = PasswordMonitor.IsPasswordFocused
+            || snap.Context == AppContextKind.Meeting
+            || snap.Context == AppContextKind.Gaming;
+
+        if (quietMode && bubbleWindow != null && bubbleWindow.IsShowing)
+        {
+            bubbleWindow.DismissNow(false);
+            cat.ClearReminderPose();
+        }
+
+        // 1. Update continuous active computer usage timer (resets after 5 min idle or sleep/lock)
+        if (wallGap > 120.0 || (now - cat.LastActivityTime) >= 300.0)
+        {
+            continuousUsageSeconds = 0.0;
+            deferredBreakReminder = false;
+            breakSnoozeUntil = DateTime.MinValue;
+        }
+        else if (wallGap > 0)
+        {
+            continuousUsageSeconds += Math.Min(5.0, wallGap);
+        }
+
+        if (settingsWindow != null && settingsWindow.IsVisible)
+        {
+            settingsWindow.UpdateLiveContextStatus(FormatLiveContextStatus());
+        }
+
+        if (!IsVisible) return;
+
+        DateTime nowLocal = DateTime.Now;
+        string todayStr = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        // 2. Mealtime reminder check (lunch & dinner, deferred cleanly during meetings/fullscreen gaming)
+        if (settings.ContextInteraction && settings.MealReminder)
+        {
+            if (mealSnoozeActive && nowLocal >= mealSnoozeUntil)
+            {
+                if (!quietMode && !cat.IsReminderActive)
+                {
+                    mealSnoozeActive = false;
+                    ShowMealReminder(mealSnoozeIsDinner, false);
+                    return;
+                }
+            }
+            if (deferredMealActive)
+            {
+                if (nowLocal > deferredMealExpires)
+                {
+                    deferredMealActive = false;
+                }
+                else if (!quietMode && !cat.IsReminderActive)
+                {
+                    bool isDin = deferredMealIsDinner;
+                    deferredMealActive = false;
+                    ShowMealReminder(isDin, false);
+                    return;
+                }
+            }
+            if (CheckMealSlotDue(nowLocal, todayStr, false, settings.LunchTime, settings.LastLunchDate, quietMode)) return;
+            if (CheckMealSlotDue(nowLocal, todayStr, true, settings.DinnerTime, settings.LastDinnerDate, quietMode)) return;
+        }
+
+        // 3. Continuous-usage hydration / stretch break reminder
+        if (settings.ContextInteraction && settings.BreakReminderMinutes > 0)
+        {
+            bool snoozeDue = breakSnoozeUntil != DateTime.MinValue && nowLocal >= breakSnoozeUntil;
+            bool thresholdHit = breakSnoozeUntil == DateTime.MinValue && continuousUsageSeconds >= settings.BreakReminderMinutes * 60.0;
+            if (snoozeDue || thresholdHit || deferredBreakReminder)
+            {
+                if (quietMode || cat.IsReminderActive)
+                {
+                    deferredBreakReminder = true;
+                }
+                else
+                {
+                    deferredBreakReminder = false;
+                    breakSnoozeUntil = DateTime.MinValue;
+                    bool drinkWater = nextBreakIsWater;
+                    nextBreakIsWater = !nextBreakIsWater;
+                    ShowBreakReminder(drinkWater, false);
+                    return;
+                }
+            }
+        }
+
+        // 4. Warm + witty short context toast when entering AI / WorkBuddy / Design / CAD apps (5-min per-app cooldown)
+        //    plus a gentle 25-min Ctrl+S save nudge during continuous Design / CAD work.
+        bool inDesignOrCad = snap.Context == AppContextKind.CreativeDesign || snap.Context == AppContextKind.EngineeringCad;
+        if (settings.ContextInteraction && settings.AppInteraction && inDesignOrCad)
+        {
+            designCadAwaySeconds = 0.0;
+            if (wallGap > 120.0 || (now - cat.LastActivityTime) >= 300.0)
+            {
+                designCadUnsavedSeconds = 0.0;
+            }
+            else if (wallGap > 0 && (now - cat.LastActivityTime) < 120.0)
+            {
+                designCadUnsavedSeconds += Math.Min(5.0, wallGap);
+            }
+        }
+        else if (designCadUnsavedSeconds > 0)
+        {
+            designCadAwaySeconds += Math.Min(5.0, Math.Max(0, wallGap));
+            if (designCadAwaySeconds >= 120.0) designCadUnsavedSeconds = 0.0;
+        }
+
+        if (settings.ContextInteraction && settings.AppInteraction && !quietMode && !cat.IsReminderActive)
+        {
+            bool changed = snap.Context != lastSeenAppContext || snap.AppDisplayName != lastSeenAppName;
+            lastSeenAppContext = snap.Context;
+            lastSeenAppName = snap.AppDisplayName ?? "";
+            bool isToastApp = snap.Context == AppContextKind.Claude
+                || snap.Context == AppContextKind.WorkBuddy
+                || snap.Context == AppContextKind.AiAssistant
+                || snap.Context == AppContextKind.CreativeDesign
+                || snap.Context == AppContextKind.EngineeringCad;
+            if (changed && isToastApp)
+            {
+                if (bubbleWindow == null || !bubbleWindow.IsShowing)
+                {
+                    string key = snap.Context.ToString() + ":" + lastSeenAppName;
+                    DateTime prevAt;
+                    if (!appToastCooldown.TryGetValue(key, out prevAt) || (nowUtc - prevAt).TotalSeconds >= 300.0)
+                    {
+                        appToastCooldown[key] = nowUtc;
+                        ShowAppContextToast(snap.Context, lastSeenAppName);
+                    }
+                }
+            }
+            else if (inDesignOrCad && designCadUnsavedSeconds >= 1500.0)
+            {
+                if (bubbleWindow == null || !bubbleWindow.IsShowing)
+                {
+                    designCadUnsavedSeconds = 0.0;
+                    ShowDesignCadSaveNudge(snap.Context, lastSeenAppName);
+                }
+            }
+        }
+        else
+        {
+            lastSeenAppContext = snap.Context;
+            lastSeenAppName = snap.AppDisplayName ?? "";
+        }
+    }
+
+    private bool CheckMealSlotDue(DateTime nowLocal, string todayStr, bool isDinner, string timeStr, string lastDoneDate, bool quietMode)
+    {
+        if (lastDoneDate == todayStr) return false;
+        int h, m;
+        if (!Preferences.TryParseHourMinute(timeStr, out h, out m)) return false;
+        DateTime target = new DateTime(nowLocal.Year, nowLocal.Month, nowLocal.Day, h, m, 0);
+        double diffMin = (nowLocal - target).TotalMinutes;
+        if (diffMin < 0 || diffMin >= 15.0) return false;
+
+        if (quietMode || cat.IsReminderActive)
+        {
+            deferredMealActive = true;
+            deferredMealIsDinner = isDinner;
+            deferredMealExpires = nowLocal.AddMinutes(60);
+            return false;
+        }
+        ShowMealReminder(isDinner, false);
+        return true;
+    }
+
+    private void MarkMealDoneToday(bool isDinner)
+    {
+        string todayStr = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (isDinner) settings.LastDinnerDate = todayStr;
+        else settings.LastLunchDate = todayStr;
+        Save();
+    }
+
+    private SpeechBubbleWindow EnsureBubble()
+    {
+        if (bubbleWindow == null) bubbleWindow = new SpeechBubbleWindow();
+        return bubbleWindow;
+    }
+
+    private void PositionBubbleNearCat()
+    {
+        if (bubbleWindow == null || !bubbleWindow.IsVisible || source == null || source.CompositionTarget == null) return;
+        Point headCanvas = cat.GetHeadCanvasPoint();
+        Point headDip = new Point(Left + (-75.0 + headCanvas.X) * settings.Scale, Top + (-9.0 + headCanvas.Y) * settings.Scale);
+        Point headDev = source.CompositionTarget.TransformToDevice.Transform(headDip);
+        Forms.Screen scr = Forms.Screen.FromPoint(new Drawing.Point((int)headDev.X, (int)headDev.Y));
+        Rect safe = SettingsSafeArea(scr, bubbleWindow);
+        bubbleWindow.PositionNearCat(headDip, safe);
+    }
+
+    private void ShowMealReminder(bool isDinner, bool isPreview)
+    {
+        string custom = (settings.CustomMealText ?? "").Trim();
+        string msg;
+        if (!string.IsNullOrEmpty(custom))
+        {
+            msg = custom;
+        }
+        else
+        {
+            string[] pool = isDinner ? DinnerMessages : LunchMessages;
+            msg = pool[uiRandom.Next(pool.Length)];
+        }
+        cat.TriggerMealReminder(Now, 300.0);
+        SpeechBubbleWindow b = EnsureBubble();
+        b.ShowBubble(
+            BubbleBadgeKind.Meal, 0xEA9A24, msg, 20.0,
+            "好的", delegate
+            {
+                if (!isPreview) MarkMealDoneToday(isDinner);
+                mealSnoozeActive = false;
+                cat.CelebrateReminderAccepted(Now);
+            },
+            "15分钟后", delegate
+            {
+                cat.ClearReminderPose();
+                if (!isPreview)
+                {
+                    mealSnoozeActive = true;
+                    mealSnoozeIsDinner = isDinner;
+                    mealSnoozeUntil = DateTime.Now.AddMinutes(15);
+                }
+            },
+            delegate
+            {
+                // 20s unclicked: gracefully fade away & mark delivered so it doesn't spam.
+                cat.ClearReminderPose();
+                if (!isPreview) MarkMealDoneToday(isDinner);
+            });
+        PositionBubbleNearCat();
+    }
+
+    private void ShowBreakReminder(bool drinkWater, bool isPreview)
+    {
+        string[] pool = drinkWater ? WaterMessages : StretchMessages;
+        string msg = pool[uiRandom.Next(pool.Length)];
+        if (!isPreview && settings.BreakReminderMinutes > 0)
+        {
+            int mins = Math.Max(settings.BreakReminderMinutes, (int)(continuousUsageSeconds / 60.0));
+            msg = "已连续用电脑 " + mins + " 分钟，" + (drinkWater ? "喝口水润润嗓子吧~" : "跟我一起伸个懒腰活动下肩颈喵~");
+        }
+        cat.TriggerBreakReminder(drinkWater, Now, 300.0);
+        SpeechBubbleWindow b = EnsureBubble();
+        b.ShowBubble(
+            drinkWater ? BubbleBadgeKind.Water : BubbleBadgeKind.Stretch,
+            drinkWater ? 0x3A9EDBu : 0xE69528u,
+            msg, 20.0,
+            "好的", delegate
+            {
+                if (!isPreview)
+                {
+                    continuousUsageSeconds = 0.0;
+                    breakSnoozeUntil = DateTime.MinValue;
+                }
+                cat.CelebrateReminderAccepted(Now);
+            },
+            "10分钟后", delegate
+            {
+                cat.ClearReminderPose();
+                if (!isPreview)
+                {
+                    breakSnoozeUntil = DateTime.Now.AddMinutes(10);
+                }
+            },
+            delegate
+            {
+                // 20s unclicked: gracefully fade away and start the next usage cycle.
+                cat.ClearReminderPose();
+                if (!isPreview)
+                {
+                    continuousUsageSeconds = 0.0;
+                    breakSnoozeUntil = DateTime.MinValue;
+                }
+            });
+        PositionBubbleNearCat();
+    }
+
+    private void ShowAppContextToast(AppContextKind kind, string appName)
+    {
+        string name = string.IsNullOrEmpty(appName) ? "AI 助手" : appName;
+        BubbleBadgeKind badge = BubbleBadgeKind.Spark;
+        uint color = 0xD97757;
+        string msg;
+
+        if (kind == AppContextKind.Claude)
+        {
+            string[] lines = new string[]
+            {
+                "和 Claude 一起头脑风暴，小猫陪你想方案~",
+                "又在让 Claude 写代码了喵？等它写完我来验收！",
+                "Claude 思考中…我也跟着歪头假装看懂了喵~"
+            };
+            msg = lines[uiRandom.Next(lines.Length)];
+        }
+        else if (kind == AppContextKind.WorkBuddy)
+        {
+            badge = BubbleBadgeKind.Coffee;
+            color = 0xD96A4C;
+            string[] lines = new string[]
+            {
+                name + " 打工搭子已就位，热咖啡给你备好啦~",
+                "打工猫上线监工！记得随时保存进度呀喵~",
+                "端着咖啡陪你冲，摸鱼一分钟也算生产力喵！"
+            };
+            msg = lines[uiRandom.Next(lines.Length)];
+        }
+        else if (kind == AppContextKind.CreativeDesign)
+        {
+            badge = BubbleBadgeKind.Palette;
+            color = 0xDE6C60;
+            string[] lines = new string[]
+            {
+                name + " 开搞！小猫戴上贝雷帽当你的首席美术指导喵~",
+                "灵感爆棚中！记得常按 Ctrl+S，图层可别忘命名呀~",
+                "调色盘已摆好，这版配色绝对一遍过喵！"
+            };
+            msg = lines[uiRandom.Next(lines.Length)];
+        }
+        else if (kind == AppContextKind.EngineeringCad)
+        {
+            badge = BubbleBadgeKind.Blueprint;
+            color = 0x3E84D6;
+            string[] lines = new string[]
+            {
+                name + " 大师上线！安全帽戴稳，陪你严控每一毫米公差~",
+                "蓝图和三角尺已就位，记得勤按 Ctrl+S 防崩溃喵！",
+                "建模/画图辛苦啦，这波渲染和出图一定稳稳的喵~"
+            };
+            msg = lines[uiRandom.Next(lines.Length)];
+        }
+        else
+        {
+            color = 0x6E7CF2;
+            string[] lines = new string[]
+            {
+                "和 " + name + " 结对干活中，小猫在旁边陪你~",
+                "又请 " + name + " 出马啦？让我戴上眼镜一起审审看喵！",
+                name + " 正在出力，主人也别忘了伸伸手腕呀~"
+            };
+            msg = lines[uiRandom.Next(lines.Length)];
+        }
+
+        SpeechBubbleWindow b = EnsureBubble();
+        b.ShowBubble(badge, color, msg, 4.5, null, null, null, null, null);
+        PositionBubbleNearCat();
+    }
+
+    private void ShowDesignCadSaveNudge(AppContextKind kind, string appName)
+    {
+        string name = string.IsNullOrEmpty(appName)
+            ? (kind == AppContextKind.EngineeringCad ? "工程软件" : "设计软件")
+            : appName;
+        BubbleBadgeKind badge = kind == AppContextKind.EngineeringCad ? BubbleBadgeKind.Blueprint : BubbleBadgeKind.Palette;
+        uint color = kind == AppContextKind.EngineeringCad ? 0x3E84D6u : 0xDE6C60u;
+        string[] lines = new string[]
+        {
+            "在 " + name + " 专注 25 分钟啦，顺手按一下 Ctrl+S 保存防崩溃喵~",
+            "小猫友情巡检：" + name + " 画得好认真，记得 Ctrl+S 存个档哦~"
+        };
+        SpeechBubbleWindow b = EnsureBubble();
+        b.ShowBubble(badge, color, lines[uiRandom.Next(lines.Length)], 6.5, null, null, null, null, null);
+        PositionBubbleNearCat();
+    }
+
+    private void HandleContextPreview(ContextPreviewKind kind)
+    {
+        Reveal();
+        if (kind == ContextPreviewKind.Meal)
+        {
+            ShowMealReminder(DateTime.Now.Hour >= 15, true);
+        }
+        else if (kind == ContextPreviewKind.Hydrate)
+        {
+            ShowBreakReminder(true, true);
+        }
+        else if (kind == ContextPreviewKind.Ai)
+        {
+            cat.StartPreview(kind, Now);
+            ShowAppContextToast(AppContextKind.Claude, "Claude");
+        }
+        else if (kind == ContextPreviewKind.Design)
+        {
+            cat.StartPreview(kind, Now);
+            ShowAppContextToast(AppContextKind.CreativeDesign, "Photoshop");
+        }
+        else if (kind == ContextPreviewKind.Cad)
+        {
+            cat.StartPreview(kind, Now);
+            ShowAppContextToast(AppContextKind.EngineeringCad, "AutoCAD");
+        }
+        else
+        {
+            if (bubbleWindow != null && bubbleWindow.IsVisible) bubbleWindow.DismissNow(false);
+            cat.StartPreview(kind, Now);
+        }
     }
 
     private Point CursorInDips()
@@ -496,10 +973,61 @@ internal sealed class PetWindow : Window
                 GetPetVisible = delegate { return IsVisible; },
                 TogglePetVisible = delegate
                 {
-                    if (IsVisible) { timer.Stop(); Hide(); cat.ClearLabels(); } else Reveal();
+                    if (IsVisible)
+                    {
+                        timer.Stop(); Hide(); cat.ClearLabels();
+                        if (bubbleWindow != null && bubbleWindow.IsVisible) bubbleWindow.DismissNow(false);
+                    }
+                    else Reveal();
                 },
                 DockToCorner = delegate { DockToCorner(); Reveal(); Save(); },
-                ExitApp = delegate { Close(); }
+                ExitApp = delegate { Close(); },
+                GetContextInteraction = delegate { return settings.ContextInteraction; },
+                SetContextInteraction = delegate(bool on)
+                {
+                    settings.ContextInteraction = on;
+                    if (on) ActivityMonitor.Start();
+                    else
+                    {
+                        ActivityMonitor.Stop();
+                        if (bubbleWindow != null && bubbleWindow.IsVisible) bubbleWindow.DismissNow(false);
+                        cat.ClearReminderPose();
+                    }
+                    Save();
+                    if (settingsWindow != null) settingsWindow.UpdateLiveContextStatus(FormatLiveContextStatus());
+                },
+                GetMusicInteraction = delegate { return settings.MusicInteraction; },
+                SetMusicInteraction = delegate(bool on) { settings.MusicInteraction = on; Save(); },
+                GetVideoInteraction = delegate { return settings.VideoInteraction; },
+                SetVideoInteraction = delegate(bool on) { settings.VideoInteraction = on; Save(); },
+                GetAppInteraction = delegate { return settings.AppInteraction; },
+                SetAppInteraction = delegate(bool on) { settings.AppInteraction = on; Save(); },
+                GetMealReminder = delegate { return settings.MealReminder; },
+                SetMealReminder = delegate(bool on) { settings.MealReminder = on; Save(); },
+                GetLunchTime = delegate { return settings.LunchTime; },
+                SetLunchTime = delegate(string t) { settings.LunchTime = Preferences.NormalizeTime(t, "11:45"); settings.LastLunchDate = ""; Save(); },
+                GetDinnerTime = delegate { return settings.DinnerTime; },
+                SetDinnerTime = delegate(string t) { settings.DinnerTime = Preferences.NormalizeTime(t, "17:45"); settings.LastDinnerDate = ""; Save(); },
+                GetCustomMealText = delegate { return settings.CustomMealText; },
+                SetCustomMealText = delegate(string txt)
+                {
+                    string clean = (txt ?? "").Trim();
+                    if (clean.Length > 48) clean = clean.Substring(0, 48);
+                    settings.CustomMealText = clean;
+                    Save();
+                },
+                GetBreakReminderMinutes = delegate { return settings.BreakReminderMinutes; },
+                SetBreakReminderMinutes = delegate(int mins)
+                {
+                    settings.BreakReminderMinutes = Math.Max(0, Math.Min(180, mins));
+                    continuousUsageSeconds = 0;
+                    breakSnoozeUntil = DateTime.MinValue;
+                    deferredBreakReminder = false;
+                    Save();
+                    if (settingsWindow != null) settingsWindow.UpdateLiveContextStatus(FormatLiveContextStatus());
+                },
+                GetLiveContextStatus = delegate { return FormatLiveContextStatus(); },
+                TriggerContextPreview = delegate(ContextPreviewKind kind) { HandleContextPreview(kind); }
             });
             if (pendingUpdate != null) settingsWindow.NotifyUpdateAvailable(pendingUpdate);
             settingsWindow.SizeChanged += delegate
@@ -648,6 +1176,14 @@ internal sealed class PetWindow : Window
             w.AllowClose = true;
             try { w.Close(); } catch (Exception) { }
         }
+        if (bubbleWindow != null)
+        {
+            SpeechBubbleWindow b = bubbleWindow;
+            bubbleWindow = null;
+            b.AllowClose = true;
+            try { b.Close(); } catch (Exception) { }
+        }
+        ActivityMonitor.Stop();
         PasswordMonitor.Stop();
         GamepadInput.Stop();
         DualSenseInput.Stop();
