@@ -33,7 +33,7 @@
 - 用 AI 工具：Claude、ChatGPT、Gemini、DeepSeek、Kimi、豆包、Cursor、Copilot、Codex、Antigravity、Windsurf、Trae、Qoder 共 13 款，各有专属角标和提示语
 - 做设计（Photoshop、Figma、Premiere、剪映等）：戴贝雷帽、拿 2.5D 调色盘
 - 做 CAD / 3D（AutoCAD、SolidWorks、Blender、中望、浩辰等）：戴安全帽、抱 2.5D 蓝图卷，连续工作 25 分钟还会提醒你按 `Ctrl+S`
-- 写代码：专注陪敲
+- 写代码：戴上专注小眼镜，耳边亮起编辑器专属角标——VS Code、Visual Studio、JetBrains、终端各有一款
 
 **实时互动**
 
