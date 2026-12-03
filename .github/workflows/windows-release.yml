@@ -134,7 +134,8 @@ jobs:
           $installer = Join-Path $buildDir "KeyboardCat-$baseVer-Windows-Setup.exe"
           if (-not (Test-Path $exe)) { throw "Asset $exe not found." }
           if (-not (Test-Path $installer)) { throw "Asset $installer not found." }
-          $notes = gh release view $tag --json body -q .body
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $notes = (gh release view $tag --json body -q .body) -join "`n"
 
           # Ensure main and tag exist on Gitee before creating the Gitee Release.
           git tag -f $tag HEAD
