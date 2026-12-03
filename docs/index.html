@@ -813,8 +813,121 @@
                 <svg class="stage-svg" id="stage-svg" viewBox="0 0 480 320" aria-hidden="true" focusable="false">
                   <defs>
                     <linearGradient id="furGrad" gradientUnits="userSpaceOnUse" x1="160" y1="102" x2="268" y2="222">
-                      <stop id="fur-stop0" offset="0" stop-color="#1F1D20"/>
-                      <stop id="fur-stop1" offset="1" stop-color="#161518"/>
+                      <stop offset="0" stop-color="#1F1D20"/>
+                      <stop offset="1" stop-color="#161518"/>
+                    </linearGradient>
+                    <!-- 身体专用渐变（由脚本按当前猫咪的 Art 源码参数写入 stops / 方向 / 端点） -->
+                    <linearGradient id="bodyGrad" gradientUnits="userSpaceOnUse" x1="160" y1="102" x2="268" y2="222">
+                      <stop offset="0" stop-color="#1F1D20"/>
+                      <stop offset="1" stop-color="#161518"/>
+                    </linearGradient>
+                    <linearGradient id="tailGrad" gradientUnits="userSpaceOnUse" x1="160" y1="102" x2="268" y2="222">
+                      <stop offset="0" stop-color="#1F1D20"/>
+                      <stop offset="1" stop-color="#161518"/>
+                    </linearGradient>
+                    <linearGradient id="bibGrad" gradientUnits="userSpaceOnUse" x1="175" y1="102" x2="255" y2="239">
+                      <stop offset="0" stop-color="#FFFCF8"/>
+                      <stop offset="1" stop-color="#F2EBE0"/>
+                    </linearGradient>
+                    <linearGradient id="armGradL" gradientUnits="userSpaceOnUse" x1="190" y1="136" x2="192" y2="233">
+                      <stop offset="0" stop-color="#1F1D20"/>
+                      <stop offset="1" stop-color="#161518"/>
+                    </linearGradient>
+                    <linearGradient id="armGradR" gradientUnits="userSpaceOnUse" x1="238" y1="136" x2="229" y2="233">
+                      <stop offset="0" stop-color="#1F1D20"/>
+                      <stop offset="1" stop-color="#161518"/>
+                    </linearGradient>
+                    <linearGradient id="edgeFadeL" gradientUnits="userSpaceOnUse" x1="190" y1="136" x2="192" y2="233">
+                      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+                      <stop offset="0.22" stop-color="#FFFFFF" stop-opacity="0"/>
+                      <stop offset="0.48" stop-color="#FFFFFF" stop-opacity="1"/>
+                      <stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
+                    </linearGradient>
+                    <linearGradient id="edgeFadeR" gradientUnits="userSpaceOnUse" x1="238" y1="136" x2="229" y2="233">
+                      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+                      <stop offset="0.22" stop-color="#FFFFFF" stop-opacity="0"/>
+                      <stop offset="0.48" stop-color="#FFFFFF" stop-opacity="1"/>
+                      <stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
+                    </linearGradient>
+                    <linearGradient id="pawGrad" x1="0.22" y1="0" x2="0.82" y2="1">
+                      <stop offset="0" stop-color="#5C443D"/>
+                      <stop offset="1" stop-color="#44322E"/>
+                    </linearGradient>
+                    <linearGradient id="bibGradGinger" x1="0.22" y1="0" x2="0.82" y2="1">
+                      <stop offset="0" stop-color="#FFE7C3"/>
+                      <stop offset="1" stop-color="#F5CE9D"/>
+                    </linearGradient>
+                    <radialGradient id="chestGrad">
+                      <stop offset="0" stop-color="#F0E7D8"/>
+                      <stop offset="0.62" stop-color="#F0E7D8"/>
+                      <stop offset="1" stop-color="#F0E7D8" stop-opacity="0"/>
+                    </radialGradient>
+                    <!-- BobtailArt / TabbyArt 静态渐变：Shade = (.30,.1)→(.85,1)，Wash = (.24,0)→(.78,1) -->
+                    <linearGradient id="bobBodyGrad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#FAF1E1"/><stop offset="1" stop-color="#E5D8C7"/>
+                    </linearGradient>
+                    <linearGradient id="bobTailGrad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#B7663E"/><stop offset="1" stop-color="#DBCCBA"/>
+                    </linearGradient>
+                    <linearGradient id="bobChest1Grad" x1="0.24" y1="0" x2="0.78" y2="1">
+                      <stop offset="0" stop-color="#45434A"/><stop offset="1" stop-color="#38363A"/>
+                    </linearGradient>
+                    <linearGradient id="bobChest2Grad" x1="0.24" y1="0" x2="0.78" y2="1">
+                      <stop offset="0" stop-color="#E2A15F"/><stop offset="1" stop-color="#CB824F"/>
+                    </linearGradient>
+                    <linearGradient id="bobChest3Grad" x1="0.24" y1="0" x2="0.78" y2="1">
+                      <stop offset="0" stop-color="#D99B5E"/><stop offset="1" stop-color="#C7804C"/>
+                    </linearGradient>
+                    <linearGradient id="bobChest5Grad" x1="0.24" y1="0" x2="0.78" y2="1">
+                      <stop offset="0" stop-color="#FFFAEE"/><stop offset="1" stop-color="#EEE0CF"/>
+                    </linearGradient>
+                    <linearGradient id="bobTailMarkGrad" x1="0.24" y1="0" x2="0.78" y2="1">
+                      <stop offset="0" stop-color="#4E4446"/><stop offset="1" stop-color="#37353B"/>
+                    </linearGradient>
+                    <linearGradient id="tabBodyGrad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#AB9170"/><stop offset="1" stop-color="#82705D"/>
+                    </linearGradient>
+                    <linearGradient id="tabTailGrad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#81796D"/><stop offset="1" stop-color="#6E6053"/>
+                    </linearGradient>
+                    <linearGradient id="tabRuffGrad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#F4EDDC"/><stop offset="1" stop-color="#DBCFB7"/>
+                    </linearGradient>
+                    <linearGradient id="tabSockGrad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#F5EFDD"/><stop offset="1" stop-color="#ECE3D1"/>
+                    </linearGradient>
+                    <linearGradient id="tabChest1Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#988066"/><stop offset="1" stop-color="#7F6F5F"/>
+                    </linearGradient>
+                    <linearGradient id="tabChest2Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#937B63"/><stop offset="1" stop-color="#7B6E60"/>
+                    </linearGradient>
+                    <linearGradient id="tabChest3Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#766250"/><stop offset="1" stop-color="#8D7459"/>
+                    </linearGradient>
+                    <linearGradient id="tabChest4Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#A58C6B"/><stop offset="1" stop-color="#8A7864"/>
+                    </linearGradient>
+                    <linearGradient id="tabChest5Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#BFA888"/><stop offset="1" stop-color="#E5D6BB"/>
+                    </linearGradient>
+                    <linearGradient id="tabChest6Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#F4EFDD"/><stop offset="1" stop-color="#DBD0B5"/>
+                    </linearGradient>
+                    <linearGradient id="tabChest8Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#DBCEB5"/><stop offset="1" stop-color="#EAE1CC"/>
+                    </linearGradient>
+                    <linearGradient id="tabTail1Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#8D8270"/><stop offset="1" stop-color="#716D62"/>
+                    </linearGradient>
+                    <linearGradient id="tabTail2Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#766F63"/><stop offset="1" stop-color="#625E57"/>
+                    </linearGradient>
+                    <linearGradient id="tabTail3Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#70685E"/><stop offset="1" stop-color="#585651"/>
+                    </linearGradient>
+                    <linearGradient id="tabTail4Grad" x1="0.3" y1="0.1" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#514E48"/><stop offset="1" stop-color="#454744"/>
                     </linearGradient>
                     <linearGradient id="faceGrad" x1="0" y1="0" x2="0.9" y2="1">
                       <stop id="face-stop0" offset="0" stop-color="#201E20"/>
@@ -989,6 +1102,22 @@
                     <clipPath id="altEyeClipR"><path id="alt-clip-r" d=""/></clipPath>
                     <clipPath id="bucketClip"><path d="M -21,-11 L 21,-11 L 15.5,25 Q 0,28.5 -15.5,25 Z"/></clipPath>
                     <clipPath id="bpClip"><path d="M -24,-9 L 15,-14 L 22,10 L -17,15 Z"/></clipPath>
+                    <clipPath id="bodyClip"><path d="M 179,106 C 177,122 173,140 168,156 C 163,173 157,195 160,210 C 161,219 163,225 167,228 C 165,234 169,239 175,239 C 181,239 185,235 186,231 C 199,234 223,235 240,230 C 241,235 245,238 251,238 C 258,238 262,232 260,227 C 267,218 269,201 267,185 C 264,159 253,130 246,106 C 242,91 229,84 213,84 C 197,84 183,91 179,106 Z"/></clipPath>
+                    <clipPath id="tailClip"><path id="tail-clip-path" d=""/></clipPath>
+                    <clipPath id="armClipL"><path id="arm-clip-l" d=""/></clipPath>
+                    <clipPath id="armClipR"><path id="arm-clip-r" d=""/></clipPath>
+                    <clipPath id="armAltClipL"><path id="arm-alt-clip-l" d=""/></clipPath>
+                    <clipPath id="armAltClipR"><path id="arm-alt-clip-r" d=""/></clipPath>
+                    <clipPath id="bobBodyClip"><path d="M -28,-2 C -34,18 -44,39 -49,64 C -56,88 -54,103 -49,110 C -49,120 -38,124 -30,116 C -14,119 13,119 32,115 C 42,123 53,117 50,106 C 56,95 56,81 52,63 C 47,40 36,14 28,-2 C 24,-14 13,-17 0,-17 C -13,-17 -24,-14 -28,-2 Z"/></clipPath>
+                    <clipPath id="bobTailClip"><path d="M -4,3 C -9,-7 -3,-16 5,-17 Q 7,-25 13,-22 Q 19,-27 20,-22 C 33,-25 37,-12 32,-8 Q 36,-2 30,0 Q 28,7 20,7 Q 8,12 -4,3 Z"/></clipPath>
+                    <clipPath id="tabBodyClip"><path d="M -27,-3 C -34,9 -41,21 -46,34 Q -49,39 -50,46 L -48,45 Q -54,59 -55,72 C -56,91 -53,105 -48,113 Q -49,120 -42,122 Q -35,123 -30,117 C -11,121 13,122 32,117 Q 37,123 45,120 Q 50,118 49,112 C 55,103 56,92 55,78 Q 54,62 49,48 L 51,50 Q 48,36 44,29 Q 38,12 27,-3 C 23,-15 13,-18 0,-18 C -13,-18 -23,-15 -27,-3 Z"/></clipPath>
+                    <clipPath id="tabTailClip"><path d="M -8,-3 C 8,9 27,2 33,-9 C 38,-18 34,-27 40,-38 L 42,-35 Q 47,-53 57,-59 L 56,-54 Q 68,-64 74,-58 Q 81,-52 76,-43 L 79,-44 C 82,-24 67,-4 43,6 C 23,15 6,14 -8,8 Z"/></clipPath>
+                    <mask id="edgeMaskL" maskUnits="userSpaceOnUse" x="0" y="0" width="480" height="320">
+                      <path id="edge-mask-l" d="" fill="none" stroke="url(#edgeFadeL)" stroke-width="0.48"/>
+                    </mask>
+                    <mask id="edgeMaskR" maskUnits="userSpaceOnUse" x="0" y="0" width="480" height="320">
+                      <path id="edge-mask-r" d="" fill="none" stroke="url(#edgeFadeR)" stroke-width="0.48"/>
+                    </mask>
                   </defs>
 
                   <rect x="0" y="0" width="480" height="320" fill="#FAF6EE"/>
@@ -1003,17 +1132,138 @@
                     <text id="mote-1" font-size="10.5" fill="#728EE2" stroke="#FFFDF8" stroke-width="2.2" stroke-linejoin="round" style="paint-order:stroke" opacity="0">&lt;/&gt;</text>
                   </g>
                   <g id="cat">
-                    <path id="tail" fill="url(#furGrad)" d=""/>
-                    <path id="body" fill="url(#furGrad)" d="M 179,106 C 177,122 173,140 168,156 C 163,173 157,195 160,210 C 161,219 163,225 167,228 C 165,234 169,239 175,239 C 181,239 185,235 186,231 C 199,234 223,235 240,230 C 241,235 245,238 251,238 C 258,238 262,232 260,227 C 267,218 269,201 267,185 C 264,159 253,130 246,106 C 242,91 229,84 213,84 C 197,84 183,91 179,106 Z"/>
+                    <!-- 尾巴：基底款式走 CatArt.BuildTailGeometry + 各 Art 的 TailFur 与尾环（DrawTailBands） -->
+                    <g id="tail-base">
+                      <path id="tail" fill="url(#tailGrad)" d=""/>
+                      <g clip-path="url(#tailClip)">
+                        <path id="band-0" d="M -3,-13 Q .7,-11 4,-13 Q 1,0 4,13 Q -.2,11 -3,13 Q -4.4,0 -3,-13 Z" fill="#583C24" style="display:none"/>
+                        <path id="band-1" d="M -3,-13 Q .7,-11 4,-13 Q 1,0 4,13 Q -.2,11 -3,13 Q -4.4,0 -3,-13 Z" fill="#583C24" style="display:none"/>
+                        <path id="band-2" d="M -3,-13 Q .7,-11 4,-13 Q 1,0 4,13 Q -.2,11 -3,13 Q -4.4,0 -3,-13 Z" fill="#583C24" style="display:none"/>
+                        <path id="band-3" d="M -3,-13 Q .7,-11 4,-13 Q 1,0 4,13 Q -.2,11 -3,13 Q -4.4,0 -3,-13 Z" fill="#583C24" style="display:none"/>
+                      </g>
+                    </g>
+                    <!-- 短尾猫的短团尾（BobtailArt.Tail + CalicoTail），锚点 (249,207) -->
+                    <g id="tail-bob" style="display:none">
+                      <g id="tail-bob-tf">
+                        <path d="M -4,3 C -9,-7 -3,-16 5,-17 Q 7,-25 13,-22 Q 19,-27 20,-22 C 33,-25 37,-12 32,-8 Q 36,-2 30,0 Q 28,7 20,7 Q 8,12 -4,3 Z" fill="url(#bobTailGrad)"/>
+                        <g clip-path="url(#bobTailClip)">
+                          <path d="M -11,-13 Q -6,-17 1,-15 Q 8,-13 12,-7 L 10,-8 Q 13,-3 22,1 L 19,2 L 24,7 L 10,12 L -14,10 Z" fill="url(#bobTailMarkGrad)"/>
+                          <path d="M 14,-18 Q 18,-18 20,-15 M 22,-17 Q 26,-16 28,-13" fill="none" stroke="#E3A168" stroke-width="1.2" stroke-linecap="round"/>
+                        </g>
+                      </g>
+                    </g>
+                    <!-- 虎斑的蓬松长尾（TabbyArt.Tail + TailMarkings），锚点 (187,184) -->
+                    <g id="tail-tab" style="display:none">
+                      <g id="tail-tab-tf">
+                        <path d="M -8,-3 C 8,9 27,2 33,-9 C 38,-18 34,-27 40,-38 L 42,-35 Q 47,-53 57,-59 L 56,-54 Q 68,-64 74,-58 Q 81,-52 76,-43 L 79,-44 C 82,-24 67,-4 43,6 C 23,15 6,14 -8,8 Z" fill="url(#tabTailGrad)"/>
+                        <g clip-path="url(#tabTailClip)">
+                          <path d="M -12,-18 L 2,-17 Q 10,-4 18,-2 Q 25,3 35,4 L 38,18 L -16,22 Z" fill="url(#tabTail1Grad)"/>
+                          <path d="M 19,-28 L 30,-29 Q 27,-11 36,-3 Q 41,1 47,3 L 40,11 Q 25,7 19,-3 Q 16,-11 19,-28 Z" fill="url(#tabTail2Grad)"/>
+                          <path d="M 38,-51 L 50,-52 Q 45,-32 55,-23 Q 61,-18 67,-16 L 62,-6 Q 48,-11 41,-20 Q 34,-32 38,-51 Z" fill="url(#tabTail3Grad)"/>
+                          <path d="M 52,-69 L 89,-68 L 92,-24 L 76,-19 Q 64,-23 57,-34 Q 52,-42 53,-51 Q 55,-59 52,-69 Z" fill="url(#tabTail4Grad)"/>
+                        </g>
+                      </g>
+                    </g>
+                    <!-- 身体：CatArt.Body 原文 + 各 Art 的 DrawBodyMarkings（裁剪在身体内） -->
+                    <g id="body-base">
+                      <path id="body" fill="url(#bodyGrad)" d="M 179,106 C 177,122 173,140 168,156 C 163,173 157,195 160,210 C 161,219 163,225 167,228 C 165,234 169,239 175,239 C 181,239 185,235 186,231 C 199,234 223,235 240,230 C 241,235 245,238 251,238 C 258,238 262,232 260,227 C 267,218 269,201 267,185 C 264,159 253,130 246,106 C 242,91 229,84 213,84 C 197,84 183,91 179,106 Z"/>
+                      <g clip-path="url(#bodyClip)">
+                        <g id="marks-ginger" style="display:none">
+                          <path d="M 155,168 C 167,166 174,170 181,176 Q 169,173 157,176 Z M 156,180 Q 171,178 179,186 Q 169,183 156,188 Z M 272,164 Q 257,164 249,173 Q 261,169 272,173 Z M 271,178 Q 258,177 250,186 Q 262,182 272,185 Z" fill="#D08044"/>
+                          <path d="M 182,102 C 189,112 205,110 214,111 C 225,110 240,111 246,101 Q 248,124 236,145 L 235,138 Q 230,153 220,163 L 219,156 Q 216,162 210,167 Q 205,158 199,153 L 198,157 Q 183,141 181,124 Z" fill="url(#bibGradGinger)"/>
+                        </g>
+                        <g id="marks-coffee" style="display:none">
+                          <path d="M 155,168 C 167,166 174,170 181,176 Q 169,173 157,176 Z M 156,180 Q 171,178 179,186 Q 169,183 156,188 Z M 272,164 Q 257,164 249,173 Q 261,169 272,173 Z M 271,178 Q 258,177 250,186 Q 262,182 272,185 Z" fill="#5E4026" opacity="0.68"/>
+                          <path d="M 182,102 C 189,112 205,110 214,111 C 225,110 240,111 244,102 Q 250.8,108 245.6,114 Q 238.5,120.8 247.4,127.5 Q 257.1,133.2 248.9,139 Q 241.5,146 250.1,153 Q 259.6,159.2 251.2,165.5 Q 243.7,172 252.6,178.5 Q 262.5,184.5 254.5,190.5 Q 247.6,197.2 256.5,204 Q 264.1,209.8 257.8,215.5 Q 252.8,220.8 259,226 C 260,233 259,238 254,239 L 178,239 C 172,238 167,233 166,226 Q 172,220.8 166.8,215.5 Q 160.2,209.8 167.7,204 Q 176.2,197.2 168.8,190.5 Q 160.2,184.5 169.7,178.5 Q 178.4,172 171.4,165.5 Q 163.2,159.2 173.1,153 Q 182.1,146 175.2,139 Q 167.2,133.2 177.3,127.5 Q 186.5,120.8 179.8,114 Q 174.9,108 182,102 Z" fill="url(#bibGrad)"/>
+                        </g>
+                        <g id="marks-silver" style="display:none">
+                          <path d="M 155,168 C 167,166 174,170 181,176 Q 169,173 157,176 Z M 156,180 Q 171,178 179,186 Q 169,183 156,188 Z M 272,164 Q 257,164 249,173 Q 261,169 272,173 Z M 271,178 Q 258,177 250,186 Q 262,182 272,185 Z" fill="#ACB1B6"/>
+                          <path d="M 182,102 C 190,108 200,106 214,107 C 228,106 238,108 244,102 C 250,112 252,130 250,150 C 248,175 246,205 252,226 C 254,234 252,239 246,239 L 180,239 C 174,239 172,234 174,226 C 180,205 178,175 176,150 C 174,130 176,112 182,102 Z" fill="url(#bibGrad)"/>
+                        </g>
+                        <ellipse id="marks-siamese" style="display:none" cx="214" cy="150" rx="36" ry="56" fill="url(#chestGrad)"/>
+                      </g>
+                    </g>
+                    <!-- 短尾猫身体（BobtailArt.Body + CalicoChest），变换 translate(214,118) scale(.92,1) -->
+                    <g id="body-bob" style="display:none">
+                      <g transform="translate(214,118) scale(0.92,1)">
+                        <path d="M -28,-2 C -34,18 -44,39 -49,64 C -56,88 -54,103 -49,110 C -49,120 -38,124 -30,116 C -14,119 13,119 32,115 C 42,123 53,117 50,106 C 56,95 56,81 52,63 C 47,40 36,14 28,-2 C 24,-14 13,-17 0,-17 C -13,-17 -24,-14 -28,-2 Z" fill="url(#bobBodyGrad)"/>
+                        <g clip-path="url(#bobBodyClip)">
+                          <path d="M 23,-10 Q 44,-8 53,18 L 58,66 Q 36,64 29,51 Q 22,37 26,25 Q 31,13 23,-10 Z" fill="url(#bobChest1Grad)"/>
+                          <path d="M 29,32 Q 41,29 53,40 L 58,72 Q 53,78 44,75 Q 32,68 29,63 Q 32,54 27,50 Q 24,39 29,32 Z" fill="url(#bobChest2Grad)"/>
+                          <path d="M -55,72 Q -43,66 -37,71 Q -28,77 -31,83 Q -26,94 -35,99 Q -41,104 -52,99 Z" fill="url(#bobChest3Grad)"/>
+                          <path d="M -54,95 Q -43,90 -36,96 Q -26,104 -34,115 L -56,117 Z" fill="#444046"/>
+                          <path d="M -21,-4 Q -3,4 16,-4 Q 19,11 13,24 Q 10,25 7,31 Q -4,42 -3,44 Q -8,34 -15,31 Q -23,20 -21,-4 Z" fill="url(#bobChest5Grad)"/>
+                        </g>
+                      </g>
+                    </g>
+                    <!-- 虎斑身体（TabbyArt.Body + ChestMarkings），变换 translate(214,115.03) scale(1.07,1.025) -->
+                    <g id="body-tab" style="display:none">
+                      <g transform="translate(214,115.03) scale(1.07,1.025)">
+                        <path d="M -27,-3 C -34,9 -41,21 -46,34 Q -49,39 -50,46 L -48,45 Q -54,59 -55,72 C -56,91 -53,105 -48,113 Q -49,120 -42,122 Q -35,123 -30,117 C -11,121 13,122 32,117 Q 37,123 45,120 Q 50,118 49,112 C 55,103 56,92 55,78 Q 54,62 49,48 L 51,50 Q 48,36 44,29 Q 38,12 27,-3 C 23,-15 13,-18 0,-18 C -13,-18 -23,-15 -27,-3 Z" fill="url(#tabBodyGrad)"/>
+                        <g clip-path="url(#tabBodyClip)">
+                          <path d="M -58,2 L -34,-6 Q -19,24 -20,48 Q -20,68 -33,87 Q -39,98 -39,119 L -59,126 Z" fill="url(#tabChest1Grad)"/>
+                          <path d="M 32,-6 L 58,0 L 62,125 L 40,121 Q 40,103 32,87 Q 23,67 26,44 Q 25,18 32,-6 Z" fill="url(#tabChest2Grad)"/>
+                          <path d="M -50,34 Q -36,44 -21,46 Q -31,48 -47,43 Z M 19,44 Q 38,38 49,29 L 52,35 Q 37,47 18,50 Z M -54,54 Q -39,57 -26,63 Q -39,61 -54,60 Z M 24,59 Q 39,54 54,47 L 56,53 Q 38,63 25,66 Z" fill="url(#tabChest3Grad)"/>
+                          <path d="M -19,53 Q -10,56 -2,54 Q 8,54 20,48 Q 20,70 15,88 Q 12,104 5,114 Q -4,109 -11,94 Q -17,77 -19,53 Z" fill="url(#tabChest4Grad)"/>
+                          <path d="M -12,69 Q -9,72 -5,75 Q -.5,72 2,68 Q 6,62 12,59 Q 10,67 11,72 Q 13,71 15,68 Q 17,79 13,88 Q 11,95 8,100 Q 9,96 7,96 Q 6,107 1,114 Q -.5,109 -3,107 Q -4,109 -5,110 Q -5,104 -8,99 Q -13,90 -11,82 Q -13,79 -12,69 Z" fill="url(#tabChest5Grad)"/>
+                          <path d="M -42,-7 L 42,-7 Q 44,12 43,24 Q 45,29 43,33 Q 38,37 30,38 Q 23,41 18,47 Q 12,51 5,52 Q 2,56 -3,57 Q -7,57 -10,53 Q -20,53 -25,48 Q -34,47 -37,42 Q -41,40 -44,40 Q -44,35 -42,32 Q -46,24 -45,15 Z" fill="url(#tabChest6Grad)"/>
+                          <path d="M -32,34 Q -27,39 -19,39 Q -22,42 -28,41 Q -29,43 -25,45 Q -32,42 -32,34 Z M 21,30 Q 31,28 36,24 Q 34,30 27,33 Q 30,33 33,32 Q 28,37 20,38 Q 23,35 21,30 Z" fill="#E7DFC9"/>
+                          <path d="M -52,115 Q -47,111 -43,111 Q -41,109 -38,110 Q -31,110 -28,115 L -27,126 L -53,126 Z" fill="url(#tabChest8Grad)"/>
+                          <path d="M -43.5,117 Q -44.4,118.5 -44,121" fill="none" stroke="#B7A388" stroke-width="0.78" stroke-linecap="round"/>
+                        </g>
+                      </g>
+                    </g>
+                    <!-- 基底手臂（BuildArmGeometry）：肢体 + 白袜/腿纹（DrawSock，裁剪在肢体内）+ 爪 -->
                     <g id="arm-r">
-                      <path id="arm-r-path" fill="url(#furGrad)" d=""/>
-                      <ellipse id="arm-r-paw" fill="url(#furGrad)" cx="0" cy="0" rx="0" ry="0"/>
+                      <path id="arm-r-path" fill="url(#armGradR)" d=""/>
+                      <g clip-path="url(#armClipR)">
+                        <path id="arm-r-stripe" d="M -15,-27 C -7,-28 -3,-25 .5,-23.5 Q -6,-24 -15,-21 Z" fill="#D08044" style="display:none"/>
+                        <path id="arm-r-sock" d="M -9.2,1 C -10,-4 -9.9,-9 -7.3,-10.7 Q -5,-12 -2,-10.8 Q 1,-9.3 3.2,-10.7 Q 6.1,-12.5 8.3,-10.4 Q 10.3,-7 9.2,1 Q 7.2,8 0,9 Q -7.7,7.9 -9.2,1 Z" fill="#FFFCF8" style="display:none"/>
+                      </g>
+                      <path id="arm-r-edge" fill="none" stroke="rgba(190,164,142,0.53)" stroke-width="0.48" mask="url(#edgeMaskR)" d="" style="display:none"/>
+                      <ellipse id="arm-r-paw" fill="url(#armGradR)" cx="0" cy="0" rx="0" ry="0"/>
                       <path id="arm-r-light" fill="none" stroke="#5C595B" stroke-width="0.95" stroke-linecap="round" d=""/>
                     </g>
                     <g id="arm-l">
-                      <path id="arm-l-path" fill="url(#furGrad)" d=""/>
-                      <ellipse id="arm-l-paw" fill="url(#furGrad)" cx="0" cy="0" rx="0" ry="0"/>
+                      <path id="arm-l-path" fill="url(#armGradL)" d=""/>
+                      <g clip-path="url(#armClipL)">
+                        <path id="arm-l-stripe" d="M -15,-27 C -7,-28 -3,-25 .5,-23.5 Q -6,-24 -15,-21 Z" fill="#D08044" style="display:none"/>
+                        <path id="arm-l-sock" d="M -9.2,1 C -10,-4 -9.9,-9 -7.3,-10.7 Q -5,-12 -2,-10.8 Q 1,-9.3 3.2,-10.7 Q 6.1,-12.5 8.3,-10.4 Q 10.3,-7 9.2,1 Q 7.2,8 0,9 Q -7.7,7.9 -9.2,1 Z" fill="#FFFCF8" style="display:none"/>
+                      </g>
+                      <path id="arm-l-edge" fill="none" stroke="rgba(190,164,142,0.53)" stroke-width="0.48" mask="url(#edgeMaskL)" d="" style="display:none"/>
+                      <ellipse id="arm-l-paw" fill="url(#armGradL)" cx="0" cy="0" rx="0" ry="0"/>
                       <path id="arm-l-light" fill="none" stroke="#5C595B" stroke-width="0.95" stroke-linecap="round" d=""/>
+                    </g>
+                    <!-- 短尾 / 虎斑手臂（各自 Art 的 Foreleg 构造：袖筒渐变 + 虎斑环纹 + 袜/爪） -->
+                    <g id="arm-alt-r" style="display:none">
+                      <path id="arm-alt-r-path" fill="url(#armGradR)" d=""/>
+                      <g clip-path="url(#armAltClipR)">
+                        <path id="arm-alt-r-stripe-0" d="" fill="#715D47"/>
+                        <path id="arm-alt-r-stripe-1" d="" fill="#6B5642"/>
+                        <path id="arm-alt-r-stripe-2" d="" fill="#78654E"/>
+                        <path id="arm-alt-r-stripe-3" d="" fill="#88745A"/>
+                      </g>
+                      <path id="arm-alt-r-sock" d="M -8.5,-1 C -8.9,-4.2 -6.6,-7.3 -3.6,-7.5 Q -.8,-9.9 2,-8 Q 5,-8.8 7.1,-6.6 C 9.6,-4.5 10.2,1.6 8.3,4.6 Q 6,8.3 .6,7.1 Q -4.3,8.7 -7.3,5.4 Q -9.4,3.3 -8.5,-1 Z" fill="url(#tabSockGrad)" style="display:none"/>
+                      <ellipse id="arm-alt-r-paw" fill="#F4E8D6" cx="0" cy="0" rx="8.65" ry="7.4" style="display:none"/>
+                      <path id="arm-alt-r-toe" d="" fill="none" stroke="#EADDCB" stroke-width="0.65" stroke-linecap="round" style="display:none"/>
+                    </g>
+                    <g id="arm-alt-l" style="display:none">
+                      <path id="arm-alt-l-path" fill="url(#armGradL)" d=""/>
+                      <g clip-path="url(#armAltClipL)">
+                        <path id="arm-alt-l-stripe-0" d="" fill="#715D47"/>
+                        <path id="arm-alt-l-stripe-1" d="" fill="#6B5642"/>
+                        <path id="arm-alt-l-stripe-2" d="" fill="#78654E"/>
+                        <path id="arm-alt-l-stripe-3" d="" fill="#88745A"/>
+                      </g>
+                      <path id="arm-alt-l-sock" d="M -8.5,-1 C -8.9,-4.2 -6.6,-7.3 -3.6,-7.5 Q -.8,-9.9 2,-8 Q 5,-8.8 7.1,-6.6 C 9.6,-4.5 10.2,1.6 8.3,4.6 Q 6,8.3 .6,7.1 Q -4.3,8.7 -7.3,5.4 Q -9.4,3.3 -8.5,-1 Z" fill="url(#tabSockGrad)" style="display:none"/>
+                      <ellipse id="arm-alt-l-paw" fill="#F4E8D6" cx="0" cy="0" rx="8.65" ry="7.4" style="display:none"/>
+                      <path id="arm-alt-l-toe" d="" fill="none" stroke="#EADDCB" stroke-width="0.65" stroke-linecap="round" style="display:none"/>
+                    </g>
+                    <!-- 虎斑胸毛围脖（TabbyArt.Ruff，画在手臂之上） -->
+                    <g id="ruff-tab" style="display:none">
+                      <g transform="translate(214,115.03) scale(1.07,1.025)">
+                        <path d="M -42,8 Q -18,-3 0,2 Q 22,-3 41,7 C 43,15 40,23 38,26 Q 39,28 41,28 Q 37,33 28,35 Q 25,41 18,44 Q 20,42 20,40 Q 13,45 8,49 Q 5,51 1,52 Q 1,50 0,49 Q -6,54 -11,51 Q -8,51 -8,48 Q -18,47 -24,42 Q -22,42 -20,40 Q -29,40 -35,35 Q -32,35 -31,33 C -37,33 -42,30 -44,27 Q -40,27 -39,24 Q -44,19 -42,8 Z" fill="url(#tabRuffGrad)"/>
+                      </g>
                     </g>
                     <g id="head">
                       <path id="head-path" fill="url(#faceGrad)" d=""/>
@@ -1893,6 +2143,129 @@
             lid: "#627E9C", pupil: "#161810", hl: false, nose: ["#3A2626", "#2A1B1B"],
             whisker: "#8A766C", whiskerRoot: "#BEB0A6", pawLight: "#6B543F", tufts: false }
         };
+        /* ================= 身体参数（各 Art 源码：BodyFur / TailFur / Foreleg / DrawBodyMarkings / DrawTailBands / DrawSock） =================
+           rig "base" = 与星期三共用 CatArt.Body + BuildTailGeometry + BuildArmGeometry，只换身体画刷与标记；
+           rig "bob" / "tab" = BobtailArt / TabbyArt 各自的身体、尾巴与 Foreleg 构造。
+           渐变 mode："abs" = WashAbsolute 绝对坐标；"rel" = Coat 相对包围盒 (.22,0)→(.82,1)；"arm" = ArmGradient 肩→爪逐帧端点。 */
+        var BODY_STYLES = {
+          wednesday: { rig: "base", marks: null, bands: false, sock: null, edge: false, arc: true,
+            bodyGrad: { mode: "abs", x1: 160, y1: 102, x2: 268, y2: 222, stops: [[0, "#1F1D20"], [1, "#161518"]] },
+            tailGrad: { mode: "abs", x1: 160, y1: 102, x2: 268, y2: 222, stops: [[0, "#1F1D20"], [1, "#161518"]] },
+            armGrad: { mode: "abs", x1: 160, y1: 102, x2: 268, y2: 222, stops: [[0, "#1F1D20"], [1, "#161518"]] },
+            pawFill: "arm" },
+          orange: { rig: "base", marks: "marks-ginger", bands: true, bandFill: "#C17039", bandTip: "#FFE6C0",
+            sock: { fill: "#FFE6C0", stripe: "#D08044" }, edge: false, arc: false,
+            bodyGrad: { mode: "abs", x1: 175, y1: 102, x2: 255, y2: 239, stops: [[0, "#F1AA63"], [1, "#DA884A"]] },
+            tailGrad: { mode: "rel", stops: [[0, "#EAA15C"], [1, "#D58B4F"]] },
+            armGrad: { mode: "abs", x1: 175, y1: 102, x2: 255, y2: 239, stops: [[0, "#F1AA63"], [1, "#DA884A"]] },
+            pawFill: "#FFE6C0" },
+          coffee: { rig: "base", marks: "marks-coffee", bands: true, bandFill: "#583C24", bandTip: "#583C24",
+            sock: { fill: "#FFFCF8", stripe: null }, edge: false, arc: false,
+            bodyGrad: { mode: "rel", stops: [[0, "#A87B50"], [1, "#7C5836"]] },
+            tailGrad: { mode: "rel", stops: [[0, "#A07449"], [1, "#765232"]] },
+            armGrad: { mode: "abs", x1: 175, y1: 102, x2: 255, y2: 239, stops: [[0, "#FFFCF8"], [1, "#F2EBE0"]] },
+            pawFill: "#FFFCF8",
+            bibStops: [[0, "#FFFCF8"], [1, "#F2EBE0"]] },
+          silver: { rig: "base", marks: "marks-silver", bands: true, bandFill: "#969BA0", bandTip: "#969BA0",
+            sock: { fill: "#FAFBFC", stripe: null }, edge: false, arc: false,
+            bodyGrad: { mode: "rel", stops: [[0, "#E4E7E9"], [1, "#CCD1D4"]] },
+            tailGrad: { mode: "rel", stops: [[0, "#DDE0E3"], [1, "#C4C9CE"]] },
+            armGrad: { mode: "arm", stops: [[0, "#ECEFF1"], [0.28, "#F2F4F6"], [1, "#F6F7F8"]] },
+            pawFill: "#FAFBFC",
+            bibStops: [[0, "#F5F6F8"], [1, "#E6EAED"]] },
+          siamese: { rig: "base", marks: "marks-siamese", bands: false, sock: null, edge: true, arc: false,
+            bodyGrad: { mode: "abs", x1: 175, y1: 102, x2: 255, y2: 239, stops: [[0, "#D0B99F"], [1, "#AC8E76"]] },
+            tailGrad: { mode: "rel", stops: [[0, "#583F3A"], [1, "#3E2D2A"]] },
+            armGrad: { mode: "arm", stops: [[0, "#D8C5AE"], [0.32, "#DAC7B0"], [1, "#C6AD95"]] },
+            pawFill: "url(#pawGrad)" },
+          calico: { rig: "bob",
+            armGrad: { mode: "arm", stops: [[0, "#F2E7D6"], [0.35, "#F6EDDC"], [1, "#F6ECD8"]] } },
+          tabby: { rig: "tab",
+            armGrad: { mode: "arm", stops: [[0, "#9C866C"], [0.35, "#A28B6F"], [1, "#B09878"]] } }
+        };
+        function setStops(g, stops) {
+          while (g.firstChild) g.removeChild(g.firstChild);
+          stops.forEach(function (s) {
+            var st = document.createElementNS(SVGNS, "stop");
+            st.setAttribute("offset", s[0]);
+            st.setAttribute("stop-color", s[1]);
+            g.appendChild(st);
+          });
+        }
+        function applyGrad(id, spec) {
+          var g = $(id);
+          setStops(g, spec.stops);
+          if (spec.mode === "rel") {
+            g.setAttribute("gradientUnits", "objectBoundingBox");
+            g.setAttribute("x1", 0.22); g.setAttribute("y1", 0);
+            g.setAttribute("x2", 0.82); g.setAttribute("y2", 1);
+          } else {
+            g.setAttribute("gradientUnits", "userSpaceOnUse");
+            if (spec.mode === "abs") {
+              g.setAttribute("x1", spec.x1); g.setAttribute("y1", spec.y1);
+              g.setAttribute("x2", spec.x2); g.setAttribute("y2", spec.y2);
+            }
+          }
+        }
+        function setArmGradEnds(left, a, paw) {
+          var g = $(left ? "armGradL" : "armGradR");
+          g.setAttribute("gradientUnits", "userSpaceOnUse");
+          g.setAttribute("x1", fmt(a[0])); g.setAttribute("y1", fmt(a[1]));
+          g.setAttribute("x2", fmt(paw[0])); g.setAttribute("y2", fmt(paw[1]));
+        }
+        function applyBodyStyle(key) {
+          var bs = BODY_STYLES[key];
+          if (!bs) return;
+          var base = bs.rig === "base", bob = bs.rig === "bob", tab = bs.rig === "tab";
+          $("tail-base").style.display = base ? "" : "none";
+          $("tail-bob").style.display = bob ? "" : "none";
+          $("tail-tab").style.display = tab ? "" : "none";
+          $("body-base").style.display = base ? "" : "none";
+          $("body-bob").style.display = bob ? "" : "none";
+          $("body-tab").style.display = tab ? "" : "none";
+          $("arm-l").style.display = base ? "" : "none";
+          $("arm-r").style.display = base ? "" : "none";
+          $("arm-alt-l").style.display = base ? "none" : "";
+          $("arm-alt-r").style.display = base ? "none" : "";
+          $("ruff-tab").style.display = tab ? "" : "none";
+          if (base) {
+            applyGrad("bodyGrad", bs.bodyGrad);
+            applyGrad("tailGrad", bs.tailGrad);
+            ["marks-ginger", "marks-coffee", "marks-silver", "marks-siamese"].forEach(function (id) {
+              $(id).style.display = id === bs.marks ? "" : "none";
+            });
+            if (bs.bibStops) setStops($("bibGrad"), bs.bibStops);
+            for (var bi = 0; bi < 4; bi++) {
+              var band = $("band-" + bi);
+              band.style.display = bs.bands ? "" : "none";
+              band.setAttribute("fill", bi === 3 ? bs.bandTip : bs.bandFill);
+            }
+            [-1, 1].forEach(function (side) {
+              var pre = side < 0 ? "arm-l" : "arm-r";
+              var sock = $(pre + "-sock"), stripe = $(pre + "-stripe");
+              sock.style.display = bs.sock ? "" : "none";
+              if (bs.sock) sock.setAttribute("fill", bs.sock.fill);
+              stripe.style.display = bs.sock && bs.sock.stripe ? "" : "none";
+              $(pre + "-edge").style.display = bs.edge ? "" : "none";
+              $(pre + "-paw").setAttribute("fill", bs.pawFill === "arm" ? "url(#" + (side < 0 ? "armGradL" : "armGradR") + ")" : bs.pawFill);
+            });
+          } else {
+            [-1, 1].forEach(function (side) {
+              var pre = side < 0 ? "arm-alt-l" : "arm-alt-r";
+              for (var si = 0; si < 4; si++) $(pre + "-stripe-" + si).style.display = tab ? "" : "none";
+              $(pre + "-sock").style.display = tab ? "" : "none";
+              $(pre + "-paw").style.display = bob ? "" : "none";
+              $(pre + "-toe").setAttribute("stroke", bob ? "#EADDCB" : "#BFB6A6");
+            });
+          }
+          /* 袖筒渐变（ArmGradient / ArmBrush）的色标两套手臂共用 */
+          setStops($("armGradL"), bs.armGrad.stops);
+          setStops($("armGradR"), bs.armGrad.stops);
+          if (bs.armGrad.mode === "abs") {
+            setArmGradEnds(true, [bs.armGrad.x1, bs.armGrad.y1], [bs.armGrad.x2, bs.armGrad.y2]);
+            setArmGradEnds(false, [bs.armGrad.x1, bs.armGrad.y1], [bs.armGrad.x2, bs.armGrad.y2]);
+          }
+        }
         var styleKey = "wednesday";
         function setGrad(id, stops, coords) {
           var g = $(id);
@@ -1942,7 +2315,7 @@
           var st = STYLES[key];
           if (!st) return;
           styleKey = key;
-          setGrad("furGrad", st.fur, null);
+          applyBodyStyle(key);
           setGrad("faceGrad", st.face, st.face.slice(2));
           setGrad("earGrad", st.ear, st.ear.slice(2));
           setGrad("irisGrad", st.iris, st.iris.slice(2));
@@ -2081,17 +2454,110 @@
           var c = [cLow[0] + (cHigh[0] - cLow[0]) * high, cLow[1] + (cHigh[1] - cLow[1]) * high];
           var pawRadius = 8.4 + Limit(activity, 0, 1) * 1.0;
           var pre = left ? "arm-l" : "arm-r";
-          $(pre + "-path").setAttribute("d", pathFromPts(buildArmGeometry(a, b, c, paw, pawRadius)));
+          var limbD = pathFromPts(buildArmGeometry(a, b, c, paw, pawRadius));
+          $(pre + "-path").setAttribute("d", limbD);
+          $(left ? "arm-clip-l" : "arm-clip-r").setAttribute("d", limbD);
+          var bs = BODY_STYLES[styleKey];
+          if (bs.armGrad.mode === "arm") setArmGradEnds(left, a, paw);
+          /* DrawSock：袜口随末段方向（paw − c）转，矩阵与源码 MatrixTransform 一致 */
+          if (bs.sock) {
+            var dir = [paw[0] - c[0], paw[1] - c[1]];
+            var dl = Math.hypot(dir[0], dir[1]);
+            if (dl < 0.001) dir = [0, 1]; else dir = [dir[0] / dl, dir[1] / dl];
+            var mx = "matrix(" + fmt(dir[1]) + "," + fmt(-dir[0]) + "," + fmt(dir[0]) + "," + fmt(dir[1]) + "," + fmt(paw[0]) + "," + fmt(paw[1]) + ")";
+            $(pre + "-sock").setAttribute("transform", mx);
+            if (bs.sock.stripe) $(pre + "-stripe").setAttribute("transform", mx);
+          }
+          /* 暹罗腿缘线（Siamese.DrawArm 的 LegEdge + EdgeFadeMask 肩→爪渐隐） */
+          if (bs.edge) {
+            $(pre + "-edge").setAttribute("d", limbD);
+            $(left ? "edge-mask-l" : "edge-mask-r").setAttribute("d", limbD);
+            var eg = $(left ? "edgeFadeL" : "edgeFadeR");
+            eg.setAttribute("x1", fmt(a[0])); eg.setAttribute("y1", fmt(a[1]));
+            eg.setAttribute("x2", fmt(paw[0])); eg.setAttribute("y2", fmt(paw[1]));
+          }
           var pe = $(pre + "-paw");
           pe.setAttribute("cx", fmt(paw[0])); pe.setAttribute("cy", fmt(paw[1]));
           pe.setAttribute("rx", fmt(pawRadius + 0.35)); pe.setAttribute("ry", fmt(pawRadius * (0.94 - 0.06 * activity)));
           var light = $(pre + "-light");
-          if (raised > 0.1) {
+          if (bs.arc && raised > 0.1) {
             light.setAttribute("d", "M " + fmt(paw[0] + side * 7.5) + "," + fmt(paw[1] + 0.7) +
               " C " + fmt(paw[0] + side * 7.1) + "," + fmt(paw[1] + 6.2) + " " + fmt(paw[0] + side * 2.7) + "," + fmt(paw[1] + 8.2) +
               " " + fmt(paw[0] - side * 2.3) + "," + fmt(paw[1] + 7.7));
             light.setAttribute("opacity", fmt(raised * 0.85));
           } else light.setAttribute("opacity", 0);
+        }
+        /* ---- BobtailArt / TabbyArt 的 Foreleg 构造（bend/high 混合控制点，steps=24，dome 宽度） ---- */
+        function forelegCalc(shoulder, paw, side, bodyW) {
+          var bend = Limit((228 - paw[1]) / 44, 0, 1);
+          var high = Smooth(Limit((185 - paw[1]) / 55, 0, 1));
+          var span = [paw[0] - shoulder[0], paw[1] - shoulder[1]];
+          var nearLow = [shoulder[0] + span[0] * 0.18 + side * (3 + 7 * bend), shoulder[1] + 10 + bend * 9];
+          var farLow = [paw[0] - span[0] * 0.20 + side * (2 + 12 * bend), paw[1] - 16 + 31 * bend];
+          var nearHigh = [shoulder[0] + span[0] * 0.32 + side * 6, shoulder[1] + span[1] * 0.28 + 12];
+          var farHigh = [shoulder[0] + span[0] * 0.72 + side * 4, shoulder[1] + span[1] * 0.72 + 8];
+          var near = MixPt(nearLow, nearHigh, high), far = MixPt(farLow, farHigh, high);
+          function center(u) { return cubicPt(shoulder, near, far, paw, u); }
+          function normal(u, minSq) {
+            var v = 1 - u;
+            var tx = (near[0] - shoulder[0]) * 3 * v * v + (far[0] - near[0]) * 6 * v * u + (paw[0] - far[0]) * 3 * u * u;
+            var ty = (near[1] - shoulder[1]) * 3 * v * v + (far[1] - near[1]) * 6 * v * u + (paw[1] - far[1]) * 3 * u * u;
+            if (tx * tx + ty * ty < minSq) { tx = 0; ty = 1; }
+            var ln = Math.hypot(tx, ty);
+            return [-ty / ln, tx / ln];
+          }
+          var steps = 24, pts = [], opp = [], i, u;
+          for (i = 0; i <= steps; i++) {
+            u = i / steps;
+            var baseR = 12 * bodyW * (1 - u) + 8.1 * u;
+            var k = Limit(u / 0.14, 0, 1);
+            var dome = 0.22 + 0.78 * Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));
+            var r = baseR * dome;
+            var cen = center(u), nor = normal(u, 0.01);
+            pts.push([cen[0] + nor[0] * r, cen[1] + nor[1] * r]);
+            opp[i] = [cen[0] - nor[0] * r, cen[1] - nor[1] * r];
+          }
+          for (i = steps; i >= 0; i--) pts.push(opp[i]);
+          return { d: pathFromPts(pts), center: center, normal: normal };
+        }
+        /* TabbyArt.Foreleg.DrawStripe：环纹点位 = Center(u) + Normal(u) * (across * side * 基宽(u)) */
+        function stripeD(calc, side, bodyW, tt, breadth) {
+          function sp(u, across) {
+            var cen = calc.center(u), nor = calc.normal(u, 0.001);
+            var rr = across * side * (12 * bodyW * (1 - u) + 8.1 * u);
+            return [cen[0] + nor[0] * rr, cen[1] + nor[1] * rr];
+          }
+          function P(p) { return fmt(p[0]) + "," + fmt(p[1]); }
+          return "M " + P(sp(tt - 0.035, -1.35)) +
+            " C " + P(sp(tt - 0.040, -0.73)) + " " + P(sp(tt + 0.029, -0.06)) + " " + P(sp(tt + 0.010, 0.88)) +
+            " C " + P(sp(tt + 0.040, 0.56)) + " " + P(sp(tt + 0.064, 0.03)) + " " + P(sp(tt + breadth * 0.57, -0.38)) +
+            " Q " + P(sp(tt + 0.018, -0.83)) + " " + P(sp(tt + 0.020, -1.30)) + " Z";
+        }
+        function drawArmAlt(left, paw, activity) {
+          var tab = styleKey === "tabby";
+          var bodyW = tab ? 1.07 : 0.92;
+          var side = left ? -1 : 1;
+          /* 肩点与各自 Draw 一致：短尾 (214±22*.92, 118+17)，虎斑 (214±22*1.07, BodyTop+17) */
+          var shoulder = tab ? [214 + side * 22 * 1.07, 115.03 + 17] : [214 + side * 22 * 0.92, 118 + 17];
+          var calc = forelegCalc(shoulder, paw, side, bodyW);
+          var pre = left ? "arm-alt-l" : "arm-alt-r";
+          $(pre + "-path").setAttribute("d", calc.d);
+          $(left ? "arm-alt-clip-l" : "arm-alt-clip-r").setAttribute("d", calc.d);
+          setArmGradEnds(left, shoulder, paw);
+          if (tab) {
+            var specs = [[0.26, 0.100], [side > 0 ? 0.44 : 0.47, 0.117], [side > 0 ? 0.64 : 0.66, 0.092], [0.79, 0.063]];
+            for (var i = 0; i < 4; i++)
+              $(pre + "-stripe-" + i).setAttribute("d", stripeD(calc, side, bodyW, specs[i][0], specs[i][1]));
+            $(pre + "-sock").setAttribute("transform", "translate(" + fmt(paw[0]) + "," + fmt(paw[1]) + ")");
+          } else {
+            var pe = $(pre + "-paw");
+            pe.setAttribute("cx", fmt(paw[0])); pe.setAttribute("cy", fmt(paw[1]));
+          }
+          var toe = $(pre + "-toe");
+          if (activity < 0.25) {
+            toe.setAttribute("d", "M " + fmt(paw[0] - 1.8) + "," + fmt(paw[1] + 3.5) + " L " + fmt(paw[0] - 1.9) + "," + fmt(paw[1] + 5.9));
+            toe.style.display = "";
+          } else toe.style.display = "none";
         }
         function tailPath(wave, tip) {
           return "M 251,199" +
@@ -2197,9 +2663,36 @@
           var music = S.amt.music, happy = S.happy;
           var freq = 1.9 + music * 0.85 + happy * 0.45;
           var amp = 1.0 + music * 0.30 + happy * 0.25;
-          $("tail").setAttribute("d", tailPath(Math.sin(t * freq) * amp, Math.sin(t * freq - 0.68) * amp));
-          drawArm(false, S.right, rightAct);
-          drawArm(true, S.left, leftAct);
+          var rig = BODY_STYLES[styleKey].rig;
+          if (rig === "base") {
+            var wave = Math.sin(t * freq) * amp, tip = Math.sin(t * freq - 0.68) * amp;
+            var tailD = tailPath(wave, tip);
+            $("tail").setAttribute("d", tailD);
+            $("tail-clip-path").setAttribute("d", tailD);
+            /* DrawTailBands 的四条尾环位置 / 角度（随 wave、tip 同步） */
+            if (BODY_STYLES[styleKey].bands) {
+              var bandPos = [[275, 208 + wave * 0.7, -7], [289.5, 203 + wave * 1.7, -43 + wave * 3],
+                             [304, 183 + wave * 2.5, -48 + tip * 4], [320, 174 + tip * 5, -13 + tip * 8]];
+              for (var bi2 = 0; bi2 < 4; bi2++) {
+                var bp2 = bandPos[bi2];
+                $("band-" + bi2).setAttribute("transform", "translate(" + fmt(bp2[0]) + "," + fmt(bp2[1]) + ") rotate(" + fmt(bp2[2]) + ")");
+              }
+            }
+            drawArm(false, S.right, rightAct);
+            drawArm(true, S.left, leftAct);
+          } else if (rig === "bob") {
+            /* BobtailArt.Draw：尾锚 (249,207)，rotate = sin(t·tailSpeed)·tailAmp（待机 1.8 / 3.0） */
+            var bSpeed = 1.8 + happy * 0.45 + music * 0.85, bAmp = 3.0 + happy * 1.0 + music * 1.1;
+            $("tail-bob-tf").setAttribute("transform", "translate(249,207) rotate(" + fmt(Math.sin(t * bSpeed) * bAmp) + ")");
+            drawArmAlt(false, S.right, rightAct);
+            drawArmAlt(true, S.left, leftAct);
+          } else {
+            /* TabbyArt.Draw：尾锚 (187,184)，rotate = 186 + sin(t·tailSpeed)·tailAmp（待机 1.8 / 2.1），scale(1.1,1.22) */
+            var tSpeed = 1.8 + happy * 0.45 + music * 0.85, tAmp = 2.1 + happy * 0.9 + music * 0.9;
+            $("tail-tab-tf").setAttribute("transform", "translate(187,184) rotate(" + fmt(186 + Math.sin(t * tSpeed) * tAmp) + ") scale(1.1,1.22)");
+            drawArmAlt(false, S.right, rightAct);
+            drawArmAlt(true, S.left, leftAct);
+          }
           var breath = Math.sin(t * 1.7) * 0.72;
           var musicBobY = Math.sin(t * 7.2) * (1.2 + 2.0 * S.beat) * music;
           var musicBobRot = Math.sin(t * 3.6) * (2.4 + 3.0 * S.beat) * music;
