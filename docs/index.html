@@ -997,6 +997,11 @@
                     <g id="prop-blueprint" opacity="0"></g>
                     <g id="prop-palette" opacity="0"></g>
                   </g>
+                  <!-- 写代码漂浮字（DrawCodingMotes）：DeskArt 之后、猫身之前，猫会挡住字形下部 -->
+                  <g id="code-motes" opacity="0" font-family="Consolas, 'Segoe UI', monospace" font-weight="600" text-anchor="middle" dominant-baseline="central">
+                    <text id="mote-0" font-size="11.5" fill="#728EE2" stroke="#FFFDF8" stroke-width="2.2" stroke-linejoin="round" style="paint-order:stroke" opacity="0">{ }</text>
+                    <text id="mote-1" font-size="10.5" fill="#728EE2" stroke="#FFFDF8" stroke-width="2.2" stroke-linejoin="round" style="paint-order:stroke" opacity="0">&lt;/&gt;</text>
+                  </g>
                   <g id="cat">
                     <path id="tail" fill="url(#furGrad)" d=""/>
                     <path id="body" fill="url(#furGrad)" d="M 179,106 C 177,122 173,140 168,156 C 163,173 157,195 160,210 C 161,219 163,225 167,228 C 165,234 169,239 175,239 C 181,239 185,235 186,231 C 199,234 223,235 240,230 C 241,235 245,238 251,238 C 258,238 262,232 260,227 C 267,218 269,201 267,185 C 264,159 253,130 246,106 C 242,91 229,84 213,84 C 197,84 183,91 179,106 Z"/>
@@ -1997,7 +2002,6 @@
         function strike(vk, t) {
           var key = findKey(vk);
           if (!key) return;
-          exitScene();
           var target = [key.center[0], key.center[1] + FORWARD];
           S.lastKey = t; S.strikes[vk] = t;
           if (target[0] < 218 || (vk === 32 && S.rightAt > S.leftAt)) { S.leftAt = t; S.leftKey = target; }
@@ -2320,6 +2324,18 @@
               $("code-dot-" + ci2).setAttribute("opacity", fmt((0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 4.8 - ci2 * 1.1))) * 0.85));
             }
           }
+          /* 写代码漂浮字（DrawCodingMotes 转录，猫身后层）：两字形各自循环上升，
+             p<0.18 淡入、p>0.74 淡出，整体不透明度系数 0.78，随场景量 S.amt.code 混合 */
+          var motes = $("code-motes");
+          motes.setAttribute("opacity", fmt(S.amt.code * 0.78));
+          if (S.amt.code > 0.02) {
+            [[$("mote-0"), 126, 0], [$("mote-1"), 304, 1]].forEach(function (md) {
+              var mp2 = (t * 0.34 + md[2] * 0.52) % 1;
+              var mAlpha = Smooth(mp2 / 0.18) * (1 - Smooth((mp2 - 0.74) / 0.26));
+              md[0].setAttribute("opacity", fmt(Math.max(0, mAlpha)));
+              md[0].setAttribute("transform", "translate(" + fmt(md[1] + Math.sin(mp2 * Math.PI * 2) * 4) + "," + fmt(176 - 36 * mp2) + ")");
+            });
+          }
           /* 键帽点亮（DeskArt 高亮：1 − Smooth(age/0.43)） */
           for (var vk in S.strikes) {
             var age = t - S.strikes[vk];
@@ -2449,16 +2465,8 @@
           if (REDUCED) { S.happy = 1; drawStatic(); }
         });
         var sceneNames = { idle: "待机", music: "听歌", video: "看视频", ai: "AI 工具", design: "做设计", cad: "工程 CAD", code: "写代码" };
-        /* 专属场景下开始打字：先退出专属场景回到默认（同步按钮状态与播报），再由 strike 执行这次敲键；
-           摸头等不经 strike 的互动不走这里，专属状态下行为不变 */
-        function exitScene() {
-          if (S.scene === "idle") return;
-          S.scene = "idle";
-          setAll("[data-scene]", function (b) {
-            b.setAttribute("aria-pressed", b.getAttribute("data-scene") === "idle" ? "true" : "false");
-          });
-          say("场景：" + sceneNames[S.scene]);
-        }
+        /* 场景与打字是两套独立系统（前台软件决定场景、按键驱动打字），敲键只执行敲键本身，
+           场景与道具保持不变；切场景只走下面的场景按钮（含「待机」回默认） */
         setAll("[data-scene]", function (btn) {
           btn.addEventListener("click", function () {
             setAll("[data-scene]", function (b) { b.setAttribute("aria-pressed", "false"); });
