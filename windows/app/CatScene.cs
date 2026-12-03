@@ -90,7 +90,7 @@ internal sealed class CatScene : FrameworkElement
     private double musicHeadphonesBlend, musicSpeakerBlend, audioBeatLevel;
     private double videoPopcornBlend, popcornMunchBlend, meetingNotepadBlend;
     private double claudeBlend, workBuddyBlend, aiBlend, codingBlend, meetingBlend, gamingBlend;
-    private double creativeDesignBlend, engineeringCadBlend;
+    private double creativeDesignBlend, engineeringCadBlend, officeBlend;
     private double mealReminderBlend, hydrateReminderBlend, celebrateBlend;
     private bool mealReminderActive, hydrateReminderActive, breakStretchActive;
     private double reminderUntil = -10, celebrateUntil = -10;
@@ -99,6 +99,8 @@ internal sealed class CatScene : FrameworkElement
     private ContextPreviewKind previewKind = ContextPreviewKind.None;
     private AiToolKind activeAiTool = AiToolKind.None, previewAiTool = AiToolKind.Claude;
     private CodingEditorKind activeCodingEditor = CodingEditorKind.None;
+    private OfficeAppKind activeOfficeApp = OfficeAppKind.None;
+    public HolidayOutfitKind ActiveHolidayOutfit = HolidayOutfitKind.None;
     private double previewUntil = -10;
     private double petSpeed, petVelX, petHandPhase, petRubHold, fastRubDuration, impatientHold;
     private double happyPetBlend, impatientBlend, petNuzzleX, petNuzzleY, nextPetParticleAt;
@@ -319,7 +321,7 @@ internal sealed class CatScene : FrameworkElement
         double lean = Smooth((157 - left.X) / 50) * (1 - s) * (1 - highLeft);
         double hx = 214.0 - 36.8 * lean + Clamp(gazeX, -1, 1) * 3.2 * (1 - s) - 2.0 * s;
         double hy = 86.0 + (180.0 - 86.0) * s;
-        return new Point(hx, hy - 56.0 * (1 - s) - 34.0 * s);
+        return new Point(hx, hy - 76.0 * (1 - s) - 42.0 * s);
     }
 
     private void WakeFromIdle(double now)
@@ -1259,6 +1261,7 @@ internal sealed class CatScene : FrameworkElement
         bool wantGaming = false;
         bool wantDesign = false;
         bool wantCad = false;
+        bool wantOffice = false;
         double targetBeat = 0.0;
 
         if (!suppress)
@@ -1291,10 +1294,13 @@ internal sealed class CatScene : FrameworkElement
                     wantGaming = ctx == AppContextKind.Gaming;
                     wantDesign = ctx == AppContextKind.CreativeDesign;
                     wantCad = ctx == AppContextKind.EngineeringCad;
+                    wantOffice = ctx == AppContextKind.Office;
                     if (wantClaude || wantAi)
                         activeAiTool = activitySnap.AiTool != AiToolKind.None ? activitySnap.AiTool : (wantClaude ? AiToolKind.Claude : AiToolKind.None);
                     if (wantCoding)
                         activeCodingEditor = activitySnap.CodingEditor != CodingEditorKind.None ? activitySnap.CodingEditor : CodingEditorKind.Other;
+                    if (wantOffice)
+                        activeOfficeApp = activitySnap.OfficeApp != OfficeAppKind.None ? activitySnap.OfficeApp : OfficeAppKind.Doc;
                 }
 
                 bool handsIdleForVideo = (now - lastKey > 2.0) && (now - lastMove > 2.0) && !IsReminderActive && !showingGamepad;
@@ -1335,6 +1341,7 @@ internal sealed class CatScene : FrameworkElement
         gamingBlend += ((wantGaming ? 1.0 : 0.0) - gamingBlend) * rate;
         creativeDesignBlend += ((wantDesign ? 1.0 : 0.0) - creativeDesignBlend) * rate;
         engineeringCadBlend += ((wantCad ? 1.0 : 0.0) - engineeringCadBlend) * rate;
+        officeBlend += ((wantOffice ? 1.0 : 0.0) - officeBlend) * rate;
 
         double targetMeal = (!InPasswordMode && !dragActive && mealReminderActive) ? 1.0 : 0.0;
         double targetHydrate = (!InPasswordMode && !dragActive && hydrateReminderActive) ? 1.0 : 0.0;
@@ -1355,6 +1362,7 @@ internal sealed class CatScene : FrameworkElement
         if (gamingBlend < 0.003 && !wantGaming) gamingBlend = 0;
         if (creativeDesignBlend < 0.003 && !wantDesign) creativeDesignBlend = 0;
         if (engineeringCadBlend < 0.003 && !wantCad) engineeringCadBlend = 0;
+        if (officeBlend < 0.003 && !wantOffice) officeBlend = 0;
         if (mealReminderBlend < 0.003 && targetMeal == 0) mealReminderBlend = 0;
         if (hydrateReminderBlend < 0.003 && targetHydrate == 0) hydrateReminderBlend = 0;
         if (celebrateBlend < 0.003 && targetCelebrate == 0) celebrateBlend = 0;
@@ -1904,6 +1912,9 @@ internal sealed class CatScene : FrameworkElement
             GamingMode = gamingBlend,
             CreativeDesignMode = creativeDesignBlend,
             EngineeringCadMode = engineeringCadBlend,
+            OfficeMode = officeBlend,
+            OfficeApp = activeOfficeApp,
+            HolidayOutfit = ActiveHolidayOutfit,
             MealReminder = mealReminderBlend,
             HydrateReminder = hydrateReminderBlend,
             CelebrateHeart = celebrateBlend
@@ -1947,16 +1958,19 @@ internal sealed class CatScene : FrameworkElement
                     CatArt.DrawRetroSpeaker(dc, time, musicSpeakerBlend, audioBeatLevel);
                 if (pushCupBlend < 0.05)
                 {
-                    if (workBuddyBlend > 0.02)
-                        CatArt.DrawCoffeeMug(dc, time, workBuddyBlend);
-                    if (creativeDesignBlend > 0.02)
-                        CatArt.DrawDesignPalette(dc, time, creativeDesignBlend);
-                    if (engineeringCadBlend > 0.02)
-                        CatArt.DrawCadBlueprint(dc, time, engineeringCadBlend);
+                    bool rightDeskOccupied = false;
+                    if (workBuddyBlend > 0.02) { CatArt.DrawCoffeeMug(dc, time, workBuddyBlend); rightDeskOccupied = true; }
+                    if (creativeDesignBlend > 0.02) { CatArt.DrawDesignPalette(dc, time, creativeDesignBlend); rightDeskOccupied = true; }
+                    if (engineeringCadBlend > 0.02) { CatArt.DrawCadBlueprint(dc, time, engineeringCadBlend); rightDeskOccupied = true; }
+                    if (officeBlend > 0.02 && !rightDeskOccupied) { CatArt.DrawOfficeDeskProp(dc, time, officeBlend); rightDeskOccupied = true; }
+                    if (!rightDeskOccupied && ActiveHolidayOutfit != HolidayOutfitKind.None)
+                        CatArt.DrawHolidayDeskProp(dc, time, ActiveHolidayOutfit);
                 }
                 if (codingBlend > 0.02)
                     CatArt.DrawCodingMotes(dc, time, codingBlend);
                 DrawActiveCat(dc, -1, null, mood);
+                if (ActiveHolidayOutfit != HolidayOutfitKind.None)
+                    CatArt.DrawHolidayAmbientParticles(dc, time, ActiveHolidayOutfit);
                 if (passwordBlend > .005) DeskArt.DrawPasswordCover(dc, passwordBlend);
             }
             else

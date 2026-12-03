@@ -49,6 +49,9 @@ public struct CatMood
     public double GamingMode;
     public double CreativeDesignMode;
     public double EngineeringCadMode;
+    public double OfficeMode;
+    public OfficeAppKind OfficeApp;
+    public HolidayOutfitKind HolidayOutfit;
     public double MealReminder;
     public double HydrateReminder;
     public double CelebrateHeart;
@@ -207,12 +210,19 @@ public static partial class CatArt
         dc.Pop();
     }
 
+    internal static bool HasRightBadge(CatMood mood)
+    {
+        return mood.ClaudeMode > 0.04 || mood.AiMode > 0.04 || mood.CodingMode > 0.04 || mood.OfficeMode > 0.04;
+    }
+
     // Breathing-light pulsing anger mark (💢) with radial red aura in head-local space.
-    internal static void DrawAnger(DrawingContext dc, double t, double intensity)
+    // Automatically flips to the left temple when a brand badge occupies the right side,
+    // and sits slightly lower so speech bubbles above the crown never overlap it.
+    internal static void DrawAnger(DrawingContext dc, double t, double intensity, bool flipLeft = false)
     {
         if (intensity <= .01) return;
         double breath = 0.5 + 0.5 * Math.Sin(t * 6.8);
-        double scale = 0.92 + 0.22 * breath;
+        double scale = 0.90 + 0.20 * breath;
         double glowOp = (0.18 + 0.62 * breath) * Limit(intensity, 0, 1);
         double veinOp = (0.58 + 0.42 * breath) * Limit(intensity, 0, 1);
         byte r = (byte)(210 + 45 * breath);
@@ -221,11 +231,14 @@ public static partial class CatArt
         Pen veinPen = new Pen(new SolidColorBrush(Color.FromRgb(r, g, b)), 2.7);
         veinPen.StartLineCap = PenLineCap.Round;
         veinPen.EndLineCap = PenLineCap.Round;
+        veinPen.Freeze();
 
-        dc.PushTransform(new TranslateTransform(46.5, -36.5));
-        dc.PushTransform(new RotateTransform(8.0));
+        double ax = flipLeft ? -48.5 : 48.5;
+        double ay = -23.0;
+        dc.PushTransform(new TranslateTransform(ax, ay));
+        dc.PushTransform(new RotateTransform(flipLeft ? -8.0 : 8.0));
         dc.PushOpacity(glowOp);
-        dc.DrawEllipse(AngerAuraBrush, null, new Point(0, 0), 17.0 + 5.5 * breath, 17.0 + 5.5 * breath);
+        dc.DrawEllipse(AngerAuraBrush, null, new Point(0, 0), 15.5 + 4.8 * breath, 15.5 + 4.8 * breath);
         dc.Pop();
         dc.PushOpacity(veinOp);
         dc.PushTransform(new ScaleTransform(scale, scale));

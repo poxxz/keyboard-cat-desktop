@@ -17,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("键盘小黑猫")]
 [assembly: AssemblyDescription("会跟着键盘和鼠标一起动的小黑猫桌宠")]
-[assembly: AssemblyVersion("1.9.5.0")]
+[assembly: AssemblyVersion("1.9.6.0")]
 internal static class Program
 {
     [STAThread]
@@ -84,6 +84,9 @@ internal sealed class PetWindow : Window
     private SpeechBubbleWindow bubbleWindow;
     private WhatsNewWindow whatsNewWindow;
     private UpdateManager.CheckResult pendingUpdate;
+    private Action pendingHotfixOnExit;
+    private bool bubbleUpdateBusy;
+    private string lastHolidayOutfitDate = "";
     private IntPtr hwnd, inputBuffer;
     private Drawing.Rectangle cursorMonitor;
     private bool listening, menuOpen, disposed, renderSubscribed;
@@ -147,6 +150,9 @@ internal sealed class PetWindow : Window
         };
         DualSenseInput.Start(cat);
         PasswordMonitor.Start();
+        HotConfigManager.Start();
+        HolidayManager.Start();
+        RefreshTodayHolidayOutfit(DateTime.Now);
         if (settings.ContextInteraction) ActivityMonitor.Start();
         UpdateManager.CleanupLeftovers();
         ApplySize();
@@ -244,6 +250,19 @@ internal sealed class PetWindow : Window
         }
     }
 
+    private void RefreshTodayHolidayOutfit(DateTime nowLocal)
+    {
+        string today = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (lastHolidayOutfitDate == today) return;
+        lastHolidayOutfitDate = today;
+        HolidayOutfitKind next = HolidayManager.GetTodayHolidayOutfit(nowLocal);
+        if (cat.ActiveHolidayOutfit != next)
+        {
+            cat.ActiveHolidayOutfit = next;
+            cat.InvalidateVisual();
+        }
+    }
+
     private void StartBackgroundUpdateCheck()
     {
         ThreadPool.QueueUserWorkItem(delegate
@@ -252,19 +271,132 @@ internal sealed class PetWindow : Window
             if (disposed) return;
             UpdateManager.CheckResult res = UpdateManager.CheckLatest();
             if (disposed || res == null || !string.IsNullOrEmpty(res.Error) || !res.HasUpdate) return;
+
+            if (res.IsHotfix)
+            {
+                Action launchNow, launchOnExit;
+                string hotErr = UpdateManager.DownloadHotfixAndStage(res, null, out launchNow, out launchOnExit);
+                if (string.IsNullOrEmpty(hotErr) && launchNow != null)
+                {
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (disposed) return;
+                        pendingUpdate = res;
+                        pendingHotfixOnExit = launchOnExit;
+                        if (settingsWindow != null) settingsWindow.NotifyUpdateAvailable(res);
+                        if (IsVisible && !PasswordMonitor.IsPasswordFocused)
+                        {
+                            SpeechBubbleWindow b = EnsureBubble();
+                            b.ShowBubble(
+                                BubbleBadgeKind.Hotfix, 0x16A34Au,
+                                "已在后台静默热更至 v" + res.LatestDisplayVersion,
+                                "无需重下安装包，点「立即生效」秒速重启，或在下次退出后自动生效喵~",
+                                22.0,
+                                "立即生效", delegate
+                                {
+                                    pendingHotfixOnExit = null;
+                                    launchNow();
+                                    Close();
+                                },
+                                "下次再说", null, null, false);
+                            PositionBubbleNearCat();
+                        }
+                    }));
+                    return;
+                }
+            }
+
             Dispatcher.BeginInvoke(new Action(delegate
             {
                 if (disposed) return;
                 pendingUpdate = res;
                 if (settingsWindow != null) settingsWindow.NotifyUpdateAvailable(res);
-                try
+                ShowStartupUpdateBubble(res);
+            }));
+        });
+    }
+
+    private void ShowStartupUpdateBubble(UpdateManager.CheckResult res)
+    {
+        if (disposed || res == null) return;
+        ActivitySnapshot cur = settings.ContextInteraction ? ActivityMonitor.Current : ActivitySnapshot.Empty;
+        bool quiet = !IsVisible || PasswordMonitor.IsPasswordFocused
+            || cur.Context == AppContextKind.Meeting || cur.Context == AppContextKind.Gaming;
+        if (quiet)
+        {
+            try
+            {
+                tray.ShowBalloonTip(5500,
+                    "发现新版本 v" + res.LatestVersion,
+                    "已从 " + res.SourceName + " 检测到正式版更新，点击此通知打开设置一键升级",
+                    Forms.ToolTipIcon.Info);
+            }
+            catch (Exception) { }
+            return;
+        }
+
+        SpeechBubbleWindow b = EnsureBubble();
+        b.ShowBubble(
+            BubbleBadgeKind.Update, 0xE69219u,
+            "发现新版本 v" + res.LatestVersion + " 啦~",
+            "已从 " + res.SourceName + " 就绪，点「立即更新」一键下载安装喵",
+            24.0,
+            "立即更新", delegate { StartBubbleUpdateDownload(res); },
+            "稍后提醒", null, null, true);
+        PositionBubbleNearCat();
+    }
+
+    private void StartBubbleUpdateDownload(UpdateManager.CheckResult res)
+    {
+        if (disposed || res == null || bubbleUpdateBusy) return;
+        bubbleUpdateBusy = true;
+        SpeechBubbleWindow b = EnsureBubble();
+        string label = res.IsHotfix ? res.LatestDisplayVersion : res.LatestVersion;
+        b.ShowProgress(BubbleBadgeKind.Update, 0xE69219u, "正在更新至 v" + label, 0, "正在连接 " + res.SourceName + "…");
+        PositionBubbleNearCat();
+
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            Action launchUpdater;
+            string err = UpdateManager.DownloadAndPrepareInstall(res, delegate(int pct)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
                 {
-                    tray.ShowBalloonTip(5500,
-                        "发现新版本 v" + res.LatestVersion,
-                        "已从 " + res.SourceName + " 检测到正式版更新，点击此通知打开设置一键升级",
-                        Forms.ToolTipIcon.Info);
+                    if (!disposed && bubbleWindow != null && bubbleWindow.IsInProgress)
+                        bubbleWindow.UpdateProgress(pct, "正在下载更新包…");
+                }));
+            }, out launchUpdater);
+
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (disposed) return;
+                if (!string.IsNullOrEmpty(err) || launchUpdater == null)
+                {
+                    bubbleUpdateBusy = false;
+                    SpeechBubbleWindow bw = EnsureBubble();
+                    bw.ShowBubble(
+                        BubbleBadgeKind.Update, 0xD9534Fu,
+                        "自动更新遇到一点小阻碍",
+                        string.IsNullOrEmpty(err) ? "更新准备失败，可前往发布页手动下载" : err,
+                        14.0,
+                        "前往发布页", delegate { UpdateManager.OpenReleasePage(res.ReleaseUrl); },
+                        "稍后再试", null, null, false);
+                    PositionBubbleNearCat();
+                    return;
                 }
-                catch (Exception) { }
+
+                if (bubbleWindow != null)
+                    bubbleWindow.UpdateProgress(100, "下载完成，正在安装并重启小猫…");
+                DispatcherTimer restartDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(380) };
+                restartDelay.Tick += delegate
+                {
+                    restartDelay.Stop();
+                    if (disposed) return;
+                    pendingHotfixOnExit = null;
+                    launchUpdater();
+                    Close();
+                };
+                restartDelay.Start();
             }));
         });
     }
@@ -538,7 +670,7 @@ internal sealed class PetWindow : Window
             || snap.Context == AppContextKind.Meeting
             || snap.Context == AppContextKind.Gaming;
 
-        if (quietMode && bubbleWindow != null && bubbleWindow.IsShowing)
+        if (quietMode && bubbleWindow != null && bubbleWindow.IsShowing && !bubbleWindow.IsInProgress)
         {
             bubbleWindow.DismissNow(false);
             cat.ClearReminderPose();
@@ -561,9 +693,11 @@ internal sealed class PetWindow : Window
             settingsWindow.UpdateLiveContextStatus(FormatLiveContextStatus());
         }
 
+        DateTime nowLocal = DateTime.Now;
+        RefreshTodayHolidayOutfit(nowLocal);
+
         if (!IsVisible) return;
 
-        DateTime nowLocal = DateTime.Now;
         string todayStr = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         // 2. Mealtime reminder check (lunch & dinner, deferred cleanly during meetings/fullscreen gaming)
@@ -619,9 +753,47 @@ internal sealed class PetWindow : Window
             }
         }
 
-        // 4. Warm + witty short context toast when entering AI / WorkBuddy / Design / CAD apps (5-min per-app cooldown)
-        //    plus a gentle 25-min Ctrl+S save nudge during continuous Design / CAD work.
-        bool inDesignOrCad = snap.Context == AppContextKind.CreativeDesign || snap.Context == AppContextKind.EngineeringCad;
+        // 3.5. Chinese holiday eve reminder, makeup workday eve reminder (17:30+), and festival-day greeting bubble.
+        // Delay slightly after startup so update bubbles or What's New finish first without clashing.
+        if (now >= 12.0 && !quietMode && !cat.IsReminderActive && (bubbleWindow == null || !bubbleWindow.IsShowing))
+        {
+            HolidayManager.ReminderNotice greet = HolidayManager.CheckTodayFestivalGreeting(nowLocal, settings.LastFestivalGreetKey);
+            if (greet != null)
+            {
+                settings.LastFestivalGreetKey = greet.Key;
+                Save();
+                ShowHolidayNoticeBubble(greet, 18.0);
+                return;
+            }
+            HolidayManager.ReminderNotice holEve = HolidayManager.CheckHolidayEveReminder(nowLocal, settings.LastHolidayRemindKey);
+            if (holEve != null)
+            {
+                settings.LastHolidayRemindKey = holEve.Key;
+                Save();
+                ShowHolidayNoticeBubble(holEve, 22.0);
+                return;
+            }
+            HolidayManager.ReminderNotice workEve = HolidayManager.CheckMakeupWorkdayEveReminder(nowLocal, settings.LastWorkdayRemindDate);
+            if (workEve != null)
+            {
+                settings.LastWorkdayRemindDate = workEve.Key;
+                Save();
+                ShowHolidayNoticeBubble(workEve, 20.0);
+                return;
+            }
+        }
+
+        // 4. Warm + witty short context toast when entering AI / WorkBuddy / Design / CAD / Coding / Office apps
+        //    (5-min per-app cooldown) plus a gentle 25-min Ctrl+S save nudge for Design / CAD / Office docs.
+        bool isOfficeDoc = snap.Context == AppContextKind.Office
+            && (snap.OfficeApp == OfficeAppKind.Word
+                || snap.OfficeApp == OfficeAppKind.Excel
+                || snap.OfficeApp == OfficeAppKind.PowerPoint
+                || snap.OfficeApp == OfficeAppKind.Wps
+                || snap.OfficeApp == OfficeAppKind.XMind);
+        bool inDesignOrCad = snap.Context == AppContextKind.CreativeDesign
+            || snap.Context == AppContextKind.EngineeringCad
+            || isOfficeDoc;
         if (settings.ContextInteraction && settings.AppInteraction && inDesignOrCad)
         {
             designCadAwaySeconds = 0.0;
@@ -650,7 +822,8 @@ internal sealed class PetWindow : Window
                 || snap.Context == AppContextKind.AiAssistant
                 || snap.Context == AppContextKind.CreativeDesign
                 || snap.Context == AppContextKind.EngineeringCad
-                || snap.Context == AppContextKind.Coding;
+                || snap.Context == AppContextKind.Coding
+                || snap.Context == AppContextKind.Office;
             if (changed && isToastApp)
             {
                 if (bubbleWindow == null || !bubbleWindow.IsShowing)
@@ -660,7 +833,7 @@ internal sealed class PetWindow : Window
                     if (!appToastCooldown.TryGetValue(key, out prevAt) || (nowUtc - prevAt).TotalSeconds >= 300.0)
                     {
                         appToastCooldown[key] = nowUtc;
-                        ShowAppContextToast(snap.Context, snap.AiTool, lastSeenAppName, snap.CodingEditor);
+                        ShowAppContextToast(snap.Context, snap.AiTool, lastSeenAppName, snap.CodingEditor, snap.OfficeApp);
                     }
                 }
             }
@@ -678,6 +851,18 @@ internal sealed class PetWindow : Window
             lastSeenAppContext = snap.Context;
             lastSeenAppName = snap.AppDisplayName ?? "";
         }
+    }
+
+    private void ShowHolidayNoticeBubble(HolidayManager.ReminderNotice notice, double durationSeconds)
+    {
+        if (notice == null || disposed) return;
+        SpeechBubbleWindow b = EnsureBubble();
+        b.ShowBubble(
+            notice.Badge, notice.AccentRgb,
+            notice.Title, notice.Subtitle, durationSeconds,
+            notice.ButtonText, delegate { cat.CelebrateReminderAccepted(Now); },
+            null, null, null, false);
+        PositionBubbleNearCat();
     }
 
     private bool CheckMealSlotDue(DateTime nowLocal, string todayStr, bool isDinner, string timeStr, string lastDoneDate, bool quietMode)
@@ -814,14 +999,89 @@ internal sealed class PetWindow : Window
 
     private int aiPreviewCycleIndex;
 
-    private void ShowAppContextToast(AppContextKind kind, AiToolKind aiTool, string appName, CodingEditorKind codingEditor = CodingEditorKind.None)
+    private void ShowAppContextToast(AppContextKind kind, AiToolKind aiTool, string appName,
+                                     CodingEditorKind codingEditor = CodingEditorKind.None,
+                                     OfficeAppKind officeApp = OfficeAppKind.None)
     {
         string name = string.IsNullOrEmpty(appName) ? "AI 助手" : appName;
         BubbleBadgeKind badge = BubbleBadgeKind.Spark;
         uint color = 0xD97757;
         string msg;
 
-        if (kind == AppContextKind.Coding)
+        if (kind == AppContextKind.Office)
+        {
+            badge = BubbleBadgeKind.Office;
+            string[] lines;
+            switch (officeApp)
+            {
+                case OfficeAppKind.Word:
+                    color = 0x2B579A;
+                    lines = new string[]
+                    {
+                        "Word 码字模式开启！小猫戴好金丝眼镜陪你写文档喵~",
+                        "字字珠玑进行中，记得顺手 Ctrl+S 存个档防崩溃哦~",
+                        "文档写累了就揉揉小猫，灵感马上回来喵！"
+                    };
+                    break;
+                case OfficeAppKind.Excel:
+                    color = 0x217346;
+                    lines = new string[]
+                    {
+                        "Excel 表格大师上线！小猫祝你今天公式零报错喵~",
+                        "拉表、透视、VLOOKUP 一气呵成，顺手按 Ctrl+S 哦~",
+                        "这么多行数据辛苦啦，小猫在桌边陪你稳稳核对喵！"
+                    };
+                    break;
+                case OfficeAppKind.PowerPoint:
+                    color = 0xD24726;
+                    lines = new string[]
+                    {
+                        "PPT 精雕细琢中！小猫祝你这版汇报一遍过喵~",
+                        "配色排版拿捏住了，记得勤保存别让心血白费哦~",
+                        "幻灯片灵感全开，今天讲演肯定全场叫好喵！"
+                    };
+                    break;
+                case OfficeAppKind.Wps:
+                    color = 0xE63946;
+                    lines = new string[]
+                    {
+                        "WPS 办公搭子就位！小猫系好领带陪你高效搬砖喵~",
+                        "文档表格稳步推进中，记得顺手 Ctrl+S 保存哦~",
+                        "效率拉满喵！搞定这一份就能早点摸鱼休息啦~"
+                    };
+                    break;
+                case OfficeAppKind.XMind:
+                    color = 0xE84B3C;
+                    lines = new string[]
+                    {
+                        "XMind 思维导图展开！小猫陪你把思路理得清清楚楚喵~",
+                        "脑暴分支越画越清晰啦，记得顺手保存导图哦~",
+                        "逻辑小能手上线！小猫歪着头跟你一起发散灵感喵~"
+                    };
+                    break;
+                case OfficeAppKind.Mail:
+                    color = 0x0078D4;
+                    string mailLabel = string.IsNullOrEmpty(appName) ? "邮箱" : appName;
+                    lines = new string[]
+                    {
+                        mailLabel + " 收发邮件中~ 寄出前记得确认一下附件有没有带喵！",
+                        "小猫当你的贴身邮件小秘：重要收件人和附件再瞄一眼哦~",
+                        "清完这一波邮件就轻松啦，小猫在旁边陪你稳稳处理喵！"
+                    };
+                    break;
+                default:
+                    color = 0x3B82F6;
+                    string docLabel = string.IsNullOrEmpty(appName) ? "在线文档" : appName;
+                    lines = new string[]
+                    {
+                        docLabel + " 专注记录中！小猫戴好眼镜陪你整理思路喵~",
+                        "好记性不如烂笔头，小猫陪你把每一条要点都记牢喵！"
+                    };
+                    break;
+            }
+            msg = lines[uiRandom.Next(lines.Length)];
+        }
+        else if (kind == AppContextKind.Coding)
         {
             badge = BubbleBadgeKind.Code;
             string[] lines;
@@ -1032,15 +1292,25 @@ internal sealed class PetWindow : Window
     private void ShowDesignCadSaveNudge(AppContextKind kind, string appName)
     {
         string name = string.IsNullOrEmpty(appName)
-            ? (kind == AppContextKind.EngineeringCad ? "工程软件" : "设计软件")
+            ? (kind == AppContextKind.EngineeringCad ? "工程软件" : (kind == AppContextKind.Office ? "办公文档" : "设计软件"))
             : appName;
-        BubbleBadgeKind badge = kind == AppContextKind.EngineeringCad ? BubbleBadgeKind.Blueprint : BubbleBadgeKind.Palette;
-        uint color = kind == AppContextKind.EngineeringCad ? 0x3E84D6u : 0xDE6C60u;
-        string[] lines = new string[]
-        {
-            "在 " + name + " 专注 25 分钟啦，顺手按一下 Ctrl+S 保存防崩溃喵~",
-            "小猫友情巡检：" + name + " 画得好认真，记得 Ctrl+S 存个档哦~"
-        };
+        BubbleBadgeKind badge = kind == AppContextKind.EngineeringCad
+            ? BubbleBadgeKind.Blueprint
+            : (kind == AppContextKind.Office ? BubbleBadgeKind.Office : BubbleBadgeKind.Palette);
+        uint color = kind == AppContextKind.EngineeringCad
+            ? 0x3E84D6u
+            : (kind == AppContextKind.Office ? 0x2B579Au : 0xDE6C60u);
+        string[] lines = kind == AppContextKind.Office
+            ? new string[]
+            {
+                "在 " + name + " 专注编辑 25 分钟啦，顺手按一下 Ctrl+S 存个档防丢失喵~",
+                "小猫友情巡检：" + name + " 写得好认真，记得 Ctrl+S 保存一下哦~"
+            }
+            : new string[]
+            {
+                "在 " + name + " 专注 25 分钟啦，顺手按一下 Ctrl+S 保存防崩溃喵~",
+                "小猫友情巡检：" + name + " 画得好认真，记得 Ctrl+S 存个档哦~"
+            };
         SpeechBubbleWindow b = EnsureBubble();
         b.ShowBubble(badge, color, lines[uiRandom.Next(lines.Length)], 6.5, null, null, null, null, null);
         PositionBubbleNearCat();
@@ -1628,5 +1898,11 @@ internal sealed class PetWindow : Window
         if (source != null) source.RemoveHook(Messages);
         if (inputBuffer != IntPtr.Zero) { Marshal.FreeHGlobal(inputBuffer); inputBuffer = IntPtr.Zero; }
         tray.Visible = false; tray.Dispose(); menu.Dispose(); if (icon != null) icon.Dispose();
+        if (pendingHotfixOnExit != null)
+        {
+            Action hotfix = pendingHotfixOnExit;
+            pendingHotfixOnExit = null;
+            hotfix();
+        }
     }
 }

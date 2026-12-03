@@ -20,6 +20,9 @@ internal sealed class Preferences
     public string LastDinnerDate = "";
     public int BreakReminderMinutes = 45;
     public string LastSeenReleaseNotesVersion = "";
+    public string LastHolidayRemindKey = "";
+    public string LastWorkdayRemindDate = "";
+    public string LastFestivalGreetKey = "";
     public CatStyle Cat = CatStyle.Wednesday;
     public string CustomSkinId = "";
     public KeyboardStyle Keyboard = KeyboardStyle.Classic;
@@ -80,6 +83,9 @@ internal sealed class Preferences
                 int brk = (int?)root.Attribute("breakReminderMinutes") ?? 45;
                 p.BreakReminderMinutes = Math.Max(0, Math.Min(180, brk));
                 p.LastSeenReleaseNotesVersion = ((string)root.Attribute("lastSeenReleaseNotesVersion") ?? "").Trim();
+                p.LastHolidayRemindKey = ((string)root.Attribute("lastHolidayRemindKey") ?? "").Trim();
+                p.LastWorkdayRemindDate = ((string)root.Attribute("lastWorkdayRemindDate") ?? "").Trim();
+                p.LastFestivalGreetKey = ((string)root.Attribute("lastFestivalGreetKey") ?? "").Trim();
                 p.Cat = ReadStyle(root, "catStyle", p.Cat);
                 if (p.Cat == CatStyle.Black) p.Cat = CatStyle.Wednesday;
                 p.CustomSkinId = ((string)root.Attribute("customSkinId") ?? "").Trim();
@@ -141,6 +147,9 @@ internal sealed class Preferences
                 new XAttribute("lastDinnerDate", LastDinnerDate ?? ""),
                 new XAttribute("breakReminderMinutes", BreakReminderMinutes),
                 new XAttribute("lastSeenReleaseNotesVersion", LastSeenReleaseNotesVersion ?? ""),
+                new XAttribute("lastHolidayRemindKey", LastHolidayRemindKey ?? ""),
+                new XAttribute("lastWorkdayRemindDate", LastWorkdayRemindDate ?? ""),
+                new XAttribute("lastFestivalGreetKey", LastFestivalGreetKey ?? ""),
                 new XAttribute("catStyle", Cat), new XAttribute("customSkinId", CustomSkinId ?? ""),
                 new XAttribute("keyboard", Keyboard), new XAttribute("mouse", Mouse),
                 new XAttribute("gamepad", Gamepad), new XAttribute("gamepadMode", Mode));

@@ -88,8 +88,15 @@ public static partial class CatArt
     private static readonly Brush KimiNavy = Ink(28, 35, 58);
     private static readonly Brush KimiCyan = Ink(56, 189, 248);
     private static readonly Brush KimiAura = BuildRadial(Color.FromArgb(135, 56, 189, 248), Color.FromArgb(0, 56, 189, 248));
-    private static readonly Brush DoubaoCoral = Wash(new byte[] { 255, 126, 98 }, new byte[] { 236, 78, 72 }, new Point(0.2, 0), new Point(0.85, 1));
-    private static readonly Brush DoubaoAura = BuildRadial(Color.FromArgb(140, 255, 110, 92), Color.FromArgb(0, 255, 110, 92));
+    private static readonly Brush DoubaoSky = Wash(new byte[] { 214, 232, 255 }, new byte[] { 186, 214, 250 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Brush DoubaoAura = BuildRadial(Color.FromArgb(145, 138, 186, 252), Color.FromArgb(0, 138, 186, 252));
+    private static readonly Brush DoubaoHair = Wash(new byte[] { 82, 56, 46 }, new byte[] { 46, 30, 26 }, new Point(0.3, 0), new Point(0.7, 1));
+    private static readonly Brush DoubaoSkin = Wash(new byte[] { 255, 234, 220 }, new byte[] { 244, 206, 186 }, new Point(0.4, 0.1), new Point(0.6, 0.95));
+    private static readonly Brush DoubaoScarf = Wash(new byte[] { 218, 48, 42 }, new byte[] { 166, 26, 24 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Brush DoubaoBlush = AlphaBrush(105, 242, 134, 128);
+    private static readonly Pen DoubaoSmilePen = Stroke(Ink(198, 108, 92), 1.05);
+    private static readonly Geometry DoubaoBobHair = Shape("M -8.6,5.8 C -9.6,1.2 -9.4,-6.8 -3.8,-9.2 C 0.8,-10.8 6.8,-9.2 8.8,-4.2 C 9.8,-0.8 9.2,4.4 7.6,6.2 L 5.6,4.8 C 6.8,1.2 6.8,-3.6 3.8,-5.2 C 0.6,-6.8 -3.2,-5.6 -5.0,-2.6 C -6.4,-0.2 -6.2,3.4 -5.8,5.8 Z");
+    private static readonly Geometry DoubaoScarfGeo = Shape("M -6.8,6.6 Q 0,9.4 6.8,6.6 L 5.4,10.8 Q 0,12.2 -5.4,10.8 Z");
     private static readonly Brush CopilotBlue = Wash(new byte[] { 46, 168, 230 }, new byte[] { 110, 86, 207 }, new Point(0, 0), new Point(1, 1));
     private static readonly Brush CopilotMint = Ink(132, 242, 214);
     private static readonly Brush BadgeWhite = Ink(255, 255, 255);
@@ -97,6 +104,30 @@ public static partial class CatArt
     private static readonly Pen BadgeThinWhitePen = Stroke(BadgeWhite, 1.35);
     private static readonly Pen AgyOrbitPen = Stroke(AlphaBrush(215, 255, 255, 255), 1.35);
     private static readonly Pen BadgeRimPen = Stroke(AlphaBrush(160, 255, 255, 255), 1.0);
+
+    // --- Office / WPS / XMind / Mail / Doc brand badges & 2.5D folder prop ---
+    private static readonly Brush OfficeWordBlue = Ink(43, 87, 154);
+    private static readonly Brush OfficeWordAura = BuildRadial(Color.FromArgb(142, 43, 87, 154), Color.FromArgb(0, 43, 87, 154));
+    private static readonly Brush OfficeExcelGreen = Ink(33, 115, 70);
+    private static readonly Brush OfficeExcelAura = BuildRadial(Color.FromArgb(142, 33, 115, 70), Color.FromArgb(0, 33, 115, 70));
+    private static readonly Brush OfficePptOrange = Ink(210, 71, 38);
+    private static readonly Brush OfficePptAura = BuildRadial(Color.FromArgb(142, 210, 71, 38), Color.FromArgb(0, 210, 71, 38));
+    private static readonly Brush OfficeWpsRed = Ink(234, 58, 56);
+    private static readonly Brush OfficeWpsBlue = Ink(42, 124, 232);
+    private static readonly Pen OfficeWpsRedPen = Stroke(OfficeWpsRed, 2.2);
+    private static readonly Pen OfficeWpsBluePen = Stroke(OfficeWpsBlue, 2.2);
+    private static readonly Brush OfficeXMindCoral = Wash(new byte[] { 246, 84, 68 }, new byte[] { 222, 44, 52 }, new Point(0.15, 0), new Point(0.85, 1));
+    private static readonly Brush OfficeXMindAura = BuildRadial(Color.FromArgb(142, 240, 68, 56), Color.FromArgb(0, 240, 68, 56));
+    private static readonly Brush OfficeMailBlue = Wash(new byte[] { 58, 154, 246 }, new byte[] { 34, 112, 224 }, new Point(0.1, 0), new Point(0.9, 1));
+    private static readonly Brush OfficeMailAura = BuildRadial(Color.FromArgb(142, 46, 134, 238), Color.FromArgb(0, 46, 134, 238));
+    private static readonly Pen GoldSpecRim = Stroke(Ink(194, 150, 72), 1.45);
+    private static readonly Brush OfficeFolderBack = Ink(216, 166, 78);
+    private static readonly Brush OfficeFolderFront = Wash(new byte[] { 250, 212, 124 }, new byte[] { 226, 174, 78 }, new Point(0.15, 0), new Point(0.85, 1));
+    private static readonly Pen OfficeFolderEdge = Stroke(Ink(154, 112, 46), 1.1);
+    private static readonly Brush OfficePaper = Ink(255, 253, 248);
+    private static readonly Brush OfficeTieNavy = Wash(new byte[] { 66, 102, 168 }, new byte[] { 42, 66, 118 }, new Point(0.2, 0), new Point(0.8, 1));
+    private static readonly Pen OfficeTieEdge = Stroke(Ink(30, 48, 86), 1.0);
+    private static readonly Pen OfficeTieStripe = Stroke(AlphaBrush(170, 255, 216, 128), 1.15);
 
     private static readonly Geometry ClaudeStar = Shape(
         "M 0,-12 L 2.2,-3.4 L 9.5,-8.2 L 3.8,-1.2 L 12,0 L 3.8,1.2 L 9.5,8.2 L 2.2,3.4 " +
@@ -487,9 +518,14 @@ public static partial class CatArt
         if (mood.GamingMode > 0.04) DrawGamingVisor(dc, t, mood.GamingMode, hasGlasses);
         if (mood.ClaudeMode > 0.04 || mood.AiMode > 0.04) DrawAiSparkAndSpecs(dc, t, mood.ClaudeMode, mood.AiMode, mood.AiTool, hasGlasses);
         else if (mood.CodingMode > 0.04) DrawCodingBadgeAndSpecs(dc, t, mood.CodingMode, mood.CodingEditor, hasGlasses);
+        else if (mood.OfficeMode > 0.04) DrawOfficeBadgeAndOutfit(dc, t, mood.OfficeMode, mood.OfficeApp, hasGlasses, hasNeckAcc);
         bool hatBlocked = hasHeadAcc || mood.MusicHeadphones > 0.25 || mood.MeetingMode > 0.25 || mood.GamingMode > 0.25;
         if (!hatBlocked && mood.CreativeDesignMode > 0.04) DrawPainterBeret(dc, t, mood.CreativeDesignMode);
         if (!hatBlocked && mood.EngineeringCadMode > 0.04) DrawHardHat(dc, t, mood.EngineeringCadMode);
+        bool holidayHatBlocked = hatBlocked || mood.CreativeDesignMode > 0.15 || mood.EngineeringCadMode > 0.15;
+        bool holidayNeckBlocked = hasNeckAcc || mood.WorkBuddyMode > 0.15 || mood.OfficeMode > 0.15;
+        if (mood.HolidayOutfit != HolidayOutfitKind.None)
+            DrawHolidayHeadOverlay(dc, t, mood.HolidayOutfit, holidayHatBlocked, holidayNeckBlocked);
     }
 
     private static void DrawPainterBeret(DrawingContext dc, double t, double intensity)
@@ -783,6 +819,118 @@ public static partial class CatArt
         dc.Pop();
     }
 
+    private static void DrawOfficeBadgeAndOutfit(DrawingContext dc, double t, double intensity, OfficeAppKind app, bool hasGlasses, bool hasNeckAcc)
+    {
+        double op = Limit(intensity, 0, 1);
+        dc.PushOpacity(op);
+
+        // Neat striped navy office tie when neck slot is free
+        if (!hasNeckAcc)
+        {
+            dc.DrawGeometry(OfficeTieNavy, OfficeTieEdge, TieBlade);
+            dc.DrawLine(OfficeTieStripe, new Point(-2.6, 40.5), new Point(3.4, 42.6));
+            dc.DrawLine(OfficeTieStripe, new Point(-3.6, 44.8), new Point(4.0, 47.2));
+            dc.DrawGeometry(OfficeTieNavy, OfficeTieEdge, TieKnot);
+        }
+
+        // Sleek gold-rim office glasses
+        if (!hasGlasses)
+        {
+            dc.PushOpacity(0.90);
+            dc.DrawEllipse(SpecLens, GoldSpecRim, new Point(-19.2, -15.5), 14.0, 13.2);
+            dc.DrawEllipse(SpecLens, GoldSpecRim, new Point(19.2, -15.5), 14.0, 13.2);
+            dc.DrawLine(GoldSpecRim, new Point(-5.2, -15.8), new Point(5.2, -15.8));
+            dc.DrawLine(SpecGlint, new Point(-25.5, -21.0), new Point(-21.5, -23.5));
+            dc.DrawLine(SpecGlint, new Point(13.0, -21.0), new Point(17.0, -23.5));
+            dc.Pop();
+        }
+
+        Brush aura = OfficeWordAura;
+        Brush dotBrush = OfficeWordBlue;
+        switch (app)
+        {
+            case OfficeAppKind.Excel:      aura = OfficeExcelAura; dotBrush = OfficeExcelGreen; break;
+            case OfficeAppKind.PowerPoint: aura = OfficePptAura;   dotBrush = OfficePptOrange; break;
+            case OfficeAppKind.Wps:        aura = OfficeXMindAura; dotBrush = OfficeWpsRed; break;
+            case OfficeAppKind.XMind:      aura = OfficeXMindAura; dotBrush = OfficeXMindCoral; break;
+            case OfficeAppKind.Mail:       aura = OfficeMailAura;  dotBrush = OfficeMailBlue; break;
+            case OfficeAppKind.Doc:        aura = OfficeMailAura;  dotBrush = OfficeMailBlue; break;
+            default:                       aura = OfficeWordAura;  dotBrush = OfficeWordBlue; break;
+        }
+
+        double bob = Math.Sin(t * 2.5) * 2.2;
+        double sc = 0.95 + 0.06 * Math.Sin(t * 3.1);
+        double rock = Math.Sin(t * 1.9) * 4.0;
+        dc.PushTransform(new TranslateTransform(50.0, -35.0 + bob));
+        dc.DrawEllipse(aura, null, new Point(0, 0), 19.0, 19.0);
+        dc.PushTransform(new ScaleTransform(sc, sc));
+        dc.PushTransform(new RotateTransform(rock));
+
+        switch (app)
+        {
+            case OfficeAppKind.Word:
+                dc.DrawEllipse(OfficeWordBlue, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawLine(BadgeWhitePen, new Point(-6.2, -4.4), new Point(-3.6, 4.6));
+                dc.DrawLine(BadgeWhitePen, new Point(-3.6, 4.6), new Point(0.0, -1.8));
+                dc.DrawLine(BadgeWhitePen, new Point(0.0, -1.8), new Point(3.6, 4.6));
+                dc.DrawLine(BadgeWhitePen, new Point(3.6, 4.6), new Point(6.2, -4.4));
+                break;
+            case OfficeAppKind.Excel:
+                dc.DrawEllipse(OfficeExcelGreen, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawLine(BadgeWhitePen, new Point(-4.8, -5.0), new Point(4.8, 5.0));
+                dc.DrawLine(BadgeWhitePen, new Point(4.8, -5.0), new Point(-4.8, 5.0));
+                break;
+            case OfficeAppKind.PowerPoint:
+                dc.DrawEllipse(OfficePptOrange, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawLine(BadgeWhitePen, new Point(-3.6, -5.4), new Point(-3.6, 5.4));
+                dc.DrawLine(BadgeWhitePen, new Point(-3.6, -5.4), new Point(1.6, -5.4));
+                dc.DrawLine(BadgeWhitePen, new Point(-3.6, 0.4), new Point(1.6, 0.4));
+                DrawArcLine(dc, 1.6, -5.4, 5.8, -2.5, 1.6, 0.4, BadgeWhitePen);
+                break;
+            case OfficeAppKind.Wps:
+                dc.DrawEllipse(BadgeWhite, VsCodeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawLine(OfficeWpsRedPen, new Point(-6.4, -4.2), new Point(-3.4, 4.4));
+                dc.DrawLine(OfficeWpsRedPen, new Point(-3.4, 4.4), new Point(0.0, -1.8));
+                dc.DrawLine(OfficeWpsBluePen, new Point(0.0, -1.8), new Point(3.4, 4.4));
+                dc.DrawLine(OfficeWpsBluePen, new Point(3.4, 4.4), new Point(6.4, -4.2));
+                break;
+            case OfficeAppKind.XMind:
+                dc.DrawEllipse(OfficeXMindCoral, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                DrawArcLine(dc, -5.6, -4.4, 0.0, 0.0, 5.8, 4.6, BadgeWhitePen);
+                DrawArcLine(dc, -5.6, 4.4, -0.4, 0.2, 5.6, -4.4, BadgeWhitePen);
+                dc.DrawEllipse(BadgeWhite, null, new Point(-5.8, -4.5), 1.6, 1.6);
+                dc.DrawEllipse(BadgeWhite, null, new Point(5.8, 4.6), 1.6, 1.6);
+                break;
+            case OfficeAppKind.Mail:
+                dc.DrawEllipse(OfficeMailBlue, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawRoundedRectangle(null, BadgeThinWhitePen, new Rect(-6.4, -4.4, 12.8, 8.8), 1.6, 1.6);
+                dc.DrawLine(BadgeThinWhitePen, new Point(-6.0, -3.8), new Point(0.0, 1.0));
+                dc.DrawLine(BadgeThinWhitePen, new Point(6.0, -3.8), new Point(0.0, 1.0));
+                break;
+            default:
+                dc.DrawEllipse(OfficeMailBlue, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawRoundedRectangle(null, BadgeThinWhitePen, new Rect(-5.0, -6.2, 10.0, 12.4), 1.6, 1.6);
+                dc.DrawLine(BadgeThinWhitePen, new Point(-2.6, -2.4), new Point(2.6, -2.4));
+                dc.DrawLine(BadgeThinWhitePen, new Point(-2.6, 0.6), new Point(2.6, 0.6));
+                dc.DrawLine(BadgeThinWhitePen, new Point(-2.6, 3.4), new Point(1.2, 3.4));
+                break;
+        }
+
+        dc.Pop();
+        dc.Pop();
+        dc.Pop();
+
+        for (int i = 0; i < 3; ++i)
+        {
+            double wave = 0.35 + 0.65 * (0.5 + 0.5 * Math.Sin(t * 4.4 - i * 1.1));
+            dc.PushOpacity(wave * 0.85);
+            dc.DrawEllipse(dotBrush, null, new Point(44 + i * 5.2, -17.5 - i * 2.2), 1.8, 1.8);
+            dc.Pop();
+        }
+
+        dc.Pop();
+    }
+
     private static void GetAiPalette(AiToolKind tool, out Brush aura, out Brush dot)
     {
         switch (tool)
@@ -798,7 +946,7 @@ public static partial class CatArt
             case AiToolKind.Gemini:      aura = AgyAura;      dot = GeminiGrad; break;
             case AiToolKind.DeepSeek:    aura = DeepSeekAura; dot = DeepSeekBlue; break;
             case AiToolKind.Kimi:        aura = KimiAura;     dot = KimiCyan; break;
-            case AiToolKind.Doubao:      aura = DoubaoAura;   dot = DoubaoCoral; break;
+            case AiToolKind.Doubao:      aura = DoubaoAura;   dot = DoubaoScarf; break;
             case AiToolKind.Copilot:     aura = QoderAura;    dot = CopilotBlue; break;
             default:                     aura = AiAura;       dot = AiViolet; break;
         }
@@ -932,14 +1080,20 @@ public static partial class CatArt
             }
             case AiToolKind.Doubao:
             {
-                dc.PushTransform(new RotateTransform(gentleRock * 0.6));
-                dc.DrawEllipse(DoubaoCoral, BadgeRimPen, new Point(0, 0), 12.2, 11.4);
-                // Cheerful rounded bean face
-                dc.DrawEllipse(BadgeWhite, null, new Point(-3.8, -1.0), 2.1, 2.6);
-                dc.DrawEllipse(BadgeWhite, null, new Point(3.8, -1.0), 2.1, 2.6);
-                dc.DrawEllipse(CursorDark, null, new Point(-3.6, -0.8), 1.0, 1.3);
-                dc.DrawEllipse(CursorDark, null, new Point(4.0, -0.8), 1.0, 1.3);
-                DrawArcLine(dc, -2.8, 3.6, 0, 5.8, 2.8, 3.6, BadgeThinWhitePen);
+                // Official chibi Doubao girl badge (sky-blue circle + dark-brown bob hair + big eyes + red scarf)
+                dc.PushTransform(new RotateTransform(gentleRock * 0.45));
+                dc.DrawEllipse(DoubaoSky, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawEllipse(DoubaoSkin, null, new Point(6.4, 2.0), 2.0, 2.2);
+                dc.DrawEllipse(DoubaoSkin, null, new Point(0.0, 1.4), 6.2, 6.8);
+                dc.DrawEllipse(DoubaoBlush, null, new Point(-3.5, 3.0), 1.6, 1.0);
+                dc.DrawEllipse(DoubaoBlush, null, new Point(3.5, 3.0), 1.6, 1.0);
+                dc.DrawGeometry(DoubaoHair, null, DoubaoBobHair);
+                dc.DrawEllipse(DoubaoHair, null, new Point(-2.4, 0.8), 1.55, 1.75);
+                dc.DrawEllipse(DoubaoHair, null, new Point(2.6, 0.8), 1.55, 1.75);
+                dc.DrawEllipse(BadgeWhite, null, new Point(-2.9, 0.2), 0.55, 0.55);
+                dc.DrawEllipse(BadgeWhite, null, new Point(2.1, 0.2), 0.55, 0.55);
+                DrawArcLine(dc, -1.6, 4.4, 0.1, 5.4, 1.8, 4.4, DoubaoSmilePen);
+                dc.DrawGeometry(DoubaoScarf, null, DoubaoScarfGeo);
                 dc.Pop();
                 break;
             }
@@ -1069,6 +1223,27 @@ public static partial class CatArt
             dc.DrawGeometry(null, SteamPen, wisp);
             dc.Pop();
         }
+        dc.Pop();
+        dc.Pop();
+    }
+
+    // 2.5D Office desk folder + sticky notes on right desk edge
+    public static void DrawOfficeDeskProp(DrawingContext dc, double t, double intensity)
+    {
+        if (intensity <= 0.02) return;
+        double op = Limit(intensity, 0, 1);
+        double drop = (1.0 - Smooth(op)) * 10.0;
+        dc.PushOpacity(op);
+        dc.PushTransform(new TranslateTransform(322.0, 224.0 + drop));
+        dc.DrawEllipse(DeepGroundShadow, null, new Point(0, 16.0), 22.0, 5.2);
+        dc.DrawRoundedRectangle(OfficeFolderBack, OfficeFolderEdge, new Rect(-19.0, -10.5, 14.0, 6.0), 2.0, 2.0);
+        dc.DrawRoundedRectangle(OfficeFolderBack, OfficeFolderEdge, new Rect(-19.0, -7.5, 34.0, 22.0), 3.0, 3.0);
+        dc.DrawRoundedRectangle(OfficePaper, MugEdge, new Rect(-15.5, -11.0, 27.0, 18.0), 1.5, 1.5);
+        dc.DrawLine(PadLinePen, new Point(-12.0, -6.5), new Point(7.5, -6.5));
+        dc.DrawLine(PadLinePen, new Point(-12.0, -2.5), new Point(4.0, -2.5));
+        dc.DrawRoundedRectangle(OfficeFolderFront, OfficeFolderEdge, new Rect(-18.5, -1.5, 35.0, 17.5), 3.0, 3.0);
+        dc.DrawRoundedRectangle(PaintCoral, null, new Rect(11.0, -7.5, 5.5, 4.0), 1.0, 1.0);
+        dc.DrawRoundedRectangle(PaintSky, null, new Rect(11.0, -2.0, 5.5, 4.0), 1.0, 1.0);
         dc.Pop();
         dc.Pop();
     }

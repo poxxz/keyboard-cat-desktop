@@ -257,7 +257,9 @@ internal sealed partial class SettingsWindow : Window
         if (updateNavDot != null) updateNavDot.Visibility = Visibility.Visible;
         if (updateStatusText != null)
         {
-            updateStatusText.Text = "已从 " + res.SourceName + " 发现新正式版 v" + res.LatestVersion + "，点击右侧自动升级";
+            updateStatusText.Text = res.IsHotfix
+                ? "已从 " + res.SourceName + " 发现热修复 v" + res.LatestDisplayVersion + "，点击右侧秒速热更"
+                : "已从 " + res.SourceName + " 发现新正式版 v" + res.LatestVersion + "，点击右侧自动升级";
         }
         if (openReleaseBtn != null) openReleaseBtn.Visibility = Visibility.Collapsed;
         RefreshUpdateButtonVisual();
@@ -353,6 +355,16 @@ internal sealed partial class SettingsWindow : Window
         tabPanels.Add(BuildContextTab());
         tabPanels.Add(BuildSystemTab());
         for (int i = 0; i < tabPanels.Count; ++i) contentHost.Children.Add(tabPanels[i]);
+        contentHost.SizeChanged += delegate
+        {
+            if (workshopMainGrid != null && workshopTopCard != null && contentHost.ActualHeight > 500)
+            {
+                double topH = workshopTopCard.ActualHeight > 20 ? workshopTopCard.ActualHeight : 44.0;
+                double target = Math.Max(492.0, Math.Floor(contentHost.ActualHeight - topH - 10.0));
+                if (Math.Abs(workshopMainGrid.Height - target) >= 1.0)
+                    workshopMainGrid.Height = target;
+            }
+        };
         ScrollViewer contentScroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -1426,7 +1438,7 @@ internal sealed partial class SettingsWindow : Window
         StackPanel verLine = new StackPanel { Orientation = Orientation.Horizontal };
         verLine.Children.Add(new TextBlock
         {
-            Text = "键盘小黑猫 v" + UpdateManager.CurrentVersionText,
+            Text = "键盘小黑猫 v" + UpdateManager.CurrentDisplayVersion,
             FontSize = 12.5,
             FontWeight = FontWeights.Bold,
             Foreground = BrushOf(0x4B3B2B),
@@ -1451,7 +1463,7 @@ internal sealed partial class SettingsWindow : Window
 
         updateStatusText = new TextBlock
         {
-            Text = "优先从 Gitee 镜像获取最新正式版，安装后自动清理临时文件",
+            Text = "优先从 Gitee 镜像获取最新正式版与热更补丁，升级后自动清理临时文件",
             FontSize = 11,
             Foreground = BrushOf(0x857564),
             TextWrapping = TextWrapping.Wrap,
@@ -1486,7 +1498,9 @@ internal sealed partial class SettingsWindow : Window
             updateBtn.Background = Gradient(0xFFCC58, 0xF09E16, 0, 0, 0, 1);
             updateBtn.BorderBrush = BrushOf(0xDC8C10);
             updateBtnText.Foreground = BrushOf(0x472905);
-            updateBtnText.Text = "立即更新 v" + availableUpdate.LatestVersion;
+            updateBtnText.Text = availableUpdate.IsHotfix
+                ? "热更新 v" + availableUpdate.LatestDisplayVersion
+                : "立即更新 v" + availableUpdate.LatestVersion;
         }
         else
         {
@@ -1530,14 +1544,16 @@ internal sealed partial class SettingsWindow : Window
                 {
                     availableUpdate = res;
                     if (updateNavDot != null) updateNavDot.Visibility = Visibility.Visible;
-                    updateStatusText.Text = "已从 " + res.SourceName + " 发现新正式版 v" + res.LatestVersion + "，点击右侧自动升级";
+                    updateStatusText.Text = res.IsHotfix
+                        ? "已从 " + res.SourceName + " 发现热修复 v" + res.LatestDisplayVersion + "，点击右侧秒速热更"
+                        : "已从 " + res.SourceName + " 发现新正式版 v" + res.LatestVersion + "，点击右侧自动升级";
                     if (openReleaseBtn != null) openReleaseBtn.Visibility = Visibility.Collapsed;
                 }
                 else
                 {
                     availableUpdate = null;
                     if (updateNavDot != null) updateNavDot.Visibility = Visibility.Collapsed;
-                    updateStatusText.Text = "当前已是最新正式版（" + res.SourceName + " 最新：v" + res.LatestVersion + "）";
+                    updateStatusText.Text = "当前已是最新正式版（" + res.SourceName + " 最新：v" + res.LatestDisplayVersion + "）";
                     if (openReleaseBtn != null) openReleaseBtn.Visibility = Visibility.Collapsed;
                 }
                 RefreshUpdateButtonVisual();
@@ -1549,20 +1565,33 @@ internal sealed partial class SettingsWindow : Window
     {
         updateBusy = true;
         updateBtnText.Text = "下载中…";
-        updateStatusText.Text = "正在从 " + info.SourceName + " 下载 v" + info.LatestVersion + "（0%）…";
+        string label = info.IsHotfix ? info.LatestDisplayVersion : info.LatestVersion;
+        updateStatusText.Text = "正在从 " + info.SourceName + " 下载 v" + label + "（0%）…";
         if (openReleaseBtn != null) openReleaseBtn.Visibility = Visibility.Collapsed;
         RefreshUpdateButtonVisual();
 
         ThreadPool.QueueUserWorkItem(delegate
         {
             Action launchUpdater;
-            string err = UpdateManager.DownloadAndPrepareInstall(info, delegate(int pct)
+            string err;
+            Action<int> progressCb = delegate(int pct)
             {
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
-                    if (updateBusy) updateStatusText.Text = "正在下载 v" + info.LatestVersion + "（" + pct + "%）…";
+                    if (updateBusy) updateStatusText.Text = "正在下载 v" + label + "（" + pct + "%）…";
                 }));
-            }, out launchUpdater);
+            };
+            if (info.IsHotfix)
+            {
+                Action launchOnExit;
+                err = UpdateManager.DownloadHotfixAndStage(info, progressCb, out launchUpdater, out launchOnExit);
+                if (!string.IsNullOrEmpty(err))
+                    err = UpdateManager.DownloadAndPrepareInstall(info, progressCb, out launchUpdater);
+            }
+            else
+            {
+                err = UpdateManager.DownloadAndPrepareInstall(info, progressCb, out launchUpdater);
+            }
 
             Dispatcher.BeginInvoke(new Action(delegate
             {
@@ -1575,7 +1604,7 @@ internal sealed partial class SettingsWindow : Window
                     RefreshUpdateButtonVisual();
                     return;
                 }
-                updateStatusText.Text = "下载完成，正在自动安装并重启小猫…";
+                updateStatusText.Text = "下载完成，正在自动更新并重启小猫…";
                 launchUpdater();
                 if (cb.ExitApp != null) cb.ExitApp();
             }));

@@ -8,25 +8,39 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-internal enum BubbleBadgeKind { Spark, Coffee, Meal, Water, Stretch, Palette, Blueprint, Code }
+internal enum BubbleBadgeKind
+{
+    Spark, Coffee, Meal, Water, Stretch, Palette, Blueprint, Code,
+    Office, Update, Hotfix, HolidayRest, HolidayWork, HolidayGreet
+}
 
 // Non-activating Cream-styled floating speech bubble anchored cleanly above the cat's head.
 // Never steals keyboard focus (WS_EX_NOACTIVATE + MA_NOACTIVATE), pauses auto-dismiss while hovered,
-// and fades out smoothly so reminders never linger intrusively.
+// supports crisp two-line title+subtitle typography, centered Chinese badge pills, and an in-place
+// smooth amber download progress bar for one-click updates.
 internal sealed class SpeechBubbleWindow : Window
 {
     private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI, Segoe UI");
     private static readonly Brush CardBg = BrushOf(0xFFFDF7);
     private static readonly Brush CardBorder = BrushOf(0xE2D6BE);
     private static readonly Brush TextPrimary = BrushOf(0x423529);
+    private static readonly Brush TextMuted = BrushOf(0x756452);
     private static readonly Brush SecondaryBg = BrushOf(0xF5EFE2);
     private static readonly Brush SecondaryHover = BrushOf(0xECE3D1);
     private static readonly Brush SecondaryBorder = BrushOf(0xDFD4BE);
     private static readonly Brush SecondaryText = BrushOf(0x6E5D4B);
+    private static readonly Brush TrackBg = BrushOf(0xEFE7D8);
+    private static readonly Brush TrackBorder = BrushOf(0xDFD3BE);
 
     private readonly Border badgeBox;
     private readonly Grid badgeIconHost;
     private readonly TextBlock messageText;
+    private readonly TextBlock subtitleText;
+    private readonly StackPanel progressPanel;
+    private readonly TextBlock progressStatusText;
+    private readonly TextBlock progressPctText;
+    private readonly Border progressTrack;
+    private readonly Border progressFill;
     private readonly StackPanel buttonRow;
     private readonly Border primaryBtn;
     private readonly TextBlock primaryBtnText;
@@ -41,12 +55,16 @@ internal sealed class SpeechBubbleWindow : Window
     private Action onTimeoutOrDismiss;
     private DateTime lastTickUtc;
     private double remainingSeconds;
-    private double fadePhase; // 0 = fading in, 1 = visible, <0 = fading out
+    private double fadePhase; // 0 = fading in, 1 = visible
     private bool fadingOut;
     private bool hasButtons;
+    private bool keepOpenOnPrimaryClick;
+    private bool inProgressMode;
+    private int currentProgressPct;
     public bool AllowClose;
 
     public bool IsShowing { get { return IsVisible && !fadingOut; } }
+    public bool IsInProgress { get { return IsShowing && inProgressMode; } }
 
     public SpeechBubbleWindow()
     {
@@ -58,7 +76,7 @@ internal sealed class SpeechBubbleWindow : Window
         ShowActivated = false;
         Topmost = true;
         SizeToContent = SizeToContent.WidthAndHeight;
-        MaxWidth = 286;
+        MaxWidth = 316;
         FontFamily = UiFont;
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
@@ -91,44 +109,116 @@ internal sealed class SpeechBubbleWindow : Window
             BorderBrush = CardBorder,
             BorderThickness = new Thickness(1.3),
             CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(11, 9, 12, 9),
+            Padding = new Thickness(12, 10, 13, 10),
             Cursor = Cursors.Hand
         };
 
         StackPanel inner = new StackPanel();
 
         DockPanel topRow = new DockPanel { LastChildFill = true };
-        badgeIconHost = new Grid { Width = 16, Height = 16 };
+        badgeIconHost = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch
+        };
         badgeBox = new Border
         {
-            Width = 24,
-            Height = 24,
+            Width = 26,
+            Height = 26,
             CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(0, 0, 8, 0),
+            Margin = new Thickness(0, 1, 9, 0),
             VerticalAlignment = VerticalAlignment.Top,
             Child = badgeIconHost
         };
         DockPanel.SetDock(badgeBox, Dock.Left);
         topRow.Children.Add(badgeBox);
 
+        StackPanel textCol = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            MaxWidth = 244
+        };
         messageText = new TextBlock
         {
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
+            FontSize = 12.2,
+            FontWeight = FontWeights.Bold,
             Foreground = TextPrimary,
             TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 216,
-            LineHeight = 17.5,
+            LineHeight = 17.5
+        };
+        subtitleText = new TextBlock
+        {
+            FontSize = 11.2,
+            FontWeight = FontWeights.Normal,
+            Foreground = TextMuted,
+            TextWrapping = TextWrapping.Wrap,
+            LineHeight = 16.5,
+            Margin = new Thickness(0, 3, 0, 0),
+            Visibility = Visibility.Collapsed
+        };
+        textCol.Children.Add(messageText);
+        textCol.Children.Add(subtitleText);
+        topRow.Children.Add(textCol);
+        inner.Children.Add(topRow);
+
+        // In-place smooth amber progress bar (hidden unless ShowProgress is active)
+        progressPanel = new StackPanel
+        {
+            Margin = new Thickness(0, 9, 0, 0),
+            Visibility = Visibility.Collapsed
+        };
+        DockPanel progHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
+        progressPctText = new TextBlock
+        {
+            Text = "0%",
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Foreground = BrushOf(0xC9760B),
             VerticalAlignment = VerticalAlignment.Center
         };
-        topRow.Children.Add(messageText);
-        inner.Children.Add(topRow);
+        DockPanel.SetDock(progressPctText, Dock.Right);
+        progHeader.Children.Add(progressPctText);
+
+        progressStatusText = new TextBlock
+        {
+            Text = "正在连接更新源…",
+            FontSize = 11,
+            Foreground = TextMuted,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        progHeader.Children.Add(progressStatusText);
+        progressPanel.Children.Add(progHeader);
+
+        progressFill = new Border
+        {
+            Height = 8,
+            Width = 0,
+            CornerRadius = new CornerRadius(4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Background = Gradient(0xF6B638, 0xDF8812)
+        };
+        progressTrack = new Border
+        {
+            Height = 10,
+            MinWidth = 228,
+            CornerRadius = new CornerRadius(5),
+            Background = TrackBg,
+            BorderBrush = TrackBorder,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(0),
+            Child = progressFill
+        };
+        progressTrack.SizeChanged += delegate { ApplyProgressFillWidth(); };
+        progressPanel.Children.Add(progressTrack);
+        inner.Children.Add(progressPanel);
 
         buttonRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 8, 0, 0),
+            Margin = new Thickness(0, 9, 0, 0),
             Visibility = Visibility.Collapsed
         };
 
@@ -145,7 +235,7 @@ internal sealed class SpeechBubbleWindow : Window
             BorderBrush = SecondaryBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(9, 3.5, 9, 3.5),
+            Padding = new Thickness(10, 4, 10, 4),
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,
             Child = secondaryBtnText
@@ -176,7 +266,7 @@ internal sealed class SpeechBubbleWindow : Window
             BorderBrush = BrushOf(0xCE7C0E),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(10, 3.5, 10, 3.5),
+            Padding = new Thickness(11, 4, 11, 4),
             Cursor = Cursors.Hand,
             Child = primaryBtnText
         };
@@ -187,8 +277,9 @@ internal sealed class SpeechBubbleWindow : Window
         {
             e.Handled = true;
             Action act = onPrimaryAction;
+            bool keepOpen = keepOpenOnPrimaryClick;
             ClearCallbacks();
-            BeginFadeOut();
+            if (!keepOpen) BeginFadeOut();
             if (act != null) act();
         };
         buttonRow.Children.Add(primaryBtn);
@@ -196,10 +287,10 @@ internal sealed class SpeechBubbleWindow : Window
         inner.Children.Add(buttonRow);
         card.Child = inner;
 
-        // Clicking anywhere on a buttonless toast dismisses it cleanly.
+        // Clicking anywhere on a buttonless toast dismisses it cleanly (disabled during download progress).
         card.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
         {
-            if (!hasButtons)
+            if (!hasButtons && !inProgressMode)
             {
                 e.Handled = true;
                 DismissNow(true);
@@ -261,11 +352,33 @@ internal sealed class SpeechBubbleWindow : Window
                            string secondaryLabel, Action onSecondary,
                            Action onTimeout)
     {
+        ShowBubble(badge, accentRgb, text, null, durationSeconds,
+            primaryLabel, onPrimary, secondaryLabel, onSecondary, onTimeout, false);
+    }
+
+    public void ShowBubble(BubbleBadgeKind badge, uint accentRgb, string title, string subtitle, double durationSeconds,
+                           string primaryLabel, Action onPrimary,
+                           string secondaryLabel, Action onSecondary,
+                           Action onTimeout, bool keepOpenOnPrimary)
+    {
+        inProgressMode = false;
+        keepOpenOnPrimaryClick = keepOpenOnPrimary;
         onPrimaryAction = onPrimary;
         onSecondaryAction = onSecondary;
         onTimeoutOrDismiss = onTimeout;
 
-        messageText.Text = text ?? "";
+        messageText.Text = title ?? "";
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            subtitleText.Text = subtitle;
+            subtitleText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            subtitleText.Text = "";
+            subtitleText.Visibility = Visibility.Collapsed;
+        }
+        progressPanel.Visibility = Visibility.Collapsed;
         BuildBadgeIcon(badge, accentRgb);
 
         hasButtons = !string.IsNullOrEmpty(primaryLabel);
@@ -291,8 +404,8 @@ internal sealed class SpeechBubbleWindow : Window
 
         remainingSeconds = Math.Max(1.5, durationSeconds);
         fadingOut = false;
-        fadePhase = 0.0;
-        Opacity = 0.0;
+        fadePhase = IsVisible ? Math.Max(fadePhase, 0.85) : 0.0;
+        Opacity = fadePhase;
         lastTickUtc = DateTime.UtcNow;
 
         if (!IsVisible) Show();
@@ -300,11 +413,58 @@ internal sealed class SpeechBubbleWindow : Window
         animTimer.Start();
     }
 
+    public void ShowProgress(BubbleBadgeKind badge, uint accentRgb, string title, int percent, string statusText)
+    {
+        ClearCallbacks();
+        inProgressMode = true;
+        hasButtons = false;
+        keepOpenOnPrimaryClick = false;
+        fadingOut = false;
+
+        BuildBadgeIcon(badge, accentRgb);
+        messageText.Text = title ?? "正在更新…";
+        subtitleText.Text = "";
+        subtitleText.Visibility = Visibility.Collapsed;
+        buttonRow.Visibility = Visibility.Collapsed;
+        progressPanel.Visibility = Visibility.Visible;
+
+        currentProgressPct = Math.Max(0, Math.Min(100, percent));
+        progressPctText.Text = currentProgressPct + "%";
+        progressStatusText.Text = statusText ?? "";
+
+        fadePhase = 1.0;
+        Opacity = 1.0;
+        remainingSeconds = 9999.0;
+        lastTickUtc = DateTime.UtcNow;
+
+        if (!IsVisible) Show();
+        UpdateLayout();
+        ApplyProgressFillWidth();
+        animTimer.Start();
+    }
+
+    public void UpdateProgress(int percent, string statusText)
+    {
+        if (!inProgressMode) return;
+        currentProgressPct = Math.Max(0, Math.Min(100, percent));
+        progressPctText.Text = currentProgressPct + "%";
+        if (!string.IsNullOrEmpty(statusText)) progressStatusText.Text = statusText;
+        ApplyProgressFillWidth();
+    }
+
+    private void ApplyProgressFillWidth()
+    {
+        double innerW = progressTrack.ActualWidth > 4 ? (progressTrack.ActualWidth - 2.0) : 226.0;
+        double target = innerW * (currentProgressPct / 100.0);
+        if (currentProgressPct > 0 && target < 8.0) target = 8.0;
+        progressFill.Width = Math.Max(0.0, Math.Min(innerW, target));
+    }
+
     public void PositionNearCat(Point headScreenDip, Rect safeArea)
     {
         if (!IsVisible) return;
-        double w = ActualWidth > 20 ? ActualWidth : 220;
-        double h = ActualHeight > 20 ? ActualHeight : 64;
+        double w = ActualWidth > 20 ? ActualWidth : 240;
+        double h = ActualHeight > 20 ? ActualHeight : 68;
 
         double x = headScreenDip.X - w * 0.5;
         double y = headScreenDip.Y - h - 4.0;
@@ -312,7 +472,6 @@ internal sealed class SpeechBubbleWindow : Window
 
         if (y < safeArea.Top + 4.0)
         {
-            // Cat sits near the top edge of the monitor: place bubble cleanly beside the head.
             flippedSide = true;
             if (headScreenDip.X - 54.0 - w >= safeArea.Left + 4.0)
                 x = headScreenDip.X - 54.0 - w;
@@ -328,6 +487,7 @@ internal sealed class SpeechBubbleWindow : Window
 
     public void DismissNow(bool fireTimeoutCallback)
     {
+        inProgressMode = false;
         Action cb = fireTimeoutCallback ? onTimeoutOrDismiss : null;
         ClearCallbacks();
         BeginFadeOut();
@@ -366,6 +526,7 @@ internal sealed class SpeechBubbleWindow : Window
                 animTimer.Stop();
                 Hide();
                 fadingOut = false;
+                inProgressMode = false;
             }
             return;
         }
@@ -376,8 +537,8 @@ internal sealed class SpeechBubbleWindow : Window
             Opacity = fadePhase;
         }
 
-        // Pause auto-dismiss while the user's cursor is hovering over the bubble so buttons never vanish mid-click.
-        if (!IsMouseOver)
+        // Stay pinned open while actively downloading an update or while hovered by mouse.
+        if (!inProgressMode && !IsMouseOver)
         {
             remainingSeconds -= dt;
             if (remainingSeconds <= 0)
@@ -393,6 +554,36 @@ internal sealed class SpeechBubbleWindow : Window
     private void BuildBadgeIcon(BubbleBadgeKind kind, uint rgb)
     {
         Color c = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        bool solidPill = kind == BubbleBadgeKind.HolidayRest
+            || kind == BubbleBadgeKind.HolidayWork
+            || kind == BubbleBadgeKind.HolidayGreet
+            || kind == BubbleBadgeKind.Hotfix;
+
+        if (solidPill)
+        {
+            badgeBox.Background = new SolidColorBrush(c);
+            badgeBox.BorderBrush = new SolidColorBrush(Color.FromArgb(140, (byte)(c.R * 0.72), (byte)(c.G * 0.72), (byte)(c.B * 0.72)));
+            badgeBox.BorderThickness = new Thickness(1);
+            badgeIconHost.Children.Clear();
+            string glyph = kind == BubbleBadgeKind.HolidayRest ? "假"
+                : kind == BubbleBadgeKind.HolidayWork ? "班"
+                : kind == BubbleBadgeKind.HolidayGreet ? "福" : "热";
+            badgeIconHost.Children.Add(new TextBlock
+            {
+                Text = glyph,
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.White,
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                LineHeight = 13,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                Margin = new Thickness(0, -0.5, 0, 0)
+            });
+            return;
+        }
+
         badgeBox.Background = new SolidColorBrush(Color.FromArgb(38, c.R, c.G, c.B));
         badgeBox.BorderBrush = new SolidColorBrush(Color.FromArgb(90, c.R, c.G, c.B));
         badgeBox.BorderThickness = new Thickness(1);
@@ -411,37 +602,30 @@ internal sealed class SpeechBubbleWindow : Window
         switch (kind)
         {
             case BubbleBadgeKind.Meal:
-                // Cute rice bowl silhouette
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 2,8 L 14,8 C 14,12 11.5,14 8,14 C 4.5,14 2,12 2,8 Z M 4,6 Q 8,2 12,6 Z");
                 break;
             case BubbleBadgeKind.Water:
-                // Clean water drop silhouette
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 8,1 C 8,1 3,7 3,10.5 C 3,13.2 5.2,15 8,15 C 10.8,15 13,13.2 13,10.5 C 13,7 8,1 8,1 Z");
                 break;
             case BubbleBadgeKind.Stretch:
-                // Gentle sparkle / sun-stretch emblem
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 8,1 L 9.8,6.2 L 15,8 L 9.8,9.8 L 8,15 L 6.2,9.8 L 1,8 L 6.2,6.2 Z");
                 break;
             case BubbleBadgeKind.Coffee:
-                // Coffee mug icon
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 2,5 L 11,5 L 11,11.5 C 11,13 9.8,14 8.2,14 L 4.8,14 C 3.2,14 2,13 2,11.5 Z M 11,6.5 L 13,6.5 C 14,6.5 14.5,7.2 14.5,8.5 C 14.5,9.8 14,10.5 13,10.5 L 11,10.5 Z");
                 break;
             case BubbleBadgeKind.Palette:
-                // Artist palette silhouette
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 8,2 C 4.2,2 1.5,4.8 1.5,8.2 C 1.5,11.6 4.2,14 7.6,14 C 9.2,14 10,13 10,12 C 10,11.2 9.4,10.6 9.4,10 C 9.4,9.2 10.2,8.8 11.4,8.8 L 12.8,8.8 C 14,8.8 14.8,7.9 14.8,6.7 C 14.8,4 11.8,2 8,2 Z");
                 break;
             case BubbleBadgeKind.Blueprint:
-                // Drafting set square silhouette
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 2,14 L 2,2 L 14,14 Z M 4.5,11.5 L 8.5,11.5 L 4.5,7.5 Z");
                 break;
             case BubbleBadgeKind.Code:
-                // Crisp </> code bracket icon
                 icon.Stroke = fg;
                 icon.StrokeThickness = 1.7;
                 icon.StrokeStartLineCap = PenLineCap.Round;
@@ -449,8 +633,25 @@ internal sealed class SpeechBubbleWindow : Window
                 icon.StrokeLineJoin = PenLineJoin.Round;
                 icon.Data = Geometry.Parse("M 5,4.2 L 1.6,8 L 5,11.8 M 11,4.2 L 14.4,8 L 11,11.8 M 9.2,3 L 6.8,13");
                 break;
+            case BubbleBadgeKind.Office:
+                // Clean document page icon with folded corner
+                icon.Stroke = fg;
+                icon.StrokeThickness = 1.5;
+                icon.StrokeLineJoin = PenLineJoin.Round;
+                icon.StrokeStartLineCap = PenLineCap.Round;
+                icon.StrokeEndLineCap = PenLineCap.Round;
+                icon.Data = Geometry.Parse("M 3,2 L 10,2 L 13,5 L 13,14 L 3,14 Z M 10,2 L 10,5 L 13,5 M 5.2,8 L 10.8,8 M 5.2,11 L 9.4,11");
+                break;
+            case BubbleBadgeKind.Update:
+                // Upward upgrade arrow + base bar
+                icon.Stroke = fg;
+                icon.StrokeThickness = 1.8;
+                icon.StrokeStartLineCap = PenLineCap.Round;
+                icon.StrokeEndLineCap = PenLineCap.Round;
+                icon.StrokeLineJoin = PenLineJoin.Round;
+                icon.Data = Geometry.Parse("M 8,11.5 L 8,2.5 M 4,6.2 L 8,2.2 L 12,6.2 M 3,14 L 13,14");
+                break;
             default:
-                // 8-point AI spark emblem
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 8,1 L 9.4,5.6 L 14,4 L 10.4,8 L 14,12 L 9.4,10.4 L 8,15 L 6.6,10.4 L 2,12 L 5.6,8 L 2,4 L 6.6,5.6 Z");
                 break;

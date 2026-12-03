@@ -39,6 +39,8 @@ internal sealed partial class SettingsWindow
 
     private List<CatSkinData> savedSkins = new List<CatSkinData>();
     private CatSkinData editingSkin;
+    private Border workshopTopCard;
+    private Grid workshopMainGrid;
     private int workshopPose; // 0=normal, 1=happy, 2=impatient, 3=blink
     private bool workshopSyncing;
 
@@ -97,10 +99,12 @@ internal sealed partial class SettingsWindow
         Border topCard = MakeSectionCard(topRow, new Thickness(8, 6, 8, 6));
         topCard.Margin = new Thickness(0, 0, 0, 8);
         DockPanel.SetDock(topCard, Dock.Top);
+        workshopTopCard = topCard;
         root.Children.Add(topCard);
 
         // 2. Main split: Left live preview + name + templates + Reset/Save CTA | Right scrollable editor
         Grid main = new Grid { Height = 492, VerticalAlignment = VerticalAlignment.Top };
+        workshopMainGrid = main;
         main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(194) });
         main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
         main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

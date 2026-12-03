@@ -15,7 +15,8 @@ public enum AppContextKind
     Meeting,
     Gaming,
     CreativeDesign,
-    EngineeringCad
+    EngineeringCad,
+    Office
 }
 
 public enum AiToolKind
@@ -47,6 +48,18 @@ public enum CodingEditorKind
     Other
 }
 
+public enum OfficeAppKind
+{
+    None,
+    Word,
+    Excel,
+    PowerPoint,
+    Wps,
+    XMind,
+    Mail,
+    Doc
+}
+
 internal sealed class ActivitySnapshot
 {
     public static readonly ActivitySnapshot Empty = new ActivitySnapshot();
@@ -54,6 +67,7 @@ internal sealed class ActivitySnapshot
     public AppContextKind Context;
     public AiToolKind AiTool;
     public CodingEditorKind CodingEditor;
+    public OfficeAppKind OfficeApp;
     public string AppDisplayName = "";
     public bool IsListeningMusic;
     public bool IsVideoAudioActive;
@@ -201,10 +215,78 @@ internal static class ActivityMonitor
         "wow", "diablo iv", "deadlock", "marvel-win64-shipping", "honkai3rd"
     };
 
+    private sealed class OfficeAppRule
+    {
+        public readonly string Key;
+        public readonly string DisplayName;
+        public readonly OfficeAppKind Kind;
+        public readonly bool PrefixMatch;
+        public OfficeAppRule(string key, string displayName, OfficeAppKind kind, bool prefixMatch)
+        {
+            Key = key;
+            DisplayName = displayName;
+            Kind = kind;
+            PrefixMatch = prefixMatch;
+        }
+    }
+
+    private static readonly OfficeAppRule[] OfficeProcesses = new OfficeAppRule[]
+    {
+        new OfficeAppRule("winword", "Word", OfficeAppKind.Word, false),
+        new OfficeAppRule("excel", "Excel", OfficeAppKind.Excel, false),
+        new OfficeAppRule("powerpnt", "PowerPoint", OfficeAppKind.PowerPoint, false),
+        new OfficeAppRule("wps", "WPS 文字", OfficeAppKind.Wps, false),
+        new OfficeAppRule("wpsoffice", "WPS Office", OfficeAppKind.Wps, true),
+        new OfficeAppRule("et", "WPS 表格", OfficeAppKind.Wps, false),
+        new OfficeAppRule("wpp", "WPS 演示", OfficeAppKind.Wps, false),
+        new OfficeAppRule("xmind", "XMind", OfficeAppKind.XMind, true),
+        new OfficeAppRule("outlook", "Outlook", OfficeAppKind.Mail, false),
+        new OfficeAppRule("olk", "Outlook", OfficeAppKind.Mail, false),
+        new OfficeAppRule("mailmaster", "网易邮箱大师", OfficeAppKind.Mail, true),
+        new OfficeAppRule("neteasemail", "网易邮箱大师", OfficeAppKind.Mail, true),
+        new OfficeAppRule("foxmail", "Foxmail", OfficeAppKind.Mail, true),
+        new OfficeAppRule("thunderbird", "Thunderbird", OfficeAppKind.Mail, false),
+        new OfficeAppRule("hxmail", "邮件", OfficeAppKind.Mail, false),
+        new OfficeAppRule("mailspring", "Mailspring", OfficeAppKind.Mail, false),
+        new OfficeAppRule("spark", "Spark 邮箱", OfficeAppKind.Mail, true),
+        new OfficeAppRule("emclient", "eM Client", OfficeAppKind.Mail, true),
+        new OfficeAppRule("notion", "Notion", OfficeAppKind.Doc, false),
+        new OfficeAppRule("obsidian", "Obsidian", OfficeAppKind.Doc, false),
+        new OfficeAppRule("typora", "Typora", OfficeAppKind.Doc, false),
+        new OfficeAppRule("onenote", "OneNote", OfficeAppKind.Doc, false),
+        new OfficeAppRule("yuque", "语雀", OfficeAppKind.Doc, true)
+    };
+
+    private static readonly OfficeAppRule[] OfficeBrowserTitles = new OfficeAppRule[]
+    {
+        new OfficeAppRule("qq邮箱", "QQ 邮箱", OfficeAppKind.Mail, false),
+        new OfficeAppRule("网易邮箱", "网易邮箱", OfficeAppKind.Mail, false),
+        new OfficeAppRule("163邮箱", "163 邮箱", OfficeAppKind.Mail, false),
+        new OfficeAppRule("126邮箱", "126 邮箱", OfficeAppKind.Mail, false),
+        new OfficeAppRule("腾讯企业邮", "腾讯企业邮", OfficeAppKind.Mail, false),
+        new OfficeAppRule("阿里邮箱", "阿里邮箱", OfficeAppKind.Mail, false),
+        new OfficeAppRule("飞书邮箱", "飞书邮箱", OfficeAppKind.Mail, false),
+        new OfficeAppRule("新浪邮箱", "新浪邮箱", OfficeAppKind.Mail, false),
+        new OfficeAppRule("outlook", "Outlook", OfficeAppKind.Mail, false),
+        new OfficeAppRule("gmail", "Gmail", OfficeAppKind.Mail, false),
+        new OfficeAppRule("飞书文档", "飞书文档", OfficeAppKind.Doc, false),
+        new OfficeAppRule("腾讯文档", "腾讯文档", OfficeAppKind.Doc, false),
+        new OfficeAppRule("金山文档", "金山文档", OfficeAppKind.Doc, false),
+        new OfficeAppRule("石墨文档", "石墨文档", OfficeAppKind.Doc, false),
+        new OfficeAppRule("语雀", "语雀", OfficeAppKind.Doc, false),
+        new OfficeAppRule("google docs", "Google Docs", OfficeAppKind.Doc, false),
+        new OfficeAppRule("google sheets", "Google Sheets", OfficeAppKind.Doc, false),
+        new OfficeAppRule("notion", "Notion", OfficeAppKind.Doc, false)
+    };
+
     private static readonly string[] NonGameFullscreenProcesses = new string[]
     {
         "explorer", "progman", "workerw", "shellexperiencehost", "searchhost",
-        "startmenuexperiencehost", "lockapp", "powerpnt", "wpp", "wps", "acrobat",
+        "startmenuexperiencehost", "lockapp", "powerpnt", "wpp", "wps", "wpsoffice", "et",
+        "winword", "excel", "acrobat", "foxitpdfreader", "wpspdf", "xmind",
+        "mailmaster", "neteasemail", "outlook", "olk", "foxmail", "thunderbird", "hxmail",
+        "notion", "obsidian", "typora", "onenote", "wechat", "weixin", "qq", "dingtalk",
+        "feishu", "lark", "slack", "discord", "telegram", "notepad", "notepad++", "everything",
         "msedgewebview2", "applicationframehost", "dwm", "taskmgr", "mstsc"
     };
 
@@ -401,6 +483,9 @@ internal static class ActivityMonitor
 
     [DllImport("user32.dll")]
     private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
@@ -631,6 +716,7 @@ internal static class ActivityMonitor
         AppContextKind ctx = AppContextKind.None;
         AiToolKind aiTool = AiToolKind.None;
         CodingEditorKind codingEditor = CodingEditorKind.None;
+        OfficeAppKind officeApp = OfficeAppKind.None;
         string displayName = "";
 
         if (IsMeeting(fgProc, fgTitleLower))
@@ -692,6 +778,17 @@ internal static class ActivityMonitor
                     codingEditor = matchedCodingKind;
                     displayName = codingName;
                 }
+                else
+                {
+                    OfficeAppKind matchedOfficeKind;
+                    string officeName = MatchOfficeApp(fgProc, fgTitleLower, fgIsBrowser, out matchedOfficeKind);
+                    if (!string.IsNullOrEmpty(officeName))
+                    {
+                        ctx = AppContextKind.Office;
+                        officeApp = matchedOfficeKind;
+                        displayName = officeName;
+                    }
+                }
             }
         }
 
@@ -702,6 +799,7 @@ internal static class ActivityMonitor
         snap.Context = ctx;
         snap.AiTool = aiTool;
         snap.CodingEditor = codingEditor;
+        snap.OfficeApp = officeApp;
         snap.AppDisplayName = displayName;
         snap.IsListeningMusic = effectiveMusic;
         snap.IsVideoAudioActive = effectiveVideoAudio;
@@ -726,6 +824,7 @@ internal static class ActivityMonitor
             case AppContextKind.EngineeringCad: main = "工程制图中 · " + (string.IsNullOrEmpty(s.AppDisplayName) ? "CAD/3D" : s.AppDisplayName); break;
             case AppContextKind.Video: main = s.IsVideoAudioActive && s.IsUsingHeadphones ? "看视频中（耳机+爆米花）" : "看视频中（爆米花）"; break;
             case AppContextKind.Coding: main = "专注敲代码中" + (string.IsNullOrEmpty(s.AppDisplayName) ? "" : " · " + s.AppDisplayName); break;
+            case AppContextKind.Office: main = "高效办公中" + (string.IsNullOrEmpty(s.AppDisplayName) ? "" : " · " + s.AppDisplayName); break;
             default: main = "待机陪伴"; break;
         }
         if (s.IsListeningMusic)
@@ -891,6 +990,9 @@ internal static class ActivityMonitor
         if (!string.IsNullOrEmpty(MatchCodingEditor(proc, titleLower, isBrowser, out codingKind))) return false;
         if (MatchesAny(proc, MeetingProcesses)) return false;
         if (MatchesAny(proc, NonGameFullscreenProcesses)) return false;
+        if (HotConfigManager.IsExtraNonGameProcess(proc)) return false;
+        OfficeAppKind officeKind;
+        if (!string.IsNullOrEmpty(MatchOfficeApp(proc, titleLower, isBrowser, out officeKind))) return false;
         if (proc.Contains("claude") || proc.Contains("workbuddy") || proc.Contains("codebuddy")) return false;
         if (!string.IsNullOrEmpty(MatchCreativeDesign(proc, titleLower, isBrowser))) return false;
         if (!string.IsNullOrEmpty(MatchEngineeringCad(proc, titleLower, isBrowser))) return false;
@@ -1022,6 +1124,49 @@ internal static class ActivityMonitor
         return "";
     }
 
+    private static string MatchOfficeApp(string proc, string titleLower, bool isBrowser, out OfficeAppKind kind)
+    {
+        if (!string.IsNullOrEmpty(proc))
+        {
+            for (int i = 0; i < OfficeProcesses.Length; ++i)
+            {
+                OfficeAppRule r = OfficeProcesses[i];
+                bool matched = r.PrefixMatch ? proc.StartsWith(r.Key, StringComparison.Ordinal) : (proc == r.Key);
+                if (matched)
+                {
+                    kind = r.Kind;
+                    return r.DisplayName;
+                }
+            }
+            string hot = HotConfigManager.MatchExtraOfficeProcess(proc);
+            if (!string.IsNullOrEmpty(hot))
+            {
+                kind = OfficeAppKind.Doc;
+                return hot;
+            }
+        }
+        if (isBrowser && !string.IsNullOrEmpty(titleLower))
+        {
+            for (int i = 0; i < OfficeBrowserTitles.Length; ++i)
+            {
+                OfficeAppRule r = OfficeBrowserTitles[i];
+                if (titleLower.IndexOf(r.Key, StringComparison.Ordinal) >= 0)
+                {
+                    kind = r.Kind;
+                    return r.DisplayName;
+                }
+            }
+        }
+        else if (!string.IsNullOrEmpty(titleLower))
+        {
+            if (titleLower.Contains("xmind")) { kind = OfficeAppKind.XMind; return "XMind"; }
+            if (titleLower.Contains("网易邮箱大师")) { kind = OfficeAppKind.Mail; return "网易邮箱大师"; }
+            if (titleLower.Contains("outlook")) { kind = OfficeAppKind.Mail; return "Outlook"; }
+        }
+        kind = OfficeAppKind.None;
+        return "";
+    }
+
     private static bool IsWatchingVideo(string proc, string titleLower, bool isBrowser, bool videoAudioActive)
     {
         if (MatchesAny(proc, VideoProcesses)) return true;
@@ -1044,7 +1189,21 @@ internal static class ActivityMonitor
         int mw = mi.rcMonitor.Right - mi.rcMonitor.Left;
         int mh = mi.rcMonitor.Bottom - mi.rcMonitor.Top;
         if (mw <= 0 || mh <= 0) return false;
-        return w >= (int)(mw * 0.98) && h >= (int)(mh * 0.98);
+
+        // Must truly cover the entire monitor bounds (including taskbar area), not merely maximize within rcWork.
+        bool coversMonitor = r.Left <= mi.rcMonitor.Left + 2 && r.Top <= mi.rcMonitor.Top + 2
+            && r.Right >= mi.rcMonitor.Right - 2 && r.Bottom >= mi.rcMonitor.Bottom - 2;
+        if (!coversMonitor) return false;
+
+        // Standard titled + resizable desktop apps (e.g. Electron/Qt maximized windows) are not fullscreen games.
+        const int GWL_STYLE = -16;
+        const int WS_CAPTION = 0x00C00000;
+        const int WS_THICKFRAME = 0x00040000;
+        int style = GetWindowLong(hwnd, GWL_STYLE);
+        if ((style & WS_CAPTION) == WS_CAPTION && (style & WS_THICKFRAME) == WS_THICKFRAME)
+            return false;
+
+        return true;
     }
 
     private static string GetProcessNameLower(uint pid)

@@ -576,7 +576,7 @@ internal static class TabbyArt
         double blushAmt = Math.Max(happy, Math.Max(lift * 0.38, Math.Max(groom * 0.45, Math.Max(knead * 0.72, mood.CelebrateHeart))));
         if (blushAmt > .05) CatArt.DrawBlush(dc, blushAmt);
         if (mood.Sweat > .01) CatArt.DrawSweat(dc, time, mood.Sweat);
-        if (mood.Anger > .01 && lift < .5) CatArt.DrawAnger(dc, time, mood.Anger);
+        if (mood.Anger > .01 && lift < .5) CatArt.DrawAnger(dc, time, mood.Anger, CatArt.HasRightBadge(mood));
         if (impatient > .05) CatArt.DrawImpatientMark(dc, time, impatient);
         dc.Pop();
         dc.Pop();

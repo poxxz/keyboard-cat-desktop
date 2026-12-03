@@ -414,7 +414,7 @@ public static partial class CatArt
         double blushAmt = Math.Max(happy, Math.Max(lift * 0.38, Math.Max(groom * 0.45, Math.Max(knead * 0.72, mood.CelebrateHeart))));
         if (blushAmt > .05) DrawBlush(dc, blushAmt);
         if (mood.Sweat > .01) DrawSweat(dc, t, mood.Sweat);
-        if (mood.Anger > .01 && lift < .5) DrawAnger(dc, t, mood.Anger);
+        if (mood.Anger > .01 && lift < .5) DrawAnger(dc, t, mood.Anger, HasRightBadge(mood));
         if (impatient > .05) DrawImpatientMark(dc, t, impatient);
         dc.Pop();
         dc.Pop();

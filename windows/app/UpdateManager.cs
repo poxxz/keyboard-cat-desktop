@@ -31,6 +31,8 @@ internal static class UpdateManager
     {
         public string CurrentVersion;
         public string LatestVersion;
+        public string RemoteCommitSha;
+        public bool IsHotfix;
         public string TagName;
         public string SourceName;
         public string ReleaseUrl;
@@ -40,11 +42,47 @@ internal static class UpdateManager
         public string FallbackPortableUrl;
         public bool HasUpdate;
         public string Error;
+
+        public string LatestDisplayVersion
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(RemoteCommitSha) && HasValidCommitSha(RemoteCommitSha))
+                    return LatestVersion + "+" + RemoteCommitSha;
+                return LatestVersion;
+            }
+        }
     }
 
     internal static string CurrentVersionText
     {
         get { return FormatVersion(GetCurrentVersion()); }
+    }
+
+    internal static string CurrentCommitSha
+    {
+        get { return (BuildInfo.CommitSha ?? "dev").Trim().ToLowerInvariant(); }
+    }
+
+    internal static bool HasValidCommitSha(string sha)
+    {
+        if (string.IsNullOrEmpty(sha) || sha.Length != 7) return false;
+        for (int i = 0; i < 7; ++i)
+        {
+            char c = sha[i];
+            bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex) return false;
+        }
+        return true;
+    }
+
+    internal static string CurrentDisplayVersion
+    {
+        get
+        {
+            string sha = CurrentCommitSha;
+            return HasValidCommitSha(sha) ? (CurrentVersionText + "+" + sha) : CurrentVersionText;
+        }
     }
 
     internal static string FormatVersion(Version v)
@@ -222,7 +260,32 @@ internal static class UpdateManager
             return res;
         }
         res.LatestVersion = FormatVersion(latest);
-        res.HasUpdate = latest > current;
+
+        string body = MatchJsonString(json, "body") ?? "";
+        Match buildMatch = Regex.Match(body, @"<!--\s*build:[^\s+]+\+([0-9a-fA-F]{7})\s*-->");
+        if (buildMatch.Success)
+            res.RemoteCommitSha = buildMatch.Groups[1].Value.ToLowerInvariant();
+        bool hotfixFlagged = Regex.IsMatch(body, @"<!--\s*hotfix\s*:\s*true\s*-->", RegexOptions.IgnoreCase);
+
+        if (latest > current)
+        {
+            res.HasUpdate = true;
+            res.IsHotfix = hotfixFlagged;
+        }
+        else if (latest == current
+            && HasValidCommitSha(CurrentCommitSha)
+            && HasValidCommitSha(res.RemoteCommitSha)
+            && !string.Equals(CurrentCommitSha, res.RemoteCommitSha, StringComparison.OrdinalIgnoreCase))
+        {
+            // Same base version with newer commit SHA -> background single-EXE hotfix.
+            res.HasUpdate = true;
+            res.IsHotfix = true;
+        }
+        else
+        {
+            res.HasUpdate = false;
+            res.IsHotfix = false;
+        }
 
         ExtractAssets(json, res);
         // Require at least one Windows .exe asset when checking Gitee so an un-synced mirror falls back cleanly.
@@ -508,7 +571,7 @@ internal static class UpdateManager
             }
             else
             {
-                script = BuildPortableUpdaterScript(pid, payloadFile, currentExe, stage);
+                script = BuildPortableUpdaterScript(pid, payloadFile, currentExe, stage, true);
             }
             File.WriteAllText(scriptPath, script, new UTF8Encoding(false));
         }
@@ -518,24 +581,102 @@ internal static class UpdateManager
             return "准备更新脚本失败";
         }
 
-        launchUpdater = delegate
-        {
-            try
-            {
-                ProcessStartInfo psi = new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = "/c \"\"" + scriptPath + "\"\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                    WorkingDirectory = Path.GetTempPath()
-                };
-                Process.Start(psi);
-            }
-            catch (Exception) { }
-        };
+        launchUpdater = delegate { LaunchHiddenScript(scriptPath); };
         return null;
+    }
+
+    // Downloads only the lightweight single-file KeyboardCat.exe (~600 KB) and stages both
+    // an immediate-restart swap script and a silent on-exit swap script (works for both portable
+    // and %LocalAppData% installed builds without launching the NSIS installer).
+    internal static string DownloadHotfixAndStage(CheckResult info, Action<int> onProgress,
+                                                  out Action launchNow, out Action launchOnExit)
+    {
+        launchNow = null;
+        launchOnExit = null;
+        if (info == null) return "缺少版本信息";
+
+        string primaryUrl = info.PortableUrl;
+        string fallbackUrl = info.FallbackPortableUrl;
+        if (string.IsNullOrEmpty(primaryUrl) && string.IsNullOrEmpty(fallbackUrl))
+            return "该版本未提供热更新执行文件";
+
+        string currentExe = Path.GetFullPath(Assembly.GetExecutingAssembly().Location);
+        string exeDir = Path.GetDirectoryName(currentExe);
+        if (!CanWriteDirectory(exeDir))
+            return "当前安装目录需要管理员权限，请使用标准安装包升级";
+
+        string stage = StageDir;
+        try
+        {
+            if (Directory.Exists(stage))
+            {
+                try { Directory.Delete(stage, true); } catch (Exception) { }
+            }
+            Directory.CreateDirectory(stage);
+        }
+        catch (Exception)
+        {
+            return "无法创建热更新临时目录";
+        }
+
+        string payloadFile = Path.Combine(stage, "KeyboardCat-Hotfix.exe");
+        bool ok = TryDownloadExecutable(primaryUrl, payloadFile, onProgress);
+        if (!ok && !string.IsNullOrEmpty(fallbackUrl) && !string.Equals(fallbackUrl, primaryUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            if (onProgress != null) onProgress(0);
+            ok = TryDownloadExecutable(fallbackUrl, payloadFile, onProgress);
+        }
+        if (!ok) return "热更新文件下载失败";
+
+        int pid = Process.GetCurrentProcess().Id;
+        string restartScript = Path.Combine(stage, "apply_hotfix_restart.cmd");
+        string silentScript = Path.Combine(stage, "apply_hotfix_silent.cmd");
+        try
+        {
+            UTF8Encoding utf8 = new UTF8Encoding(false);
+            File.WriteAllText(restartScript, BuildPortableUpdaterScript(pid, payloadFile, currentExe, stage, true), utf8);
+            File.WriteAllText(silentScript, BuildPortableUpdaterScript(pid, payloadFile, currentExe, stage, false), utf8);
+        }
+        catch (Exception)
+        {
+            TryDeleteFile(payloadFile);
+            return "准备热更新脚本失败";
+        }
+
+        launchNow = delegate { LaunchHiddenScript(restartScript); };
+        launchOnExit = delegate { LaunchHiddenScript(silentScript); };
+        return null;
+    }
+
+    private static bool CanWriteDirectory(string dir)
+    {
+        if (string.IsNullOrEmpty(dir)) return false;
+        string probe = Path.Combine(dir, ".keycat_write_probe_" + Process.GetCurrentProcess().Id + ".tmp");
+        try
+        {
+            using (FileStream fs = File.Create(probe)) { }
+            File.Delete(probe);
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static void LaunchHiddenScript(string scriptPath)
+    {
+        try
+        {
+            ProcessStartInfo psi = new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = "/c \"\"" + scriptPath + "\"\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = Path.GetTempPath()
+            };
+            Process.Start(psi);
+        }
+        catch (Exception) { }
     }
 
     private static string BuildSetupUpdaterScript(int pid, string setupExe, string installedExe, string stageDir)
@@ -564,7 +705,7 @@ internal static class UpdateManager
         return sb.ToString();
     }
 
-    private static string BuildPortableUpdaterScript(int pid, string newExe, string targetExe, string stageDir)
+    private static string BuildPortableUpdaterScript(int pid, string newExe, string targetExe, string stageDir, bool restartAfter)
     {
         StringBuilder sb = new StringBuilder();
         sb.AppendLine("@echo off");
@@ -590,7 +731,8 @@ internal static class UpdateManager
         sb.AppendLine("    goto replace_loop");
         sb.AppendLine("  )");
         sb.AppendLine(")");
-        sb.AppendLine("if exist \"" + targetExe + "\" start \"\" \"" + targetExe + "\"");
+        if (restartAfter)
+            sb.AppendLine("if exist \"" + targetExe + "\" start \"\" \"" + targetExe + "\"");
         sb.AppendLine("del /f /q \"" + newExe + "\" >nul 2>&1");
         sb.AppendLine("cd /d \"%TEMP%\"");
         sb.AppendLine("start \"\" /b cmd /c \"ping -n 3 127.0.0.1 >nul & rd /s /q \"" + stageDir + "\" >nul 2>&1\"");
