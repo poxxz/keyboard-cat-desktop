@@ -98,6 +98,7 @@ internal sealed class CatScene : FrameworkElement
     private bool popcornCarrying;
     private ContextPreviewKind previewKind = ContextPreviewKind.None;
     private AiToolKind activeAiTool = AiToolKind.None, previewAiTool = AiToolKind.Claude;
+    private CodingEditorKind activeCodingEditor = CodingEditorKind.None;
     private double previewUntil = -10;
     private double petSpeed, petVelX, petHandPhase, petRubHold, fastRubDuration, impatientHold;
     private double happyPetBlend, impatientBlend, petNuzzleX, petNuzzleY, nextPetParticleAt;
@@ -1292,6 +1293,8 @@ internal sealed class CatScene : FrameworkElement
                     wantCad = ctx == AppContextKind.EngineeringCad;
                     if (wantClaude || wantAi)
                         activeAiTool = activitySnap.AiTool != AiToolKind.None ? activitySnap.AiTool : (wantClaude ? AiToolKind.Claude : AiToolKind.None);
+                    if (wantCoding)
+                        activeCodingEditor = activitySnap.CodingEditor != CodingEditorKind.None ? activitySnap.CodingEditor : CodingEditorKind.Other;
                 }
 
                 bool handsIdleForVideo = (now - lastKey > 2.0) && (now - lastMove > 2.0) && !IsReminderActive && !showingGamepad;
@@ -1896,6 +1899,7 @@ internal sealed class CatScene : FrameworkElement
             AiMode = aiBlend,
             AiTool = activeAiTool,
             CodingMode = codingBlend,
+            CodingEditor = activeCodingEditor,
             MeetingMode = meetingBlend,
             GamingMode = gamingBlend,
             CreativeDesignMode = creativeDesignBlend,

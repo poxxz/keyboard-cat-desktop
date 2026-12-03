@@ -119,6 +119,31 @@ public static partial class CatArt
     private static readonly Pen SpecRim = Stroke(Ink(122, 92, 64), 1.45);
     private static readonly Pen SpecGlint = Stroke(AlphaBrush(190, 255, 255, 255), 1.15);
 
+    // --- Coding editor badges (VS Code / Visual Studio / JetBrains / Terminal / Generic) ---
+    private static readonly Brush VsCodeAura = BuildRadial(Color.FromArgb(148, 0, 122, 204), Color.FromArgb(0, 0, 122, 204));
+    private static readonly Brush VsCodeBg = Ink(246, 250, 255);
+    private static readonly Brush VsCodeDark = Ink(0, 101, 169);
+    private static readonly Brush VsCodeMid = Ink(0, 122, 204);
+    private static readonly Brush VsCodeBright = Ink(31, 156, 240);
+    private static readonly Pen VsCodeRimPen = Stroke(AlphaBrush(165, 0, 122, 204), 1.1);
+    private static readonly Brush VsPurpleAura = BuildRadial(Color.FromArgb(145, 138, 75, 184), Color.FromArgb(0, 138, 75, 184));
+    private static readonly Brush VsPurpleBg = Ink(250, 246, 255);
+    private static readonly Brush VsPurpleDark = Ink(104, 33, 122);
+    private static readonly Brush VsPurpleMid = Ink(143, 75, 184);
+    private static readonly Brush VsPurpleBright = Ink(196, 142, 227);
+    private static readonly Pen VsPurpleRimPen = Stroke(AlphaBrush(165, 138, 75, 184), 1.1);
+    private static readonly Brush JetBrainsBg = Ink(30, 31, 36);
+    private static readonly Brush JetBrainsBar = Wash(new byte[] { 255, 49, 140 }, new byte[] { 254, 148, 28 }, new Point(0, 0), new Point(1, 0));
+    private static readonly Brush JetBrainsAura = BuildRadial(Color.FromArgb(135, 254, 108, 78), Color.FromArgb(0, 254, 108, 78));
+    private static readonly Brush TermBg = Ink(27, 35, 43);
+    private static readonly Brush TermGreen = Ink(54, 211, 153);
+    private static readonly Pen TermGreenPen = Stroke(TermGreen, 1.85);
+    private static readonly Brush TermAura = BuildRadial(Color.FromArgb(135, 46, 196, 134), Color.FromArgb(0, 46, 196, 134));
+    private static readonly Brush CodeBadgeBlue = Wash(new byte[] { 59, 130, 246 }, new byte[] { 79, 70, 229 }, new Point(0, 0), new Point(1, 1));
+    private static readonly Geometry VsRibbonDiagDown = Shape("M -6.6,-3.2 L -4.8,-4.6 L 5.6,4.0 L 3.0,7.2 Z");
+    private static readonly Geometry VsRibbonDiagUp = Shape("M -6.6,3.2 L 3.0,-7.2 L 5.6,-4.0 L -4.8,4.6 Z");
+    private static readonly Geometry VsRibbonSpine = Shape("M 2.6,-7.4 L 6.4,-5.6 L 6.4,5.6 L 2.6,7.4 Z");
+
     // --- WorkBuddy tie & 2.5D espresso mug + saucer ---
     private static readonly Brush TieFill = Wash(new byte[] { 236, 114, 92 }, new byte[] { 188, 68, 52 }, new Point(.25, 0), new Point(.8, 1));
     private static readonly Pen TieEdge = Stroke(Ink(134, 52, 42), 1.0);
@@ -461,6 +486,7 @@ public static partial class CatArt
         if (mood.MeetingMode > 0.04) DrawMeetingHeadset(dc, t, mood.MeetingMode);
         if (mood.GamingMode > 0.04) DrawGamingVisor(dc, t, mood.GamingMode, hasGlasses);
         if (mood.ClaudeMode > 0.04 || mood.AiMode > 0.04) DrawAiSparkAndSpecs(dc, t, mood.ClaudeMode, mood.AiMode, mood.AiTool, hasGlasses);
+        else if (mood.CodingMode > 0.04) DrawCodingBadgeAndSpecs(dc, t, mood.CodingMode, mood.CodingEditor, hasGlasses);
         bool hatBlocked = hasHeadAcc || mood.MusicHeadphones > 0.25 || mood.MeetingMode > 0.25 || mood.GamingMode > 0.25;
         if (!hatBlocked && mood.CreativeDesignMode > 0.04) DrawPainterBeret(dc, t, mood.CreativeDesignMode);
         if (!hatBlocked && mood.EngineeringCadMode > 0.04) DrawHardHat(dc, t, mood.EngineeringCadMode);
@@ -661,6 +687,94 @@ public static partial class CatArt
         for (int i = 0; i < 3; ++i)
         {
             double wave = 0.35 + 0.65 * (0.5 + 0.5 * Math.Sin(t * 4.8 - i * 1.1));
+            dc.PushOpacity(wave * 0.85);
+            dc.DrawEllipse(dotBrush, null, new Point(44 + i * 5.2, -17.5 - i * 2.2), 1.8, 1.8);
+            dc.Pop();
+        }
+
+        dc.Pop();
+    }
+
+    private static void DrawCodingBadgeAndSpecs(DrawingContext dc, double t, double intensity, CodingEditorKind editor, bool hasGlasses)
+    {
+        double op = Limit(intensity, 0, 1);
+        dc.PushOpacity(op);
+
+        if (!hasGlasses)
+        {
+            dc.PushOpacity(0.88);
+            dc.DrawEllipse(SpecLens, SpecRim, new Point(-19.2, -15.5), 14.0, 13.2);
+            dc.DrawEllipse(SpecLens, SpecRim, new Point(19.2, -15.5), 14.0, 13.2);
+            dc.DrawLine(SpecRim, new Point(-5.2, -15.8), new Point(5.2, -15.8));
+            dc.DrawLine(SpecGlint, new Point(-25.5, -21.0), new Point(-21.5, -23.5));
+            dc.DrawLine(SpecGlint, new Point(13.0, -21.0), new Point(17.0, -23.5));
+            dc.Pop();
+        }
+
+        Brush aura = VsCodeAura;
+        Brush dotBrush = VsCodeMid;
+        switch (editor)
+        {
+            case CodingEditorKind.VisualStudio: aura = VsPurpleAura; dotBrush = VsPurpleMid; break;
+            case CodingEditorKind.JetBrains:    aura = JetBrainsAura; dotBrush = JetBrainsBar; break;
+            case CodingEditorKind.Terminal:     aura = TermAura; dotBrush = TermGreen; break;
+            case CodingEditorKind.Other:        aura = VsCodeAura; dotBrush = CodeBadgeBlue; break;
+            default:                            aura = VsCodeAura; dotBrush = VsCodeMid; break;
+        }
+
+        double bob = Math.Sin(t * 2.6) * 2.2;
+        double sc = 0.95 + 0.06 * Math.Sin(t * 3.2);
+        double gentleRock = Math.Sin(t * 2.0) * 4.5;
+        dc.PushTransform(new TranslateTransform(50.0, -35.0 + bob));
+        dc.DrawEllipse(aura, null, new Point(0, 0), 19.0, 19.0);
+        dc.PushTransform(new ScaleTransform(sc, sc));
+        dc.PushTransform(new RotateTransform(gentleRock));
+
+        switch (editor)
+        {
+            case CodingEditorKind.VsCode:
+                dc.DrawEllipse(VsCodeBg, VsCodeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawGeometry(VsCodeDark, null, VsRibbonDiagDown);
+                dc.DrawGeometry(VsCodeMid, null, VsRibbonDiagUp);
+                dc.DrawGeometry(VsCodeBright, null, VsRibbonSpine);
+                break;
+            case CodingEditorKind.VisualStudio:
+                dc.DrawEllipse(VsPurpleBg, VsPurpleRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawGeometry(VsPurpleDark, null, VsRibbonDiagDown);
+                dc.DrawGeometry(VsPurpleMid, null, VsRibbonDiagUp);
+                dc.DrawGeometry(VsPurpleBright, null, VsRibbonSpine);
+                break;
+            case CodingEditorKind.JetBrains:
+                dc.DrawEllipse(JetBrainsBg, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawLine(BadgeWhitePen, new Point(-3.0, -3.8), new Point(-6.2, -1.0));
+                dc.DrawLine(BadgeWhitePen, new Point(-6.2, -1.0), new Point(-3.0, 1.8));
+                dc.DrawLine(BadgeWhitePen, new Point(3.0, -3.8), new Point(6.2, -1.0));
+                dc.DrawLine(BadgeWhitePen, new Point(6.2, -1.0), new Point(3.0, 1.8));
+                dc.DrawRoundedRectangle(JetBrainsBar, null, new Rect(-5.8, 4.2, 11.6, 2.3), 1.1, 1.1);
+                break;
+            case CodingEditorKind.Terminal:
+                dc.DrawEllipse(TermBg, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawLine(TermGreenPen, new Point(-5.5, -3.8), new Point(-1.0, 0.0));
+                dc.DrawLine(TermGreenPen, new Point(-1.0, 0.0), new Point(-5.5, 3.8));
+                dc.DrawLine(TermGreenPen, new Point(0.8, 3.8), new Point(6.0, 3.8));
+                break;
+            default:
+                dc.DrawEllipse(CodeBadgeBlue, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawLine(BadgeThinWhitePen, new Point(-4.4, -3.4), new Point(-7.2, 0.0));
+                dc.DrawLine(BadgeThinWhitePen, new Point(-7.2, 0.0), new Point(-4.4, 3.4));
+                dc.DrawLine(BadgeThinWhitePen, new Point(4.4, -3.4), new Point(7.2, 0.0));
+                dc.DrawLine(BadgeThinWhitePen, new Point(7.2, 0.0), new Point(4.4, 3.4));
+                dc.DrawLine(BadgeThinWhitePen, new Point(1.6, -4.4), new Point(-1.6, 4.4));
+                break;
+        }
+
+        dc.Pop();
+        dc.Pop();
+        dc.Pop();
+
+        for (int i = 0; i < 3; ++i)
+        {
+            double wave = 0.35 + 0.65 * (0.5 + 0.5 * Math.Sin(t * 4.5 - i * 1.1));
             dc.PushOpacity(wave * 0.85);
             dc.DrawEllipse(dotBrush, null, new Point(44 + i * 5.2, -17.5 - i * 2.2), 1.8, 1.8);
             dc.Pop();

@@ -8,7 +8,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-internal enum BubbleBadgeKind { Spark, Coffee, Meal, Water, Stretch, Palette, Blueprint }
+internal enum BubbleBadgeKind { Spark, Coffee, Meal, Water, Stretch, Palette, Blueprint, Code }
 
 // Non-activating Cream-styled floating speech bubble anchored cleanly above the cat's head.
 // Never steals keyboard focus (WS_EX_NOACTIVATE + MA_NOACTIVATE), pauses auto-dismiss while hovered,
@@ -439,6 +439,15 @@ internal sealed class SpeechBubbleWindow : Window
                 // Drafting set square silhouette
                 icon.Fill = fg;
                 icon.Data = Geometry.Parse("M 2,14 L 2,2 L 14,14 Z M 4.5,11.5 L 8.5,11.5 L 4.5,7.5 Z");
+                break;
+            case BubbleBadgeKind.Code:
+                // Crisp </> code bracket icon
+                icon.Stroke = fg;
+                icon.StrokeThickness = 1.7;
+                icon.StrokeStartLineCap = PenLineCap.Round;
+                icon.StrokeEndLineCap = PenLineCap.Round;
+                icon.StrokeLineJoin = PenLineJoin.Round;
+                icon.Data = Geometry.Parse("M 5,4.2 L 1.6,8 L 5,11.8 M 11,4.2 L 14.4,8 L 11,11.8 M 9.2,3 L 6.8,13");
                 break;
             default:
                 // 8-point AI spark emblem

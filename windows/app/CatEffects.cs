@@ -44,6 +44,7 @@ public struct CatMood
     public double AiMode;
     public AiToolKind AiTool;
     public double CodingMode;
+    public CodingEditorKind CodingEditor;
     public double MeetingMode;
     public double GamingMode;
     public double CreativeDesignMode;

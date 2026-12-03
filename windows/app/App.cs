@@ -17,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("键盘小黑猫")]
 [assembly: AssemblyDescription("会跟着键盘和鼠标一起动的小黑猫桌宠")]
-[assembly: AssemblyVersion("1.9.3.0")]
+[assembly: AssemblyVersion("1.9.4.0")]
 internal static class Program
 {
     [STAThread]
@@ -649,7 +649,8 @@ internal sealed class PetWindow : Window
                 || snap.Context == AppContextKind.WorkBuddy
                 || snap.Context == AppContextKind.AiAssistant
                 || snap.Context == AppContextKind.CreativeDesign
-                || snap.Context == AppContextKind.EngineeringCad;
+                || snap.Context == AppContextKind.EngineeringCad
+                || snap.Context == AppContextKind.Coding;
             if (changed && isToastApp)
             {
                 if (bubbleWindow == null || !bubbleWindow.IsShowing)
@@ -659,7 +660,7 @@ internal sealed class PetWindow : Window
                     if (!appToastCooldown.TryGetValue(key, out prevAt) || (nowUtc - prevAt).TotalSeconds >= 300.0)
                     {
                         appToastCooldown[key] = nowUtc;
-                        ShowAppContextToast(snap.Context, snap.AiTool, lastSeenAppName);
+                        ShowAppContextToast(snap.Context, snap.AiTool, lastSeenAppName, snap.CodingEditor);
                     }
                 }
             }
@@ -813,14 +814,57 @@ internal sealed class PetWindow : Window
 
     private int aiPreviewCycleIndex;
 
-    private void ShowAppContextToast(AppContextKind kind, AiToolKind aiTool, string appName)
+    private void ShowAppContextToast(AppContextKind kind, AiToolKind aiTool, string appName, CodingEditorKind codingEditor = CodingEditorKind.None)
     {
         string name = string.IsNullOrEmpty(appName) ? "AI 助手" : appName;
         BubbleBadgeKind badge = BubbleBadgeKind.Spark;
         uint color = 0xD97757;
         string msg;
 
-        if (kind == AppContextKind.WorkBuddy)
+        if (kind == AppContextKind.Coding)
+        {
+            badge = BubbleBadgeKind.Code;
+            string[] lines;
+            switch (codingEditor)
+            {
+                case CodingEditorKind.VsCode:
+                    color = 0x007ACC;
+                    lines = new string[]
+                    {
+                        "VS Code 启动！小猫戴好眼镜陪你写代码，祝今天零 Bug 喵~",
+                        "在 VS Code 专注敲代码中，记得顺手 Ctrl+S 存个档哦~",
+                        "小猫已切到 VS Code 陪跑模式，今天思路拉满喵！"
+                    };
+                    break;
+                case CodingEditorKind.VisualStudio:
+                    color = 0x7B42BC;
+                    lines = new string[]
+                    {
+                        "Visual Studio 火力全开！小猫帮你祈祷编译一次过喵~",
+                        "戴上专注眼镜陪你写工程代码，顺手保存别忘了哦~"
+                    };
+                    break;
+                case CodingEditorKind.Terminal:
+                    color = 0x1F9D68;
+                    lines = new string[]
+                    {
+                        "终端窗口已就绪，小猫帮你盯紧每一行命令输出喵~",
+                        "命令行全速运转中，今天脚本肯定一遍跑通喵！"
+                    };
+                    break;
+                default:
+                    color = codingEditor == CodingEditorKind.JetBrains ? 0xFE6C4Eu : 0x3B82F6u;
+                    string ideName = string.IsNullOrEmpty(appName) ? "编辑器" : appName;
+                    lines = new string[]
+                    {
+                        "在 " + ideName + " 专注敲代码中，小猫戴好眼镜陪你一起肝喵~",
+                        ideName + " 编码模式已上线，祝今天编译秒过、测试全绿喵！"
+                    };
+                    break;
+            }
+            msg = lines[uiRandom.Next(lines.Length)];
+        }
+        else if (kind == AppContextKind.WorkBuddy)
         {
             badge = BubbleBadgeKind.Coffee;
             color = 0xD96A4C;

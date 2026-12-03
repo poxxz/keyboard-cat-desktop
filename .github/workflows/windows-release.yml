@@ -63,9 +63,10 @@ jobs:
 
           > Windows 构建，含 `KeyboardCat.exe`（免安装绿色版）与 `KeyboardCat-__VER__-Windows-Setup.exe`（标准安装包）。
 
-          #### 界面优化与修复
-          - **精简「场景互动」页说明文案**：大幅压缩开关副标题、饭点/久坐提示语长度，久坐标题与提示单行对齐，页面更清爽易读。
-          - **修复「窗口操作」按钮右边框被裁切**：将系统设置「窗口操作」按钮栏及多处网格的负水平边距改为显式列间距，彻底解决高 DPI（125%/150%）下最右侧「退出小猫」等按钮边框被截的问题。
+          #### 编码场景互动升级
+          - **VS Code 等编辑器识别补全**：新增 `code - insiders`、`vscodium`、`codium`、`HBuilderX`、`微信开发者工具`、`Neovim/Vim` 与 JetBrains 全家桶进程识别，并加入 `Visual Studio Code` / `VSCodium` / `Microsoft Visual Studio` 窗口标题兜底（兼容 Insiders 及提权窗口）；设置页状态栏精确显示当前编辑器名称。
+          - **专注小眼镜 + 专属品牌角标**：进入编码状态时自动戴上专注圆框小眼镜，耳侧悬浮对应矢量角标（**VS Code 蓝丝带**、**Visual Studio 紫丝带**、**JetBrains 渐变条**、**终端 `>_`**、**通用 `</>`**），全品种与自定义皮肤通用。
+          - **切换轻提示气泡**：切入 VS Code / Visual Studio / JetBrains / 终端时弹出带 `</>` 图标与品牌色的轻提示气泡（沿用 5 分钟单应用冷却防打扰）。
           '@
           $notes = $notes.Replace('__TITLE__', $title).Replace('__VER__', $baseVer)
           $extraArgs = @()

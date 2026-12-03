@@ -37,12 +37,23 @@ public enum AiToolKind
     Copilot
 }
 
+public enum CodingEditorKind
+{
+    None,
+    VsCode,
+    VisualStudio,
+    JetBrains,
+    Terminal,
+    Other
+}
+
 internal sealed class ActivitySnapshot
 {
     public static readonly ActivitySnapshot Empty = new ActivitySnapshot();
 
     public AppContextKind Context;
     public AiToolKind AiTool;
+    public CodingEditorKind CodingEditor;
     public string AppDisplayName = "";
     public bool IsListeningMusic;
     public bool IsVideoAudioActive;
@@ -125,11 +136,57 @@ internal static class ActivityMonitor
         "飞书会议", "视频会议", "钉钉会议", "语音通话", "视频通话", "webex meeting"
     };
 
-    private static readonly string[] CodingProcesses = new string[]
+    private sealed class CodingEditorRule
     {
-        "code", "devenv", "idea64", "pycharm64", "webstorm64", "rider64",
-        "clion64", "goland64", "datagrip64", "androidstudio64", "phpstorm64",
-        "rubymine64", "zed", "sublime_text", "windowsterminal", "wezterm-gui", "alacritty"
+        public readonly string Proc;
+        public readonly string DisplayName;
+        public readonly CodingEditorKind Kind;
+        public CodingEditorRule(string proc, string displayName, CodingEditorKind kind)
+        {
+            Proc = proc;
+            DisplayName = displayName;
+            Kind = kind;
+        }
+    }
+
+    private static readonly CodingEditorRule[] CodingEditorRules = new CodingEditorRule[]
+    {
+        new CodingEditorRule("code", "VS Code", CodingEditorKind.VsCode),
+        new CodingEditorRule("code - insiders", "VS Code", CodingEditorKind.VsCode),
+        new CodingEditorRule("code-insiders", "VS Code", CodingEditorKind.VsCode),
+        new CodingEditorRule("vscodium", "VS Code", CodingEditorKind.VsCode),
+        new CodingEditorRule("codium", "VS Code", CodingEditorKind.VsCode),
+        new CodingEditorRule("devenv", "Visual Studio", CodingEditorKind.VisualStudio),
+        new CodingEditorRule("idea64", "IntelliJ IDEA", CodingEditorKind.JetBrains),
+        new CodingEditorRule("idea", "IntelliJ IDEA", CodingEditorKind.JetBrains),
+        new CodingEditorRule("pycharm64", "PyCharm", CodingEditorKind.JetBrains),
+        new CodingEditorRule("pycharm", "PyCharm", CodingEditorKind.JetBrains),
+        new CodingEditorRule("webstorm64", "WebStorm", CodingEditorKind.JetBrains),
+        new CodingEditorRule("webstorm", "WebStorm", CodingEditorKind.JetBrains),
+        new CodingEditorRule("rider64", "Rider", CodingEditorKind.JetBrains),
+        new CodingEditorRule("rider", "Rider", CodingEditorKind.JetBrains),
+        new CodingEditorRule("clion64", "CLion", CodingEditorKind.JetBrains),
+        new CodingEditorRule("clion", "CLion", CodingEditorKind.JetBrains),
+        new CodingEditorRule("goland64", "GoLand", CodingEditorKind.JetBrains),
+        new CodingEditorRule("goland", "GoLand", CodingEditorKind.JetBrains),
+        new CodingEditorRule("datagrip64", "DataGrip", CodingEditorKind.JetBrains),
+        new CodingEditorRule("datagrip", "DataGrip", CodingEditorKind.JetBrains),
+        new CodingEditorRule("androidstudio64", "Android Studio", CodingEditorKind.JetBrains),
+        new CodingEditorRule("studio64", "Android Studio", CodingEditorKind.JetBrains),
+        new CodingEditorRule("phpstorm64", "PhpStorm", CodingEditorKind.JetBrains),
+        new CodingEditorRule("phpstorm", "PhpStorm", CodingEditorKind.JetBrains),
+        new CodingEditorRule("rubymine64", "RubyMine", CodingEditorKind.JetBrains),
+        new CodingEditorRule("rubymine", "RubyMine", CodingEditorKind.JetBrains),
+        new CodingEditorRule("zed", "Zed", CodingEditorKind.Other),
+        new CodingEditorRule("sublime_text", "Sublime Text", CodingEditorKind.Other),
+        new CodingEditorRule("hbuilderx", "HBuilderX", CodingEditorKind.Other),
+        new CodingEditorRule("wechatdevtools", "微信开发者工具", CodingEditorKind.Other),
+        new CodingEditorRule("neovide", "Neovim", CodingEditorKind.Other),
+        new CodingEditorRule("gvim", "Vim", CodingEditorKind.Other),
+        new CodingEditorRule("windowsterminal", "终端", CodingEditorKind.Terminal),
+        new CodingEditorRule("wezterm-gui", "终端", CodingEditorKind.Terminal),
+        new CodingEditorRule("alacritty", "终端", CodingEditorKind.Terminal),
+        new CodingEditorRule("mintty", "终端", CodingEditorKind.Terminal)
     };
 
     private static readonly string[] GameProcesses = new string[]
@@ -573,6 +630,7 @@ internal static class ActivityMonitor
         // 3. Classify foreground app context (strict priority)
         AppContextKind ctx = AppContextKind.None;
         AiToolKind aiTool = AiToolKind.None;
+        CodingEditorKind codingEditor = CodingEditorKind.None;
         string displayName = "";
 
         if (IsMeeting(fgProc, fgTitleLower))
@@ -624,10 +682,16 @@ internal static class ActivityMonitor
                 ctx = AppContextKind.Video;
                 displayName = "看视频";
             }
-            else if (MatchesAny(fgProc, CodingProcesses))
+            else
             {
-                ctx = AppContextKind.Coding;
-                displayName = "写代码";
+                CodingEditorKind matchedCodingKind;
+                string codingName = MatchCodingEditor(fgProc, fgTitleLower, fgIsBrowser, out matchedCodingKind);
+                if (!string.IsNullOrEmpty(codingName))
+                {
+                    ctx = AppContextKind.Coding;
+                    codingEditor = matchedCodingKind;
+                    displayName = codingName;
+                }
             }
         }
 
@@ -637,6 +701,7 @@ internal static class ActivityMonitor
         ActivitySnapshot snap = new ActivitySnapshot();
         snap.Context = ctx;
         snap.AiTool = aiTool;
+        snap.CodingEditor = codingEditor;
         snap.AppDisplayName = displayName;
         snap.IsListeningMusic = effectiveMusic;
         snap.IsVideoAudioActive = effectiveVideoAudio;
@@ -660,7 +725,7 @@ internal static class ActivityMonitor
             case AppContextKind.CreativeDesign: main = "创意设计中 · " + (string.IsNullOrEmpty(s.AppDisplayName) ? "设计软件" : s.AppDisplayName); break;
             case AppContextKind.EngineeringCad: main = "工程制图中 · " + (string.IsNullOrEmpty(s.AppDisplayName) ? "CAD/3D" : s.AppDisplayName); break;
             case AppContextKind.Video: main = s.IsVideoAudioActive && s.IsUsingHeadphones ? "看视频中（耳机+爆米花）" : "看视频中（爆米花）"; break;
-            case AppContextKind.Coding: main = "专注敲代码中"; break;
+            case AppContextKind.Coding: main = "专注敲代码中" + (string.IsNullOrEmpty(s.AppDisplayName) ? "" : " · " + s.AppDisplayName); break;
             default: main = "待机陪伴"; break;
         }
         if (s.IsListeningMusic)
@@ -822,7 +887,8 @@ internal static class ActivityMonitor
         if (!fullscreen) return false;
         if (isBrowser) return false;
         if (MatchesAny(proc, VideoProcesses)) return false;
-        if (MatchesAny(proc, CodingProcesses)) return false;
+        CodingEditorKind codingKind;
+        if (!string.IsNullOrEmpty(MatchCodingEditor(proc, titleLower, isBrowser, out codingKind))) return false;
         if (MatchesAny(proc, MeetingProcesses)) return false;
         if (MatchesAny(proc, NonGameFullscreenProcesses)) return false;
         if (proc.Contains("claude") || proc.Contains("workbuddy") || proc.Contains("codebuddy")) return false;
@@ -922,6 +988,37 @@ internal static class ActivityMonitor
                     return r.DisplayName;
             }
         }
+        return "";
+    }
+
+    private static string MatchCodingEditor(string proc, string titleLower, bool isBrowser, out CodingEditorKind kind)
+    {
+        if (!string.IsNullOrEmpty(proc))
+        {
+            for (int i = 0; i < CodingEditorRules.Length; ++i)
+            {
+                if (proc == CodingEditorRules[i].Proc)
+                {
+                    kind = CodingEditorRules[i].Kind;
+                    return CodingEditorRules[i].DisplayName;
+                }
+            }
+        }
+        // Title fallbacks handle VS Code Insiders / elevated windows where process query is restricted.
+        if (!isBrowser && !string.IsNullOrEmpty(titleLower))
+        {
+            if (titleLower.Contains("visual studio code") || titleLower.Contains("vscodium"))
+            {
+                kind = CodingEditorKind.VsCode;
+                return "VS Code";
+            }
+            if (titleLower.Contains("microsoft visual studio"))
+            {
+                kind = CodingEditorKind.VisualStudio;
+                return "Visual Studio";
+            }
+        }
+        kind = CodingEditorKind.None;
         return "";
     }
 
