@@ -1,0 +1,2669 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="键盘小黑猫 — 一只住在桌面上的小猫。你打字它跟着敲键盘，听歌、看视频、开会、写代码，它都陪着你。当前版本 v1.9.3，Windows 10 / 11。" />
+    <link rel="icon" type="image/png" href="assets/portrait-wednesday.png" />
+    <title>键盘小黑猫官网</title>
+    <style>
+      /* ============ 语义颜色 token ============ */
+      :root {
+        color-scheme: light dark;
+
+        --bg: #FAF6EE;
+        --surface: #FFFFFF;
+        --surface-warm: #F3EAD9;
+        --border: #E4D8C5;
+        --text: #2D241E;
+        --text-secondary: #7A6D60;
+        --brand: #DF6F2C;
+        --brand-hover: #CC5E1E;
+        --brand-deep: #9C440E;
+        --brand-ink: #170D04;
+        --focus: #B34E12;
+        --header-bg: #FAF6EE;
+
+        /* 字阶 */
+        --fs-display: 2.25rem;
+        --fs-title: 1.5rem;
+        --fs-heading: 1.125rem;
+        --fs-body: 1rem;
+        --fs-caption: 0.8125rem;
+
+        /* 圆角：卡片 20px，内层 = 外层 − 间距；按钮 12px */
+        --radius-card: 20px;
+        --radius-button: 12px;
+        --card-pad: 12px;
+        --radius-inner: calc(var(--radius-card) - var(--card-pad));
+
+        /* 三层 oklch 阴影（浅色 0.06 / 0.06 / 0.04） */
+        --shadow-card:
+          0 1px 2px oklch(0 0 0 / 0.06),
+          0 4px 12px oklch(0 0 0 / 0.06),
+          0 12px 32px oklch(0 0 0 / 0.04);
+        --shadow-card-hover:
+          0 2px 4px oklch(0 0 0 / 0.06),
+          0 8px 20px oklch(0 0 0 / 0.06),
+          0 20px 44px oklch(0 0 0 / 0.04);
+
+        --wrap: 1080px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1D1712;
+          --surface: #2A211A;
+          --surface-warm: #332820;
+          --border: #4C3E30;
+          --text: #F6F0E6;
+          --text-secondary: #CDBFA9;
+          --brand: #F08A4B;
+          --brand-hover: #FF9E5E;
+          --brand-deep: #FFB27A;
+          --brand-ink: #170D04;
+          --focus: #FFB27A;
+          --header-bg: #1D1712;
+
+          /* 深色：白色环 0.08，悬停 0.13 */
+          --shadow-card:
+            0 0 0 1px oklch(1 0 0 / 0.08),
+            0 4px 12px oklch(0 0 0 / 0.35),
+            0 12px 32px oklch(0 0 0 / 0.30);
+          --shadow-card-hover:
+            0 0 0 1px oklch(1 0 0 / 0.13),
+            0 8px 20px oklch(0 0 0 / 0.40),
+            0 20px 44px oklch(0 0 0 / 0.35);
+        }
+      }
+
+      /* ============ 基础 ============ */
+      * { box-sizing: border-box; }
+      html { scroll-behavior: auto; overflow-x: clip; }
+      body {
+        margin: 0;
+        overflow-x: clip;
+        overflow-wrap: break-word;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+        font-size: var(--fs-body);
+        line-height: 1.5;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1, h2, h3 { text-wrap: balance; margin: 0; }
+      p { margin: 0; }
+      a { color: inherit; }
+      img, svg { display: block; }
+
+      .display { font-size: var(--fs-display); line-height: 1.1; font-weight: 600; letter-spacing: -0.01em; }
+      .title   { font-size: var(--fs-title);   line-height: 1.2; font-weight: 600; }
+      .heading { font-size: var(--fs-heading); line-height: 1.3; font-weight: 600; }
+      .caption { font-size: var(--fs-caption); line-height: 1.4; font-weight: 400; }
+      .secondary { color: var(--text-secondary); }
+
+      .wrap {
+        max-inline-size: var(--wrap);
+        margin-inline: auto;
+        padding-inline: 20px;
+      }
+
+      /* 焦点环：与相邻背景对比 ≥ 3:1，清晰可见 */
+      :focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+
+      .skip-link {
+        position: absolute;
+        inset-block-start: -100px;
+        inset-inline-start: 16px;
+        z-index: 60;
+        background: var(--surface);
+        color: var(--text);
+        padding-inline: 16px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-button);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .skip-link:focus-visible { inset-block-start: 12px; }
+
+      /* ============ 顶栏 ============ */
+      .site-header {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 50;
+        background: var(--header-bg);
+        border-block-end: 1px solid var(--border);
+      }
+      .header-inner {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-height: 64px;
+        flex-wrap: wrap;
+        padding-block: 8px;
+      }
+      .brand-mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        min-height: 44px;
+        padding-inline: 4px;
+      }
+      .brand-mark .cat-badge {
+        inline-size: 36px;
+        block-size: 36px;
+        border-radius: 10px;
+        background: var(--surface-warm);
+        display: grid;
+        place-items: center;
+        flex: none;
+        overflow: hidden;
+        padding: 2px;
+      }
+      /* 星期三真实渲染图：等比完整显示，不变形、不加滤镜 */
+      .brand-mark .cat-badge img {
+        inline-size: 100%;
+        block-size: 100%;
+        object-fit: contain;
+      }
+      .brand-name { font-size: var(--fs-heading); line-height: 1.3; font-weight: 600; white-space: nowrap; }
+      .main-nav {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-inline-start: auto;
+        flex-wrap: wrap;
+      }
+      .main-nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding-inline: 12px;
+        text-decoration: none;
+        color: var(--text-secondary);
+        border-radius: var(--radius-button);
+        font-size: var(--fs-body);
+        line-height: 1.5;
+      }
+      .main-nav a:hover { color: var(--text); }
+
+      /* ============ 按钮 ============ */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
+        max-inline-size: 100%;
+        min-inline-size: 0;
+        padding-inline: 20px;
+        padding-block: 10px;
+        border-radius: var(--radius-button);
+        border: 1px solid transparent;
+        font-size: var(--fs-body);
+        line-height: 1.5;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        white-space: normal;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      .btn svg { flex: none; }
+      .btn > * { min-inline-size: 0; }
+      .btn-primary {
+        background: var(--brand);
+        color: var(--brand-ink);
+        border-color: transparent;
+      }
+      .btn-primary:hover { background: var(--brand-hover); }
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      .btn-secondary:hover { border-color: var(--brand); color: var(--brand-deep); }
+      .btn-sm { min-height: 44px; padding-inline: 16px; }
+      /* 顶栏内的主按钮：压过 .main-nav a 的次文字色，保持深色字 + 橙底高对比 */
+      .main-nav a.btn-primary { color: var(--brand-ink); }
+      .main-nav a.btn-primary:hover { color: var(--brand-ink); background: var(--brand-hover); }
+
+      /* ============ Hero ============ */
+      .hero { padding-block: 56px 64px; }
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 40px;
+        align-items: center;
+      }
+      .hero-copy { display: grid; gap: 20px; justify-items: start; }
+      .hero-sub { font-size: var(--fs-body); line-height: 1.5; color: var(--text-secondary); max-inline-size: 34em; }
+      .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+      .hero-meta { color: var(--text-secondary); }
+
+      /* ============ 演示框（480×320，3:2） ============ */
+      .demo-frame {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+        padding: var(--card-pad);
+      }
+      .demo-img {
+        inline-size: 100%;
+        block-size: auto;
+        aspect-ratio: 3 / 2;
+        object-fit: cover;
+        border-radius: var(--radius-inner);
+        background: #FAF6EE;
+      }
+
+      /* ============ 区块 ============ */
+      .section { padding-block: 64px; }
+      .section + .section { border-block-start: 1px solid var(--border); }
+      .section-head { display: grid; gap: 12px; margin-block-end: 40px; max-inline-size: 40em; }
+      .section-head .title { font-size: var(--fs-title); }
+
+      /* ============ 卡片 ============ */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+      }
+
+      /* 功能区：组内间距 16–20px，组间距（区块）≥ 其 2 倍 */
+      .feature-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .feature-card { padding: 24px; display: grid; gap: 12px; align-content: start; }
+      .feature-icon {
+        inline-size: 44px;
+        block-size: 44px;
+        border-radius: var(--radius-button);
+        background: var(--surface-warm);
+        color: var(--brand);
+        display: grid;
+        place-items: center;
+      }
+      .feature-card p { color: var(--text-secondary); }
+      .feature-card ul {
+        margin: 0;
+        padding-inline-start: 1.25em;
+        color: var(--text-secondary);
+        display: grid;
+        gap: 4px;
+      }
+      .feature-note { margin-block-start: 20px; color: var(--text-secondary); }
+
+      /* 演示区 */
+      .demo-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+      }
+      .demo-card { display: grid; gap: 4px; }
+      .demo-card .demo-frame { block-size: 100%; }
+      .demo-caption {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding-inline: calc(var(--card-pad) + 8px);
+        padding-block: 10px 14px;
+      }
+      .demo-caption .cap-note { color: var(--text-secondary); white-space: nowrap; }
+
+      /* 猫咪样式 */
+      .cat-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+      }
+      .cat-card {
+        padding: 20px 16px 16px;
+        display: grid;
+        gap: 12px;
+        justify-items: center;
+        text-align: center;
+      }
+      /* 真实代码渲染图：透明底 PNG，奶油底衬托；固定高度对齐，不裁切、不变形、无滤镜 */
+      .cat-portrait-wrap {
+        inline-size: 100%;
+        block-size: 168px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg);
+        border-radius: var(--radius-inner);
+        padding: 10px;
+      }
+      .cat-portrait {
+        block-size: 100%;
+        inline-size: auto;
+        max-inline-size: 100%;
+        object-fit: contain;
+      }
+      @media (max-width: 420px) {
+        .cat-portrait-wrap { block-size: 132px; padding: 8px; }
+      }
+      .cat-name { font-size: var(--fs-heading); line-height: 1.3; font-weight: 600; }
+      .cat-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; min-height: 24px; }
+      .cat-tag {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+        padding-inline: 10px;
+        border-radius: 999px;
+        background: var(--surface-warm);
+        color: var(--brand-deep);
+        font-size: var(--fs-caption);
+        line-height: 1.4;
+        font-weight: 600;
+      }
+      @media (prefers-color-scheme: dark) {
+        .cat-tag { color: var(--brand); }
+      }
+
+      /* 下载区 */
+      .download-panel {
+        padding: 40px;
+        display: grid;
+        gap: 20px;
+        justify-items: center;
+        text-align: center;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+      }
+      .download-panel p { color: var(--text-secondary); max-inline-size: 36em; overflow-wrap: anywhere; }
+      .download-panel a:not(.btn) { color: var(--brand-deep); font-weight: 600; }
+      @media (prefers-color-scheme: dark) {
+        .download-panel a:not(.btn) { color: var(--brand); }
+      }
+      /* 标题旁的版本号小字（由同步脚本更新） */
+      .dl-ver {
+        font-size: var(--fs-caption);
+        line-height: 1.4;
+        font-weight: 400;
+        color: var(--text-secondary);
+        white-space: nowrap;
+      }
+      /* 下载项：按钮（短标签，永不换行）+ 按钮下方一行文件名 */
+      .dl-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        justify-content: center;
+        inline-size: 100%;
+        max-inline-size: 100%;
+        min-inline-size: 0;
+      }
+      .dl-item {
+        display: grid;
+        gap: 8px;
+        flex: 1 1 15rem;
+        max-inline-size: 22rem;
+        min-inline-size: 0;
+      }
+      .dl-btn { inline-size: 100%; white-space: nowrap; }
+      .dl-btn-text { display: grid; justify-items: start; text-align: start; min-inline-size: 0; }
+      .dl-btn-label { white-space: nowrap; overflow-wrap: normal; font-weight: 600; line-height: 1.4; }
+      .dl-btn-sub { white-space: nowrap; overflow-wrap: normal; font-size: var(--fs-caption); line-height: 1.4; font-weight: 400; opacity: 0.78; }
+      /* 完整文件名：按钮下方小号弱化单行，超长省略号截断，不撑宽不断词 */
+      .download-panel .dl-file {
+        font-variant-numeric: tabular-nums;
+        font-size: var(--fs-caption);
+        line-height: 1.4;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        overflow-wrap: normal;
+        max-inline-size: 100%;
+        min-inline-size: 0;
+      }
+
+      /* 更新日志 */
+      .core-card { margin-block-end: 20px; }
+      .changelog-card { padding: 24px; display: grid; gap: 16px; min-inline-size: 0; }
+      #changelog-body { display: grid; gap: 12px; align-content: start; min-inline-size: 0; overflow-wrap: anywhere; }
+      #changelog-body ul, #changelog-body ol {
+        margin: 0;
+        padding-inline-start: 1.25em;
+        color: var(--text-secondary);
+        display: grid;
+        gap: 4px;
+      }
+      #changelog-body p { color: var(--text-secondary); overflow-wrap: anywhere; }
+      #changelog-body a { overflow-wrap: anywhere; }
+      #changelog-body code {
+        font-family: Consolas, "Segoe UI", monospace;
+        font-size: 0.92em;
+        background: var(--surface-warm);
+        padding-inline: 4px;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+        word-break: break-all;
+      }
+      /* Markdown 表格 → 移动端堆叠块：每行一块，首列加粗作小标题，其余列作正文 */
+      .cl-table { display: grid; gap: 10px; min-inline-size: 0; }
+      .cl-row {
+        display: grid;
+        gap: 4px;
+        padding: 12px 14px;
+        background: var(--surface-warm);
+        border-radius: var(--radius-inner);
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+      }
+      .cl-row-title { font-size: var(--fs-heading); line-height: 1.3; font-weight: 600; color: var(--text); }
+      .cl-row p { color: var(--text-secondary); }
+      .cl-cell-label { font-weight: 600; color: var(--text); }
+      .changelog-card > .caption a { color: var(--brand-deep); font-weight: 600; }
+      @media (prefers-color-scheme: dark) {
+        .changelog-card > .caption a { color: var(--brand); }
+      }
+
+      /* 页脚 */
+      .site-footer {
+        border-block-start: 1px solid var(--border);
+        padding-block: 32px 40px;
+      }
+      .footer-inner {
+        display: flex;
+        gap: 12px 32px;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--text-secondary);
+      }
+      .footer-inner a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding-inline: 4px;
+      }
+
+      /* ============ 动效：只列具体属性，150ms ease-out，全部进 reduced-motion 门控 ============ */
+      @media (prefers-reduced-motion: no-preference) {
+        html { scroll-behavior: smooth; }
+        .btn, .main-nav a, .card {
+          transition-property: background-color, border-color, color, box-shadow, transform;
+          transition-duration: 150ms;
+          transition-timing-function: ease-out;
+        }
+        .btn:active { transform: scale(0.96); }
+        .card:hover { box-shadow: var(--shadow-card-hover); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after {
+          transition-property: none;
+          animation: none;
+        }
+      }
+
+      /* ============ 互动台 ============ */
+      .play-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 540px) 1fr;
+        gap: 36px;
+        align-items: start;
+      }
+      .play-side { display: grid; gap: 24px; align-content: start; }
+      .play-hint { font-size: var(--fs-title); line-height: 1.2; font-weight: 600; text-wrap: balance; }
+      .ctrl-group { display: grid; gap: 10px; }
+      .ctrl-label { font-size: var(--fs-caption); line-height: 1.4; font-weight: 600; color: var(--text-secondary); }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding-inline: 14px;
+        padding-block: 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-size: var(--fs-body);
+        line-height: 1.5;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--brand);
+        border-color: transparent;
+        color: var(--brand-ink);
+        font-weight: 600;
+      }
+      .screen-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+      .screen-keys button {
+        min-inline-size: 44px;
+        min-height: 44px;
+        padding-inline: 10px;
+        border-radius: var(--radius-button);
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .screen-keys button.wide { min-inline-size: 88px; }
+
+      /* 舞台：几何与配色全部转录自应用 C# 绘制代码（CatArt / DeskArt / CatContextArt），由 JS 按代码公式逐帧驱动 */
+      .stage-wrap { position: relative; touch-action: none; cursor: pointer; border-radius: var(--radius-inner); }
+      .stage-svg { inline-size: 100%; block-size: auto; border-radius: var(--radius-inner); }
+      .stage-svg text { user-select: none; }
+      .kb-legend {
+        fill: #6E6B60;
+        font-size: 5.6px;
+        font-weight: 500;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .kb-legend.small { font-size: 4.3px; }
+      .kb-legend-lit { fill: #34382D; }
+      .cap-label {
+        fill: #1A191B;
+        font-size: 10px;
+        font-weight: 700;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .mote-label {
+        fill: #728EE2;
+        font-family: Consolas, "Segoe UI", monospace;
+        font-weight: 700;
+        text-anchor: middle;
+        dominant-baseline: central;
+        stroke: rgba(255, 253, 248, 0.7);
+        stroke-width: 2.2;
+        paint-order: stroke;
+      }
+      .visually-hidden {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .chip, .screen-keys button {
+          transition-property: background-color, border-color, color, transform;
+          transition-duration: 150ms;
+          transition-timing-function: ease-out;
+        }
+        .chip:active, .screen-keys button:active { transform: scale(0.96); }
+      }
+      @media (max-width: 860px) {
+        .play-grid { grid-template-columns: 1fr; gap: 28px; }
+      }
+
+      /* ============ 常见问题（折叠条） ============ */
+      .faq-list { display: grid; gap: 12px; }
+      .faq-item { overflow: hidden; }
+      .faq-q { margin: 0; }
+      .faq-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        inline-size: 100%;
+        min-height: 56px;
+        padding-inline: 20px;
+        padding-block: 12px;
+        background: none;
+        border: none;
+        color: var(--text);
+        font: inherit;
+        font-size: var(--fs-heading);
+        line-height: 1.3;
+        font-weight: 600;
+        text-align: start;
+        cursor: pointer;
+      }
+      .faq-chevron {
+        flex: none;
+        color: var(--brand);
+        transition-property: transform;
+        transition-duration: 150ms;
+        transition-timing-function: ease-out;
+      }
+      .faq-btn[aria-expanded="true"] .faq-chevron { transform: rotate(180deg); }
+      .faq-panel {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition-property: grid-template-rows;
+        transition-duration: 150ms;
+        transition-timing-function: ease-out;
+      }
+      .faq-panel.open { grid-template-rows: 1fr; }
+      .faq-panel-inner { overflow: hidden; min-block-size: 0; }
+      .faq-a {
+        padding-inline: 20px;
+        padding-block-end: 18px;
+        color: var(--text-secondary);
+        max-inline-size: 46em;
+        overflow-wrap: anywhere;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .faq-panel, .faq-chevron { transition-property: none; }
+      }
+
+      /* ============ 响应式：320px 无横向滚动 ============ */
+      @media (max-width: 860px) {
+        .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+        .feature-grid { grid-template-columns: 1fr; }
+        .demo-grid { grid-template-columns: 1fr; }
+        .cat-grid { grid-template-columns: repeat(2, 1fr); }
+        .hero { padding-block: 40px 48px; }
+        .section { padding-block: 48px; }
+        .download-panel { padding: 28px 20px; }
+      }
+      @media (max-width: 420px) {
+        .wrap { padding-inline: 16px; }
+        .header-inner { gap: 8px; }
+        .main-nav { margin-inline-start: 0; }
+        .main-nav a { padding-inline: 10px; }
+        .hero-actions .btn { flex: 1 1 100%; }
+        .cat-grid { gap: 12px; }
+        .feature-card { padding: 20px; }
+        .download-panel { padding: 24px 16px; }
+        .changelog-card { padding: 20px 16px; }
+        .demo-caption { flex-wrap: wrap; }
+        .demo-caption .cap-note { white-space: normal; }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <!-- 顶栏 -->
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand-mark" href="#top" aria-label="键盘小黑猫 — 回到顶部">
+          <span class="cat-badge" aria-hidden="true">
+            <img src="assets/portrait-wednesday.png" width="1175" height="1033" alt="" />
+          </span>
+          <span class="brand-name">键盘小黑猫</span>
+        </a>
+        <nav class="main-nav" aria-label="主导航">
+          <a href="#playground">上手试试</a>
+          <a href="#features">功能</a>
+          <a href="#demos">演示</a>
+          <a href="#cats">猫咪样式</a>
+          <a href="#download">下载</a>
+          <a href="#changelog">更新日志</a>
+          <a href="#faq">常见问题</a>
+          <a class="btn btn-primary btn-sm" href="#download">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            下载
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <h1 class="display">一只住在桌面上的小猫</h1>
+            <p class="hero-sub">你打字它跟着敲键盘，听歌、看视频、开会、写代码，它都陪着你。</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="https://github.com/poxxz/keyboard-cat-desktop/releases/latest" target="_blank" rel="noopener">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+                GitHub 下载
+              </a>
+              <a class="btn btn-secondary" href="https://gitee.com/poxxz/keyboard-cat-desktop/releases" target="_blank" rel="noopener">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+                Gitee 下载（国内推荐）
+              </a>
+            </div>
+            <p class="caption hero-meta">当前版本 <span class="ver-num">v1.9.3</span> · Windows 10 / 11 · 绿色版与安装包双提供 · 装好后自动检查更新，更新源 Gitee 优先</p>
+          </div>
+          <div class="demo-frame">
+            <img class="demo-img" src="assets/demo-context.gif" width="480" height="320" alt="场景互动演示动图：小猫戴耳机听歌、捧爆米花看视频、戴 AI 眼镜思考、戴安全帽看蓝图，造型与道具均由应用代码渲染" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 上手试试 -->
+      <section class="section" id="playground">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="title">上手试试</h2>
+          </div>
+          <div class="play-grid">
+            <div class="demo-frame">
+              <div class="stage-wrap" id="stage" tabindex="0" role="group" aria-label="互动舞台：台上的小猫按应用的真实绘制代码渲染。敲你的键盘，它会跟着敲对应的键、键帽亮起并飘出键标；移动指针，它的视线会跟随，把指针停在它头上揉一揉可以摸头；也可以用旁边的按钮切换场景和猫咪。">
+                <svg class="stage-svg" id="stage-svg" viewBox="0 0 480 320" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="furGrad" gradientUnits="userSpaceOnUse" x1="160" y1="102" x2="268" y2="222">
+                      <stop id="fur-stop0" offset="0" stop-color="#1F1D20"/>
+                      <stop id="fur-stop1" offset="1" stop-color="#161518"/>
+                    </linearGradient>
+                    <linearGradient id="faceGrad" x1="0" y1="0" x2="0.9" y2="1">
+                      <stop id="face-stop0" offset="0" stop-color="#201E20"/>
+                      <stop id="face-stop1" offset="1" stop-color="#18171A"/>
+                    </linearGradient>
+                    <linearGradient id="irisGrad" x1="0.2" y1="0" x2="0.83" y2="1">
+                      <stop id="iris-stop0" offset="0" stop-color="#F7CB4E"/>
+                      <stop id="iris-stop1" offset="1" stop-color="#DBA82C"/>
+                    </linearGradient>
+                    <linearGradient id="earGrad" x1="0.22" y1="0" x2="0.82" y2="1">
+                      <stop id="ear-stop0" offset="0" stop-color="#242024"/>
+                      <stop id="ear-stop1" offset="1" stop-color="#242024"/>
+                    </linearGradient>
+                    <linearGradient id="noseGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop id="nose-stop0" offset="0" stop-color="#DD8380"/>
+                      <stop id="nose-stop1" offset="1" stop-color="#BF6E6B"/>
+                    </linearGradient>
+                    <linearGradient id="whiteGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+                      <stop offset="0" stop-color="#FFFFFB"/>
+                      <stop offset="1" stop-color="#F5EFE7"/>
+                    </linearGradient>
+                    <linearGradient id="caseGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#6B6B64"/>
+                      <stop offset="1" stop-color="#454541"/>
+                    </linearGradient>
+                    <linearGradient id="keyFaceGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#FEFEF9"/>
+                      <stop offset="1" stop-color="#F6F5E8"/>
+                    </linearGradient>
+                    <linearGradient id="keyAccentGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#FFD34D"/>
+                      <stop offset="1" stop-color="#FFB71B"/>
+                    </linearGradient>
+                    <linearGradient id="keyEdgeGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#D8D5C9"/>
+                      <stop offset="1" stop-color="#BFBCAD"/>
+                    </linearGradient>
+                    <linearGradient id="mouseWallGrad" x1="0.3" y1="0" x2="0.7" y2="1">
+                      <stop offset="0" stop-color="#A8A393"/>
+                      <stop offset="1" stop-color="#625E55"/>
+                    </linearGradient>
+                    <radialGradient id="mouseCrownGrad" cx="0.37" cy="0.27" r="0.85">
+                      <stop offset="0" stop-color="#FFFEF5"/>
+                      <stop offset="0.64" stop-color="#F3F1E4"/>
+                      <stop offset="1" stop-color="#C4C1B3"/>
+                    </radialGradient>
+                    <linearGradient id="btnGrad" x1="0.3" y1="0" x2="0.7" y2="1">
+                      <stop offset="0" stop-color="#FBF9EF"/>
+                      <stop offset="1" stop-color="#E2DECC"/>
+                    </linearGradient>
+                    <linearGradient id="wheelGrad" x1="0.3" y1="0" x2="0.7" y2="1">
+                      <stop offset="0" stop-color="#FFDE77"/>
+                      <stop offset="1" stop-color="#CB8C28"/>
+                    </linearGradient>
+                    <linearGradient id="cupShellGrad" x1="0.18" y1="0" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#FFF8E8"/>
+                      <stop offset="1" stop-color="#DAC6A8"/>
+                    </linearGradient>
+                    <linearGradient id="cupAccentGrad" x1="0.2" y1="0" x2="0.85" y2="1">
+                      <stop offset="0" stop-color="#F4B04E"/>
+                      <stop offset="1" stop-color="#C67C26"/>
+                    </linearGradient>
+                    <linearGradient id="cupPadGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#705A48"/>
+                      <stop offset="1" stop-color="#483828"/>
+                    </linearGradient>
+                    <radialGradient id="auraGrad">
+                      <stop offset="0" stop-color="#E48660" stop-opacity="0.55"/>
+                      <stop offset="1" stop-color="#E48660" stop-opacity="0"/>
+                    </radialGradient>
+                    <linearGradient id="beretGrad" x1="0.22" y1="0.1" x2="0.84" y2="0.95">
+                      <stop offset="0" stop-color="#DE6C60"/>
+                      <stop offset="1" stop-color="#AC423E"/>
+                    </linearGradient>
+                    <linearGradient id="beretBandGrad" x1="0" y1="0" x2="1" y2="0.8">
+                      <stop offset="0" stop-color="#9C3836"/>
+                      <stop offset="1" stop-color="#7E2C2C"/>
+                    </linearGradient>
+                    <linearGradient id="hatGrad" x1="0.25" y1="0.08" x2="0.82" y2="0.95">
+                      <stop offset="0" stop-color="#FFE26A"/>
+                      <stop offset="1" stop-color="#E8A624"/>
+                    </linearGradient>
+                    <linearGradient id="hatRidgeGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+                      <stop offset="0" stop-color="#FFF0A2"/>
+                      <stop offset="1" stop-color="#F0B430"/>
+                    </linearGradient>
+                    <linearGradient id="hatBrimGrad" x1="0" y1="0" x2="1" y2="0.9">
+                      <stop offset="0" stop-color="#F2B830"/>
+                      <stop offset="1" stop-color="#CC8A18"/>
+                    </linearGradient>
+                    <linearGradient id="bpGrad" x1="0.1" y1="0.1" x2="0.9" y2="0.95">
+                      <stop offset="0" stop-color="#3E84D6"/>
+                      <stop offset="1" stop-color="#265CA8"/>
+                    </linearGradient>
+                    <linearGradient id="bpBackGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#E8F2FE"/>
+                      <stop offset="1" stop-color="#B8D0EE"/>
+                    </linearGradient>
+                    <linearGradient id="paletteWoodGrad" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+                      <stop offset="0" stop-color="#F4D4A2"/>
+                      <stop offset="1" stop-color="#CE9E68"/>
+                    </linearGradient>
+                    <linearGradient id="brushWoodGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#CC884C"/>
+                      <stop offset="1" stop-color="#945C30"/>
+                    </linearGradient>
+                    <linearGradient id="ferruleGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#E8EEF4"/>
+                      <stop offset="1" stop-color="#A4AEBA"/>
+                    </linearGradient>
+                    <linearGradient id="bucketCreamGrad" x1="0" y1="0.5" x2="1" y2="0.5">
+                      <stop offset="0" stop-color="#FFFCF2"/>
+                      <stop offset="1" stop-color="#EADCCA"/>
+                    </linearGradient>
+                    <linearGradient id="bucketRedGrad" x1="0" y1="0.5" x2="1" y2="0.5">
+                      <stop offset="0" stop-color="#EC5C4E"/>
+                      <stop offset="1" stop-color="#C23830"/>
+                    </linearGradient>
+                    <linearGradient id="bucketShadeGrad" x1="0" y1="0.5" x2="1" y2="0.5">
+                      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+                      <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0"/>
+                      <stop offset="1" stop-color="#60241C" stop-opacity="0.2"/>
+                    </linearGradient>
+                    <linearGradient id="bucketRimGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#FFFAEA"/>
+                      <stop offset="1" stop-color="#E0CEB2"/>
+                    </linearGradient>
+                    <linearGradient id="kernelLightGrad" x1="0.2" y1="0.1" x2="0.85" y2="0.9">
+                      <stop offset="0" stop-color="#FFFADA"/>
+                      <stop offset="1" stop-color="#F6DE8E"/>
+                    </linearGradient>
+                    <linearGradient id="kernelButterGrad" x1="0.2" y1="0.1" x2="0.85" y2="0.9">
+                      <stop offset="0" stop-color="#FCDC76"/>
+                      <stop offset="1" stop-color="#DEA838"/>
+                    </linearGradient>
+                    <linearGradient id="heartGrad" x1="0.25" y1="0" x2="0.75" y2="1">
+                      <stop offset="0" stop-color="#FF88A6"/>
+                      <stop offset="1" stop-color="#F24E7A"/>
+                    </linearGradient>
+                    <linearGradient id="starGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+                      <stop offset="0" stop-color="#FFEE80"/>
+                      <stop offset="1" stop-color="#F8AE22"/>
+                    </linearGradient>
+                    <radialGradient id="blushGrad">
+                      <stop offset="0" stop-color="#FF8698" stop-opacity="0.66"/>
+                      <stop offset="0.58" stop-color="#FF92A2" stop-opacity="0.35"/>
+                      <stop offset="1" stop-color="#FF96A6" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="siMaskGrad">
+                      <stop offset="0" stop-color="#422C29" stop-opacity="0.96"/>
+                      <stop offset="0.55" stop-color="#4A342F" stop-opacity="0.82"/>
+                      <stop offset="1" stop-color="#543C36" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="siMaskLowGrad">
+                      <stop offset="0" stop-color="#422C29" stop-opacity="0.92"/>
+                      <stop offset="0.55" stop-color="#4A342F" stop-opacity="0.75"/>
+                      <stop offset="1" stop-color="#543C36" stop-opacity="0"/>
+                    </radialGradient>
+                    <linearGradient id="siEarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#4A342F"/>
+                      <stop offset="0.66" stop-color="#4A342F"/>
+                      <stop offset="1" stop-color="#4A342F" stop-opacity="0"/>
+                    </linearGradient>
+                    <clipPath id="headClip"><path id="head-clip-path" d=""/></clipPath>
+                    <clipPath id="irisClipL"><ellipse id="iris-clip-l" cx="0" cy="0" rx="0" ry="0"/></clipPath>
+                    <clipPath id="irisClipR"><ellipse id="iris-clip-r" cx="0" cy="0" rx="0" ry="0"/></clipPath>
+                    <clipPath id="altEyeClipL"><path id="alt-clip-l" d=""/></clipPath>
+                    <clipPath id="altEyeClipR"><path id="alt-clip-r" d=""/></clipPath>
+                    <clipPath id="bucketClip"><path d="M -21,-11 L 21,-11 L 15.5,25 Q 0,28.5 -15.5,25 Z"/></clipPath>
+                    <clipPath id="bpClip"><path d="M -24,-9 L 15,-14 L 22,10 L -17,15 Z"/></clipPath>
+                  </defs>
+
+                  <rect x="0" y="0" width="480" height="320" fill="#FAF6EE"/>
+                  <g id="desk"></g>
+                  <g id="desk-props">
+                    <g id="prop-blueprint" opacity="0"></g>
+                    <g id="prop-palette" opacity="0"></g>
+                  </g>
+                  <g id="cat">
+                    <path id="tail" fill="url(#furGrad)" d=""/>
+                    <path id="body" fill="url(#furGrad)" d="M 179,106 C 177,122 173,140 168,156 C 163,173 157,195 160,210 C 161,219 163,225 167,228 C 165,234 169,239 175,239 C 181,239 185,235 186,231 C 199,234 223,235 240,230 C 241,235 245,238 251,238 C 258,238 262,232 260,227 C 267,218 269,201 267,185 C 264,159 253,130 246,106 C 242,91 229,84 213,84 C 197,84 183,91 179,106 Z"/>
+                    <g id="arm-r">
+                      <path id="arm-r-path" fill="url(#furGrad)" d=""/>
+                      <ellipse id="arm-r-paw" fill="url(#furGrad)" cx="0" cy="0" rx="0" ry="0"/>
+                      <path id="arm-r-light" fill="none" stroke="#5C595B" stroke-width="0.95" stroke-linecap="round" d=""/>
+                    </g>
+                    <g id="arm-l">
+                      <path id="arm-l-path" fill="url(#furGrad)" d=""/>
+                      <ellipse id="arm-l-paw" fill="url(#furGrad)" cx="0" cy="0" rx="0" ry="0"/>
+                      <path id="arm-l-light" fill="none" stroke="#5C595B" stroke-width="0.95" stroke-linecap="round" d=""/>
+                    </g>
+                    <g id="head">
+                      <path id="head-path" fill="url(#faceGrad)" d=""/>
+                      <g clip-path="url(#headClip)">
+                        <g id="mk-ginger" style="display:none">
+                          <path d="M -18,-29 C -17,-35 -15,-42 -13,-48 L -7,-48 Q -4,-42 0,-39 Q 4,-42 7,-48 L 13,-48 Q 17,-40 16,-30 Q 12,-33 9,-41 Q 4,-36 .2,-32 Q -5,-35 -10,-41 Q -13,-33 -18,-29 Z" fill="#C17039"/>
+                          <path d="M -52,-8 C -46,-9 -40,-8 -35,-4 Q -42,-3 -51,-3 Z M -51,1 Q -44,-1 -38,2 Q -43,4 -50,7 Z" fill="#D08044"/>
+                          <path d="M 51,-8 Q 42,-8 35,-4 Q 43,-3 51,-3 Z M 51,1 Q 44,0 38,3 Q 44,5 50,7 Z" fill="#D08044"/>
+                          <path d="M -26,10 C -24,3 -17,-1 -9,.6 C -5,.9 -2,3 0,4 C 5,1 11,-1 18,1 C 26,3 29,10 25,17 C 21,24 12,29 1,30 C -10,31 -21,28 -25,21 Q -29,16 -26,10 Z" fill="#FFE6C0"/>
+                          <path d="M -4.8,5 Q -3.7,2.9 0,3.9 Q 3.8,2.8 5.0,4.9 Q 5.2,6.4 2.2,8.8 Q .3,10.4 -.8,9.7 Q -5.3,6.9 -4.8,5 Z" fill="url(#noseGrad)"/>
+                          <path d="M 0,9 L 0,12.3 C -1.5,15.8 -5.5,16 -7.8,13 M 0,12.3 C 1.9,15.4 5.6,15.7 8,12.9" fill="none" stroke="#955F43" stroke-width="1.25" stroke-linecap="round"/>
+                          <g fill="#BB8D67">
+                            <ellipse cx="-12" cy="9.8" rx="1.05" ry="0.83"/><ellipse cx="-16.6" cy="10.4" rx="0.86" ry="0.72"/><ellipse cx="-13.8" cy="13.3" rx="0.75" ry="0.62"/>
+                            <ellipse cx="12" cy="9.8" rx="1.05" ry="0.83"/><ellipse cx="16.6" cy="10.4" rx="0.86" ry="0.72"/><ellipse cx="13.8" cy="13.3" rx="0.75" ry="0.62"/>
+                          </g>
+                        </g>
+                        <g id="mk-coffee" style="display:none">
+                          <ellipse cx="0" cy="-45" rx="32" ry="13" fill="#5A3E27" opacity="0.22"/>
+                          <ellipse cx="-45" cy="-4" rx="12" ry="18" fill="#704A2A" opacity="0.16"/>
+                          <ellipse cx="45" cy="-4" rx="12" ry="18" fill="#704A2A" opacity="0.16"/>
+                          <path d="M -44,-49 Q -41,-59 -36,-63 Q -32,-63 -28,-57 Q -35,-54 -41,-49 Z" fill="#36261A"/>
+                          <path d="M 28,-57 Q 33,-64 37,-63 Q 42,-58 44,-48 Q 39,-53 28,-57 Z" fill="#36261A"/>
+                          <path d="M -36,-39 Q -32,-44 -27,-42 M -38,-35 Q -33,-39 -29,-38 M 36,-39 Q 32,-44 27,-42 M 38,-35 Q 33,-39 29,-38" fill="none" stroke="#F9F0E2" stroke-width="0.9" opacity="0.75"/>
+                          <ellipse cx="-18.5" cy="-15.5" rx="16" ry="14.2" fill="#EECA91" opacity="0.34"/>
+                          <ellipse cx="18.5" cy="-15.5" rx="16" ry="14.2" fill="#EECA91" opacity="0.34"/>
+                          <path d="M -2.2,-46.5 Q 0,-47.5 2.2,-46.5 Q 1.5,-39.5 0,-34.5 Q -1.5,-39.5 -2.2,-46.5 Z M -11.5,-45.5 Q -9.0,-46.5 -6.8,-44.8 Q -7.2,-38.5 -10.5,-33.8 Q -11.8,-39.5 -11.5,-45.5 Z M 11.5,-45.5 Q 9.0,-46.5 6.8,-44.8 Q 7.2,-38.5 10.5,-33.8 Q 11.8,-39.5 11.5,-45.5 Z" fill="#624227" opacity="0.68"/>
+                          <path d="M -47.5,-9.5 Q -41.5,-10.2 -35.5,-8.0 Q -41.5,-6.6 -47.8,-6.2 Z M -46.8,0.5 Q -40.8,-0.2 -34.8,2.2 Q -40.8,3.6 -46.5,3.8 Z M 47.5,-9.5 Q 41.5,-10.2 35.5,-8.0 Q 41.5,-6.6 47.8,-6.2 Z M 46.8,0.5 Q 40.8,-0.2 34.8,2.2 Q 40.8,3.6 46.5,3.8 Z" fill="#6A482A" opacity="0.52"/>
+                          <path d="M 0,-18.8 C 2.0,-11.5 4.8,-3.5 9.2,2.6 C 13.5,8.2 19.5,12.4 26.8,14.5 Q 33.8,16.2 40.5,14.6 Q 46.2,13.2 51.5,9.5 L 52.5,38.0 L -52.5,38.0 L -51.5,9.5 Q -46.2,13.2 -40.5,14.6 Q -33.8,16.2 -26.8,14.5 C -19.5,12.4 -13.5,8.2 -9.2,2.6 C -4.8,-3.5 -2.0,-11.5 0,-18.8 Z" fill="#E1C39C" opacity="0.45"/>
+                          <path d="M 0,-17.0 C 1.6,-10.2 4.0,-2.6 8.2,3.4 C 12.4,9.2 18.2,13.8 25.5,16.0 Q 29.8,17.3 34.4,17.2 Q 39.2,17.0 43.8,15.2 Q 48.0,13.4 51.5,10.8 L 52.5,38.0 L -52.5,38.0 L -51.5,10.8 Q -48.0,13.4 -43.8,15.2 Q -39.2,17.0 -34.4,17.2 Q -29.8,17.3 -25.5,16.0 C -18.2,13.8 -12.4,9.2 -8.2,3.4 C -4.0,-2.6 -1.6,-10.2 0,-17.0 Z" fill="url(#whiteGrad)"/>
+                          <ellipse cx="0" cy="32" rx="30" ry="6.5" fill="#E6DDD0" opacity="0.42"/>
+                          <path d="M -4.9,5.0 Q -3.7,2.9 0,3.9 Q 3.8,2.8 5.0,4.9 Q 5.2,6.5 2.2,8.9 Q .3,10.5 -.8,9.8 Q -5.3,6.9 -4.9,5.0 Z" fill="url(#noseGrad)"/>
+                          <path d="M 0,9.2 L 0,12.4 C -1.5,15.8 -5.4,16.0 -7.6,13.1 M 0,12.4 C 1.8,15.4 5.5,15.7 7.8,13.0" fill="none" stroke="#8E6254" stroke-width="1.2" stroke-linecap="round"/>
+                        </g>
+                        <g id="mk-silver" style="display:none">
+                          <path d="M -26,10 C -24,3 -17,-1 -9,.6 C -5,.9 -2,3 0,4 C 5,1 11,-1 18,1 C 26,3 29,10 25,17 C 21,24 12,29 1,30 C -10,31 -21,28 -25,21 Q -29,16 -26,10 Z" fill="#FAFBFC"/>
+                          <path d="M -4.8,5 Q -3.7,2.9 0,3.9 Q 3.8,2.8 5.0,4.9 Q 5.2,6.4 2.2,8.8 Q .3,10.4 -.8,9.7 Q -5.3,6.9 -4.8,5 Z" fill="url(#noseGrad)"/>
+                          <path d="M 0,9 L 0,12.3 C -1.5,15.8 -5.5,16 -7.8,13 M 0,12.3 C 1.9,15.4 5.6,15.7 8,12.9" fill="none" stroke="#8C9196" stroke-width="1.25" stroke-linecap="round"/>
+                        </g>
+                        <g id="mk-siamese" style="display:none">
+                          <rect x="-48" y="-66" width="40" height="30" fill="url(#siEarGrad)"/>
+                          <rect x="14" y="-66" width="34" height="30" fill="url(#siEarGrad)"/>
+                          <ellipse cx="0" cy="-5" rx="33" ry="27" fill="url(#siMaskGrad)"/>
+                          <ellipse cx="0" cy="9" rx="14" ry="17" fill="url(#siMaskLowGrad)"/>
+                          <path d="M -4.2,13.2 Q 0,10.8 4.2,13.2 Q 2.4,18 0,18.6 Q -2.4,18 -4.2,13.2 Z" fill="url(#noseGrad)"/>
+                        </g>
+                        <g id="mk-bobtail" style="display:none">
+                          <path d="M -54,-78 L -13,-74 L -4,-46 Q -6,-35 -11,-30 L -10,-34 Q -14,-24 -8,-18 Q -5,-13 -8,-6 Q -12,0 -19,-1 Q -24,-4 -34,0 L -46,5 L -54,-22 Z" fill="#D99354"/>
+                          <path d="M 2,-48 Q 9,-47 19,-50 L 51,-77 L 57,-25 L 53,15 Q 40,22 30,16 L 31,13 Q 22,14 19,6 Q 16,3 11,4 Q 8,-1 8,-9 Q 8,-21 13,-28 L 10,-26 Q 12,-35 7,-39 L 5,-31 Q 3,-40 2,-48 Z" fill="#3E3A40"/>
+                          <path d="M -42,-61 Q -40,-63 -23,-45 Q -31,-46 -39,-36 Q -42,-47 -42,-61 Z" fill="#E5A696"/>
+                          <path d="M 23,-44 Q 35,-58 43,-61 Q 45,-47 40,-37 Q 32,-42 23,-44 Z" fill="#C48F8B"/>
+                          <path d="M -20,8 Q -12,4 -5,6 L 0,8 L 5,6 Q 14,3 22,11 Q 19,19 10,21 Q 4,27 -1,26 Q -14,24 -20,17 Z" fill="#F7EDD8"/>
+                          <path d="M -4.8,8.1 Q -3.5,6.4 0,7.3 Q 3.5,6.4 4.8,8.1 Q 5.4,9.7 1,12.3 Q 0,13.1 -1,12.4 Q -5.4,9.7 -4.8,8.1 Z" fill="#DA938C"/>
+                          <path d="M 0,12.2 L 0,14.7 Q -3.0,18.2 -6.4,15.6 M 0,14.7 Q 3.1,17.8 6.4,15.4" fill="none" stroke="#938278" stroke-width="1.05" stroke-linecap="round"/>
+                        </g>
+                        <g id="mk-tabby" style="display:none">
+                          <path d="M -28,-43 Q -20,-45 -16,-43 C -14,-36 -12,-28 -8,-24 Q -12,-33 -8,-43 L -4,-46 Q -4,-37 -.5,-31 Q 1,-27 2,-23 Q 3,-30 4,-35 Q 6,-42 9,-46 L 15,-45 Q 10,-37 10,-32 Q 10,-27 11,-23 Q 13,-27 14,-33 Q 15,-40 19,-43 L 24,-43 Q 18,-36 18,-29 Q 18,-24 15,-20 Q 11,-17 7,-16 Q 3,-17 1,-23 Q -3,-21 -4,-17 Q -9,-18 -13,-24 Q -19,-33 -28,-43 Z" fill="#766552"/>
+                          <path d="M -55,-3 Q -44,-8 -32,-7 Q -42,-5 -50,1 L -55,4 Z M -51,8 Q -44,3 -30,2 Q -34,5 -42,8 Q -46,10 -52,13 Z M 33,-8 Q 44,-8 54,-4 L 55,0 Q 46,-5 34,-5 Z M 31,0 Q 43,0 54,7 L 53,10 Q 47,7 40,5 Q 34,4 31,0 Z" fill="#9C7E5E"/>
+                          <path d="M -24,10 Q -21,4 -15,3 Q -8,2 -2,7 Q .2,9 2,7 Q 10,2 17,4 Q 24,5 26,12 Q 24,20 13,22 Q 7,25 -2,24 Q -11,25 -18,20 Q -25,18 -24,10 Z" fill="#CDB28B"/>
+                          <path d="M -4.8,8.1 Q -3.5,6.4 0,7.3 Q 3.5,6.4 4.8,8.1 Q 5.4,9.7 1,12.3 Q 0,13.1 -1,12.4 Q -5.4,9.7 -4.8,8.1 Z" fill="#AA6568" stroke="#594139" stroke-width="0.85"/>
+                          <path d="M 0,12.2 L 0,14.7 Q -3.0,18.2 -6.4,15.6 M 0,14.7 Q 3.1,17.8 6.4,15.4" fill="none" stroke="#5C4C44" stroke-width="1.05" stroke-linecap="round"/>
+                        </g>
+                      </g>
+                      <path id="ear-l" d="M -40,-35 Q -40,-51 -36,-56 Q -32,-54 -23,-43 Q -32,-42 -40,-35 Z" fill="url(#earGrad)"/>
+                      <path id="ear-r" d="M 24,-44 Q 33,-56 35,-57 Q 39,-52 40,-36 Q 35,-41 24,-44 Z" fill="url(#earGrad)"/>
+                      <path id="ear-tufts" style="display:none" d="M -32,-37 Q -40,-23 -53,-27 M -36,-34 Q -44,-24.2 -55,-25.8" fill="none" stroke="#ECDFC6" stroke-width="0.85" stroke-linecap="round"/>
+                      <g id="blush" opacity="0">
+                        <ellipse cx="-28.5" cy="-0.5" rx="11.5" ry="6.4" fill="url(#blushGrad)"/>
+                        <ellipse cx="28.5" cy="-0.5" rx="11.5" ry="6.4" fill="url(#blushGrad)"/>
+                        <path d="M -32,0.8 L -29.5,-2 M -27.2,1 L -24.8,-1.8 M 24.8,1 L 27.2,-1.8 M 29.5,0.8 L 32,-2" stroke="rgba(236,112,130,0.51)" stroke-width="1.05" stroke-linecap="round"/>
+                      </g>
+                      <g id="eyes-styled">
+                        <g id="eye-l">
+                          <g id="eye-l-rot">
+                            <ellipse id="iris-l" cx="0" cy="0" rx="13" ry="12.5" fill="url(#irisGrad)"/>
+                            <g clip-path="url(#irisClipL)">
+                              <ellipse id="pupil-l" cx="0" cy="0" rx="4.3" ry="8.1" fill="#161810"/>
+                              <circle id="pupil-hl-l" cx="0" cy="0" r="1.55" fill="#FFFAE5" style="display:none"/>
+                            </g>
+                            <path id="lid-l" fill="none" stroke="#DBA82C" stroke-width="2.2" stroke-linecap="round" d="" style="display:none"/>
+                            <path id="happy-l" fill="none" stroke="#DBA82C" stroke-width="2.2" stroke-linecap="round" d="" style="display:none"/>
+                          </g>
+                        </g>
+                        <g id="eye-r">
+                          <g id="eye-r-rot">
+                            <ellipse id="iris-r" cx="0" cy="0" rx="13" ry="12.5" fill="url(#irisGrad)"/>
+                            <g clip-path="url(#irisClipR)">
+                              <ellipse id="pupil-r" cx="0" cy="0" rx="4.3" ry="8.1" fill="#161810"/>
+                              <circle id="pupil-hl-r" cx="0" cy="0" r="1.55" fill="#FFFAE5" style="display:none"/>
+                            </g>
+                            <path id="lid-r" fill="none" stroke="#DBA82C" stroke-width="2.2" stroke-linecap="round" d="" style="display:none"/>
+                            <path id="happy-r" fill="none" stroke="#DBA82C" stroke-width="2.2" stroke-linecap="round" d="" style="display:none"/>
+                          </g>
+                        </g>
+                      </g>
+                      <g id="eyes-alt" style="display:none">
+                        <g id="alt-eye-l">
+                          <path id="alt-iris-l" d="" fill="url(#irisGrad)"/>
+                          <g clip-path="url(#altEyeClipL)">
+                            <ellipse id="alt-pupil-l" cx="0" cy="0" rx="3.7" ry="6.2" fill="#302C2B"/>
+                            <circle id="alt-hl-l" cx="0" cy="0" r="1.35" fill="#FFF9E9"/>
+                          </g>
+                        </g>
+                        <g id="alt-eye-r">
+                          <path id="alt-iris-r" d="" fill="url(#irisGrad)"/>
+                          <g clip-path="url(#altEyeClipR)">
+                            <ellipse id="alt-pupil-r" cx="0" cy="0" rx="3.7" ry="6.2" fill="#302C2B"/>
+                            <circle id="alt-hl-r" cx="0" cy="0" r="1.35" fill="#FFF9E9"/>
+                          </g>
+                        </g>
+                      </g>
+                      <g id="whiskers" fill="none" stroke-linecap="round"></g>
+                      <g id="head-props">
+                        <g id="prop-headphones" opacity="0">
+                          <g id="hp-scale">
+                            <path d="M -47,-18 C -48,-46 -26,-52 0,-52 C 26,-52 48,-46 47,-18" fill="none" stroke="#68503A" stroke-width="6.4" stroke-linecap="round"/>
+                            <path d="M -47,-18 C -48,-46 -26,-52 0,-52 C 26,-52 48,-46 47,-18" fill="none" stroke="#FAF0DC" stroke-width="3.7" stroke-linecap="round"/>
+                            <rect x="-50.5" y="-24" width="9.5" height="25" rx="4.5" fill="url(#cupPadGrad)"/>
+                            <rect x="-56.5" y="-25" width="11.5" height="27" rx="5.2" fill="url(#cupShellGrad)" stroke="#745C44" stroke-width="1.25"/>
+                            <ellipse cx="-50.8" cy="-11.5" rx="3.4" ry="7.2" fill="url(#cupAccentGrad)"/>
+                            <ellipse cx="-52.2" cy="-16.5" rx="1.3" ry="3" fill="#FFFFFF" opacity="0.69"/>
+                            <rect x="41" y="-24" width="9.5" height="25" rx="4.5" fill="url(#cupPadGrad)"/>
+                            <rect x="45" y="-25" width="11.5" height="27" rx="5.2" fill="url(#cupShellGrad)" stroke="#745C44" stroke-width="1.25"/>
+                            <ellipse cx="50.8" cy="-11.5" rx="3.4" ry="7.2" fill="url(#cupAccentGrad)"/>
+                            <ellipse cx="49.2" cy="-16.5" rx="1.3" ry="3" fill="#FFFFFF" opacity="0.69"/>
+                          </g>
+                          <g id="note-1" opacity="0">
+                            <path d="M 2.4,0 L 2.4,-11.5 L 7.8,-9.2" fill="none" stroke="#FFFDF6" stroke-width="3.6" stroke-linecap="round"/>
+                            <path d="M 2.4,0 L 2.4,-11.5 L 7.8,-9.2" fill="none" stroke="#F2A430" stroke-width="1.8" stroke-linecap="round"/>
+                            <ellipse cx="0" cy="0.5" rx="3.4" ry="2.5" fill="#F2A430"/>
+                          </g>
+                          <g id="note-2" opacity="0">
+                            <path d="M 2.4,0 L 2.4,-11.5 L 7.8,-9.2" fill="none" stroke="#FFFDF6" stroke-width="3.6" stroke-linecap="round"/>
+                            <path d="M 2.4,0 L 2.4,-11.5 L 7.8,-9.2" fill="none" stroke="#EA7688" stroke-width="1.8" stroke-linecap="round"/>
+                            <ellipse cx="0" cy="0.5" rx="3.4" ry="2.5" fill="#EA7688"/>
+                          </g>
+                        </g>
+                        <g id="prop-ai" opacity="0">
+                          <ellipse cx="-19.2" cy="-15.5" rx="14" ry="13.2" fill="rgba(255,250,238,0.2)" stroke="#7A5C40" stroke-width="1.45"/>
+                          <ellipse cx="19.2" cy="-15.5" rx="14" ry="13.2" fill="rgba(255,250,238,0.2)" stroke="#7A5C40" stroke-width="1.45"/>
+                          <path d="M -5.2,-15.8 L 5.2,-15.8" stroke="#7A5C40" stroke-width="1.45"/>
+                          <path d="M -25.5,-21 L -21.5,-23.5 M 13,-21 L 17,-23.5" stroke="rgba(255,255,255,0.75)" stroke-width="1.15" stroke-linecap="round"/>
+                          <g id="ai-star-pos">
+                            <ellipse cx="0" cy="0" rx="19" ry="19" fill="url(#auraGrad)"/>
+                            <g id="ai-star-scale">
+                              <g id="ai-star-rot">
+                                <path d="M 0,-12 L 2.2,-3.4 L 9.5,-8.2 L 3.8,-1.2 L 12,0 L 3.8,1.2 L 9.5,8.2 L 2.2,3.4 L 0,12 L -2.2,3.4 L -9.5,8.2 L -3.8,1.2 L -12,0 L -3.8,-1.2 L -9.5,-8.2 L -2.2,-3.4 Z" fill="#D97757"/>
+                              </g>
+                            </g>
+                          </g>
+                          <circle id="ai-dot-0" cx="44" cy="-17.5" r="1.8" fill="#D97757"/>
+                          <circle id="ai-dot-1" cx="49.2" cy="-19.7" r="1.8" fill="#D97757"/>
+                          <circle id="ai-dot-2" cx="54.4" cy="-21.9" r="1.8" fill="#D97757"/>
+                        </g>
+                        <g id="prop-beret" opacity="0">
+                          <path d="M 3,-70 C 4,-77 9,-81 13,-78 C 11,-75 8,-73 7,-69 Z" fill="url(#beretGrad)" stroke="#6A2A2A" stroke-width="1.25"/>
+                          <path d="M -28,-44 C -36,-54 -22,-69 4,-71 C 28,-73 42,-61 36,-49 C 31,-41 18,-41 2,-41 C -14,-41 -23,-40 -28,-44 Z" fill="url(#beretGrad)" stroke="#6A2A2A" stroke-width="1.25"/>
+                          <path d="M -26,-45 Q 2,-38 30,-47 L 28,-41 Q 2,-33 -24,-40 Z" fill="url(#beretBandGrad)" stroke="#6A2A2A" stroke-width="1.25"/>
+                        </g>
+                        <g id="prop-hat" opacity="0">
+                          <path d="M -28,-44 C -29,-64 -16,-74 0,-74 C 16,-74 29,-64 28,-44 Q 0,-39 -28,-44 Z" fill="url(#hatGrad)" stroke="#8A5C18" stroke-width="1.25"/>
+                          <path d="M -6.5,-73.5 C -4,-76.5 4,-76.5 6.5,-73.5 L 5.5,-44.5 Q 0,-42.5 -5.5,-44.5 Z" fill="url(#hatRidgeGrad)" stroke="#8A5C18" stroke-width="1.25"/>
+                          <path d="M -34,-44 Q 0,-35 34,-44 Q 36,-40 28,-38 Q 0,-31 -28,-38 Q -36,-40 -34,-44 Z" fill="url(#hatBrimGrad)" stroke="#8A5C18" stroke-width="1.25"/>
+                          <ellipse cx="-11.5" cy="-58.5" rx="5.8" ry="2.4" fill="#FFFFFF" opacity="0.69"/>
+                          <rect x="-18" y="-49.5" width="36" height="2.4" rx="1.2" fill="rgba(255,250,224,0.78)"/>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <g id="front-props">
+                    <g id="prop-popcorn" opacity="0"></g>
+                    <g id="pop-carry" opacity="0"></g>
+                    <ellipse id="crumb-1" rx="2.1" ry="2" fill="url(#kernelButterGrad)" opacity="0"/>
+                    <ellipse id="crumb-2" rx="1.8" ry="1.8" fill="url(#kernelLightGrad)" opacity="0"/>
+                  </g>
+                  <g id="motes" opacity="0">
+                    <text id="mote-1" class="mote-label" font-size="11.5" x="126" y="176">{ }</text>
+                    <text id="mote-2" class="mote-label" font-size="10.5" x="304" y="176">&lt;/&gt;</text>
+                  </g>
+                  <g id="particles"></g>
+                  <g id="caps"></g>
+                </svg>
+                <span class="visually-hidden" id="stage-status" aria-live="polite"></span>
+              </div>
+            </div>
+            <div class="play-side">
+              <p class="play-hint">敲几下键盘试试——它会跟上你。</p>
+              <div class="ctrl-group">
+                <span class="ctrl-label" id="label-scene">场景</span>
+                <div class="chip-row" role="group" aria-labelledby="label-scene">
+                  <button type="button" class="chip" data-scene="idle" aria-pressed="true">待机</button>
+                  <button type="button" class="chip" data-scene="music" aria-pressed="false">听歌</button>
+                  <button type="button" class="chip" data-scene="video" aria-pressed="false">看视频</button>
+                  <button type="button" class="chip" data-scene="ai" aria-pressed="false">AI 工具</button>
+                  <button type="button" class="chip" data-scene="design" aria-pressed="false">做设计</button>
+                  <button type="button" class="chip" data-scene="cad" aria-pressed="false">工程 CAD</button>
+                  <button type="button" class="chip" data-scene="code" aria-pressed="false">写代码</button>
+                </div>
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label" id="label-cat">猫咪</span>
+                <div class="chip-row" role="group" aria-labelledby="label-cat">
+                  <button type="button" class="chip" data-cat="wednesday" aria-pressed="true">星期三</button>
+                  <button type="button" class="chip" data-cat="orange" aria-pressed="false">奶油橘猫</button>
+                  <button type="button" class="chip" data-cat="calico" aria-pressed="false">日本短尾三花</button>
+                  <button type="button" class="chip" data-cat="tabby" aria-pressed="false">长毛虎斑</button>
+                  <button type="button" class="chip" data-cat="coffee" aria-pressed="false">咖啡</button>
+                  <button type="button" class="chip" data-cat="silver" aria-pressed="false">英短银渐层</button>
+                  <button type="button" class="chip" data-cat="siamese" aria-pressed="false">暹罗猫</button>
+                </div>
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label" id="label-keys">屏幕键盘</span>
+                <div class="screen-keys" role="group" aria-labelledby="label-keys">
+                  <button type="button" data-press="a">A</button>
+                  <button type="button" data-press="s">S</button>
+                  <button type="button" data-press="d">D</button>
+                  <button type="button" data-press="f">F</button>
+                  <button type="button" data-press="g">G</button>
+                  <button type="button" data-press="h">H</button>
+                  <button type="button" data-press="j">J</button>
+                  <button type="button" data-press="k">K</button>
+                  <button type="button" data-press="l">L</button>
+                  <button type="button" class="wide" data-press="space">空格</button>
+                  <button type="button" class="wide" id="pet-btn">摸摸头</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 功能 -->
+      <section class="section" id="features">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="title">它会陪你一起用电脑</h2>
+            <p class="secondary">点一点、敲一敲，就知道它会什么。</p>
+          </div>
+          <div class="feature-grid">
+            <article class="card feature-card">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5a8 8 0 0 1 16 0"/><rect x="2.5" y="10" width="4" height="7" rx="2"/><rect x="17.5" y="10" width="4" height="7" rx="2"/><path d="M6.5 17v1.5A2.5 2.5 0 0 0 9 21h2"/></svg>
+              </span>
+              <h3 class="heading">场景互动</h3>
+              <p>识别软件，自动换道具陪你</p>
+              <ul>
+                <li>听歌戴耳机跟拍点头，看视频捧爆米花，开会戴耳麦配 2.5D 线圈本</li>
+                <li>AI 工具亮品牌角标：Claude、ChatGPT、Gemini、DeepSeek、Kimi、豆包、Cursor、Copilot、Codex、Antigravity、Windsurf、Trae、Qoder</li>
+                <li>设计认 Figma、Premiere，戴贝雷帽拿木调色板；CAD / 3D 认 SolidWorks、Blender，连续工作 25 分钟提醒你按 Ctrl+S 保存</li>
+              </ul>
+            </article>
+
+            <article class="card feature-card">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="2"/><path d="M6 11h.01M10 11h.01M14 11h.01M18 11h.01M6 14.5h.01M18 14.5h.01M9.5 14.5h5"/></svg>
+              </span>
+              <h3 class="heading">实时互动</h3>
+              <p>你动一下，它跟一下</p>
+              <ul>
+                <li>打字跟敲，键帽亮起、键标飘出；敲太快它会流汗、暴走</li>
+                <li>摸头会贴贴冒爱心，揉太快会不耐烦；视线跟着你的指针走</li>
+                <li>长按 0.2 秒，它侧身抱住键鼠，陪你把窗口拖到顺手的位置</li>
+                <li>没事时自己过日子：3/4 视角大伸懒腰、飞机耳哈欠、慢眨眼飞吻、踩奶、揣手手、舔爪洗脸、玩 2.5D 毛线球、推 2.5D 水杯、抓虫、抖耳、发呆看浮尘、趴睡</li>
+              </ul>
+            </article>
+
+            <article class="card feature-card">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 8h11a5 5 0 0 1 4.9 6l-.6 2.6a3 3 0 0 1-5.3 1.4L14.5 16h-5l-2 2A3 3 0 0 1 2.2 16.6L1.6 14A5 5 0 0 1 6.5 8Z"/><path d="M8 11v4M6 13h4"/><circle cx="15.5" cy="11.5" r="0.4" fill="currentColor"/><circle cx="18" cy="14" r="0.4" fill="currentColor"/></svg>
+              </span>
+              <h3 class="heading">手柄模式</h3>
+              <p>接上手柄，它抱着一起玩</p>
+              <ul>
+                <li>Xbox 与 PS5 DualSense 都支持，按键、摇杆、扳机实时跟动</li>
+              </ul>
+            </article>
+
+            <article class="card feature-card">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5S3.5 15.6 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 6-8.5 10.9-8.5 10.9Z"/></svg>
+              </span>
+              <h3 class="heading">陪伴与关怀</h3>
+              <p>护着你的密码，也护着你</p>
+              <ul>
+                <li>密码防窥：输入密码时它闭眼停爪，键盘盖上磨砂防窥罩，敲什么都不显示</li>
+                <li>到饭点举起 2.5D 小鱼干饭碗；坐太久举冰块柠檬水杯，或者带你一起伸个懒腰</li>
+                <li>老板键 Ctrl+Alt+H 一键藏猫；穿透模式下按住 Alt 可以临时把它抓起来挪位置</li>
+              </ul>
+            </article>
+
+            <article class="card feature-card">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+              </span>
+              <h3 class="heading">外观定制</h3>
+              <p>拼毛色花纹，做你的猫</p>
+              <ul>
+                <li>皮肤工坊：毛色、花纹、眼睛自由拼，存成你自己的猫</li>
+                <li>桌面搭档也能换：5 款键盘 + 5 款鼠标（含苹果妙控）随心配</li>
+              </ul>
+            </article>
+          </div>
+          <p class="caption feature-note">小事也齐全：今日敲键统计看得见，开机自启不用每天手动开。</p>
+        </div>
+      </section>
+
+      <!-- 演示 -->
+      <section class="section" id="demos">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="title">看看它动起来的样子</h2>
+          </div>
+          <div class="demo-grid">
+            <article class="demo-card">
+              <div class="demo-frame">
+                <img class="demo-img" src="assets/demo-context.gif" width="480" height="320" alt="场景互动演示动图：耳机听歌、爆米花、AI 角标、安全帽与蓝图轮播" loading="lazy" />
+              </div>
+              <div class="demo-caption">
+                <span class="heading">场景互动</span>
+                <span class="caption cap-note">3 : 2</span>
+              </div>
+            </article>
+
+            <article class="demo-card">
+              <div class="demo-frame">
+                <img class="demo-img" src="assets/demo-typing.gif" width="480" height="320" alt="打字跟敲演示动图：爪子跟着敲键，键帽亮起，键标飘出，还会握鼠标点击" loading="lazy" />
+              </div>
+              <div class="demo-caption">
+                <span class="heading">打字跟敲</span>
+                <span class="caption cap-note">3 : 2</span>
+              </div>
+            </article>
+
+            <article class="demo-card">
+              <div class="demo-frame">
+                <img class="demo-img" src="assets/demo-petting.gif" width="480" height="320" alt="摸头贴贴演示动图：手揉头时小猫眯眼贴靠，腮红和爱心星星飘起" loading="lazy" />
+              </div>
+              <div class="demo-caption">
+                <span class="heading">摸头贴贴</span>
+                <span class="caption cap-note">3 : 2</span>
+              </div>
+            </article>
+
+            <article class="demo-card">
+              <div class="demo-frame">
+                <img class="demo-img" src="assets/demo-gamepad.gif" width="480" height="320" alt="手柄模式演示动图：小猫抱着 PS5 DualSense 手柄，按键和摇杆实时跟动" loading="lazy" />
+              </div>
+              <div class="demo-caption">
+                <span class="heading">手柄模式</span>
+                <span class="caption cap-note">3 : 2</span>
+              </div>
+            </article>
+
+            <article class="demo-card">
+              <div class="demo-frame">
+                <img class="demo-img" src="assets/demo-password.gif" width="480" height="320" alt="密码防窥演示动图：输入密码时小猫闭眼停爪，键盘盖上带锁的磨砂防窥罩" loading="lazy" />
+              </div>
+              <div class="demo-caption">
+                <span class="heading">密码防窥</span>
+                <span class="caption cap-note">闭眼停爪 + 磨砂防窥罩</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 猫咪样式 -->
+      <section class="section" id="cats">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="title">七只猫，挑一只陪你</h2>
+            <p class="secondary">星期三是默认猫；带「本项目新增」的四只是这个项目自己加的样式。</p>
+          </div>
+          <div class="cat-grid">
+            <article class="card cat-card">
+              <div class="cat-portrait-wrap">
+                <img class="cat-portrait" src="assets/portrait-wednesday.png" width="1175" height="1033" alt="星期三 — 应用代码渲染的真实样式图" />
+              </div>
+              <span class="cat-name">星期三</span>
+              <span class="cat-tags">
+                <span class="cat-tag">默认</span>
+                <span class="cat-tag">本项目新增</span>
+              </span>
+            </article>
+
+            <article class="card cat-card">
+              <div class="cat-portrait-wrap">
+                <img class="cat-portrait" src="assets/portrait-ginger.png" width="1174" height="1033" alt="奶油橘猫 — 应用代码渲染的真实样式图" />
+              </div>
+              <span class="cat-name">奶油橘猫</span>
+              <span class="cat-tags"></span>
+            </article>
+
+            <article class="card cat-card">
+              <div class="cat-portrait-wrap">
+                <img class="cat-portrait" src="assets/portrait-bobtail.png" width="1078" height="1093" alt="日本短尾三花 — 应用代码渲染的真实样式图" />
+              </div>
+              <span class="cat-name">日本短尾三花</span>
+              <span class="cat-tags"></span>
+            </article>
+
+            <article class="card cat-card">
+              <div class="cat-portrait-wrap">
+                <img class="cat-portrait" src="assets/portrait-tabby.png" width="1360" height="1099" alt="长毛虎斑 — 应用代码渲染的真实样式图" />
+              </div>
+              <span class="cat-name">长毛虎斑</span>
+              <span class="cat-tags"></span>
+            </article>
+
+            <article class="card cat-card">
+              <div class="cat-portrait-wrap">
+                <img class="cat-portrait" src="assets/portrait-coffee.png" width="1176" height="1033" alt="咖啡 — 应用代码渲染的真实样式图" />
+              </div>
+              <span class="cat-name">咖啡</span>
+              <span class="cat-tags">
+                <span class="cat-tag">本项目新增</span>
+              </span>
+            </article>
+
+            <article class="card cat-card">
+              <div class="cat-portrait-wrap">
+                <img class="cat-portrait" src="assets/portrait-silvershaded.png" width="1174" height="1033" alt="英短银渐层 — 应用代码渲染的真实样式图" />
+              </div>
+              <span class="cat-name">英短银渐层</span>
+              <span class="cat-tags">
+                <span class="cat-tag">本项目新增</span>
+              </span>
+            </article>
+
+            <article class="card cat-card">
+              <div class="cat-portrait-wrap">
+                <img class="cat-portrait" src="assets/portrait-siamese.png" width="1174" height="1033" alt="暹罗猫 — 应用代码渲染的真实样式图" />
+              </div>
+              <span class="cat-name">暹罗猫</span>
+              <span class="cat-tags">
+                <span class="cat-tag">本项目新增</span>
+              </span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 下载 -->
+      <section class="section" id="download">
+        <div class="wrap">
+          <div class="card download-panel">
+            <h2 class="title">把小猫带回家 <span class="dl-ver ver-num">v1.9.3</span></h2>
+            <p>绿色版免安装，安装包装好后会自动更新。支持 Windows 10 / 11。</p>
+            <div class="dl-actions">
+              <div class="dl-item">
+                <a class="btn btn-primary dl-btn" id="dl-portable" href="https://github.com/poxxz/keyboard-cat-desktop/releases/latest" target="_blank" rel="noopener">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+                  <span class="dl-btn-text"><span class="dl-btn-label">下载绿色版</span><span class="dl-btn-sub">免安装，双击就能用</span></span>
+                </a>
+                <p class="dl-file" id="dl-portable-name" title="KeyboardCat.exe">KeyboardCat.exe</p>
+              </div>
+              <div class="dl-item">
+                <a class="btn btn-secondary dl-btn" id="dl-setup" href="https://github.com/poxxz/keyboard-cat-desktop/releases/latest" target="_blank" rel="noopener">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+                  <span class="dl-btn-text"><span class="dl-btn-label">下载安装包</span><span class="dl-btn-sub">装好后自动更新</span></span>
+                </a>
+                <p class="dl-file" id="dl-setup-name" title="KeyboardCat-1.9.3-Windows-Setup.exe">KeyboardCat-1.9.3-Windows-Setup.exe</p>
+              </div>
+            </div>
+            <p class="caption">国内下载慢？用 <a id="dl-gitee" href="https://gitee.com/poxxz/keyboard-cat-desktop/releases" target="_blank" rel="noopener">Gitee 发布页</a>，文件完全一样。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 更新日志 -->
+      <section class="section" id="changelog">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="title">更新日志</h2>
+            <p class="secondary">本页打开时自动同步仓库里的最新版本条目。</p>
+          </div>
+          <div class="card changelog-card core-card">
+            <h3 class="heading">核心功能一览</h3>
+            <div class="cl-table">
+              <div class="cl-row">
+                <p class="cl-row-title">猫咪外观</p>
+                <p>7 只猫任选，默认是金眼黑猫星期三；还能在皮肤工坊捏自己的猫——换花纹、戴配饰，做好的皮肤可以分享给朋友。</p>
+              </div>
+              <div class="cl-row">
+                <p class="cl-row-title">桌面设备</p>
+                <p>5 款键盘、5 款鼠标自由搭配；插上 Xbox 或 PS5 手柄，它就抱着手柄陪你玩。</p>
+              </div>
+              <div class="cl-row">
+                <p class="cl-row-title">实时互动</p>
+                <p>你打字它敲键盘，你点鼠标它跟着点；打太快它会流汗，摸它头会贴贴，输密码时它闭上眼帮你挡着。</p>
+              </div>
+              <div class="cl-row">
+                <p class="cl-row-title">自然行为</p>
+                <p>闲下来它自己玩：伸懒腰、打哈欠、踩奶、舔爪洗脸、推水杯、抓虫子、趴着睡觉。</p>
+              </div>
+              <div class="cl-row">
+                <p class="cl-row-title">场景感知</p>
+                <p>听歌、看视频、开会、写代码、画图、做工程图，它都看得懂，换上对应的小道具陪你；全程只在你电脑上判断，不联网。</p>
+              </div>
+              <div class="cl-row">
+                <p class="cl-row-title">健康关怀</p>
+                <p>到饭点举着小鱼干饭碗喊你吃饭；坐久了提醒你喝水、起来伸个懒腰。</p>
+              </div>
+              <div class="cl-row">
+                <p class="cl-row-title">顺手好用</p>
+                <p>动画跟得上高刷屏；老板键一按立刻藏起来；全屏打游戏、看视频时自动隐身；还能看今天敲了多少下键盘。</p>
+              </div>
+            </div>
+          </div>
+          <div class="card changelog-card">
+            <div id="changelog-body">
+              <h3 class="heading">v1.9.4（2026-12-03）</h3>
+              <ul>
+                <li><strong>VS Code 等编辑器识别补全</strong>：补齐 <code>code - insiders</code>、<code>vscodium</code>、<code>codium</code>、<code>HBuilderX</code>、<code>微信开发者工具</code>、<code>Neovim/Vim</code> 与 JetBrains 全家桶进程识别，新增 <code>Visual Studio Code</code> / <code>VSCodium</code> / <code>Microsoft Visual Studio</code> 窗口标题兜底（兼容 Insiders 及提权窗口）；状态栏精确显示具体编辑器名称。</li>
+                <li><strong>专注小眼镜 + 专属编码角标</strong>：进入写代码状态时自动戴上专注圆框小眼镜，耳侧悬浮对应专属矢量角标（VS Code 蓝丝带、Visual Studio 紫丝带、JetBrains 渐变条、终端 <code>&gt;_</code>、通用 <code>&lt;/&gt;</code>），支持全部内置品种与自定义皮肤。</li>
+                <li><strong>切换轻提示气泡</strong>：为 <code>Coding</code> 状态开启气泡轻提示（带 <code>&lt;/&gt;</code> 图标与品牌色，5 分钟单应用冷却防打扰），按 VS Code / Visual Studio / JetBrains / 终端定制文案。</li>
+              </ul>
+            </div>
+            <p class="caption"><a href="https://github.com/poxxz/keyboard-cat-desktop/blob/main/CHANGELOG.md" target="_blank" rel="noopener">查看完整更新日志</a></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 常见问题 -->
+      <section class="section" id="faq">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="title">常见问题</h2>
+          </div>
+          <div class="faq-list">
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p1" id="faq-b1">浏览器下载时提示「不安全」或把文件拦下来了？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p1" role="region" aria-labelledby="faq-b1"><div class="faq-panel-inner"><p class="faq-a">这是浏览器的例行提醒，个人开发的小软件大多会遇到。确认是从本页下载的，点「保留」就能继续。</p></div></div>
+            </article>
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p2" id="faq-b2">安装时弹出「Windows 已保护你的电脑」？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p2" role="region" aria-labelledby="faq-b2"><div class="faq-panel-inner"><p class="faq-a">点一下「更多信息」，再点「仍要运行」就可以装了。用绿色版更省事：下载后双击就能打开，不用安装。</p></div></div>
+            </article>
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p3" id="faq-b3">杀毒软件报警怎么办？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p3" role="region" aria-labelledby="faq-b3"><div class="faq-panel-inner"><p class="faq-a">小猫需要知道你按了哪个键、点了哪里鼠标，杀毒软件对这类软件比较敏感。放心：它全程只在你电脑上运行，不联网、不上传。把下载的文件加入杀毒软件信任名单即可。</p></div></div>
+            </article>
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p4" id="faq-b4">GitHub 下载很慢或打不开？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p4" role="region" aria-labelledby="faq-b4"><div class="faq-panel-inner"><p class="faq-a">用本页的 Gitee 下载，国内速度快很多，文件和 GitHub 完全一样。</p></div></div>
+            </article>
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p5" id="faq-b5">装好了却找不到小猫？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p5" role="region" aria-labelledby="faq-b5"><div class="faq-panel-inner"><p class="faq-a">它在屏幕右下角的系统托盘里。没看到的话，点托盘旁边的「^」小箭头，展开就能找到。</p></div></div>
+            </article>
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p6" id="faq-b6">需要什么系统？有 Mac 版吗？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p6" role="region" aria-labelledby="faq-b6"><div class="faq-panel-inner"><p class="faq-a">Windows 10 或 11 就能跑，不用额外装任何东西。目前没有苹果电脑（Mac）版本。</p></div></div>
+            </article>
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p7" id="faq-b7">自动更新失败？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p7" role="region" aria-labelledby="faq-b7"><div class="faq-panel-inner"><p class="faq-a">到本页下载最新版，直接覆盖安装就行，你的设置和皮肤都不会丢。</p></div></div>
+            </article>
+            <article class="card faq-item">
+              <h3 class="faq-q"><button type="button" class="faq-btn" aria-expanded="false" aria-controls="faq-p8" id="faq-b8">手柄连上没反应？<svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+              <div class="faq-panel" id="faq-p8" role="region" aria-labelledby="faq-b8"><div class="faq-panel-inner"><p class="faq-a">Xbox 手柄插上就能用；PS5 手柄用数据线或蓝牙连上就行，不用装别的软件。再到设置里确认输入模式选的是「自动」或「手柄」。</p></div></div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <p class="caption">基于 liangcyprus855-ship-it/keyboard-cat-desktop 的 MIT 授权代码独立发展，感谢原作者。</p>
+        <p class="caption">键盘小黑猫 <span class="ver-num">v1.9.3</span> · MIT 许可证</p>
+      </div>
+    </footer>
+    <script>
+      (function () {
+        "use strict";
+        var SVGNS = "http://www.w3.org/2000/svg";
+        var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        function $(id) { return document.getElementById(id); }
+        function el(tag, attrs, parent) {
+          var n = document.createElementNS(SVGNS, tag);
+          if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+          if (parent) parent.appendChild(n);
+          return n;
+        }
+        function setAll(selector, fn) {
+          var els = document.querySelectorAll(selector);
+          for (var i = 0; i < els.length; i++) fn(els[i]);
+        }
+        /* ---- CatArt.cs 数学助手（逐项转录） ---- */
+        function Limit(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+        function Smooth(x) { x = Limit(x, 0, 1); return x * x * (3 - 2 * x); }
+        function Pulse(age, dur) {
+          if (age < 0 || age > dur) return 0;
+          return Math.min(1, Math.sin(Math.PI * age / dur) * 1.4);
+        }
+        function Beat(age) {
+          if (age < 0 || age > 0.24) return 0;
+          return age < 0.065 ? 1 : 1 - Smooth((age - 0.065) / 0.175);
+        }
+        function MixPt(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+        function fmt(n) { return Math.round(n * 100) / 100; }
+        function pathFromPts(pts) {
+          var d = "M " + fmt(pts[0][0]) + "," + fmt(pts[0][1]);
+          for (var i = 1; i < pts.length; i++) d += " L " + fmt(pts[i][0]) + "," + fmt(pts[i][1]);
+          return d + " Z";
+        }
+
+        /* ================= DeskArt.cs：键盘透视投影 ================= */
+        var FORWARD = 14.0;
+        function Project(u, v, lift) {
+          lift = lift || 0;
+          var depth = (v + 0.25) / 5.5;
+          var scale = 1 / (1 - 0.15 * depth);
+          return [241 + (7.5 - u) * 12.2 * scale, 234 + 38.25 * depth * scale - lift];
+        }
+        function Panel(left, rear, right, front, rx, ry) {
+          var arc = 0.552285;
+          rx = Math.min(rx, (right - left) / 2); ry = Math.min(ry, (front - rear) / 2);
+          function P(u, v) { return Project(u, v, Panel._lift || 0); }
+          var d = "";
+          d += "M " + fmt(P(left + rx, rear)[0]) + "," + fmt(P(left + rx, rear)[1]);
+          d += " L " + fmt(P(right - rx, rear)[0]) + "," + fmt(P(right - rx, rear)[1]);
+          var c1 = P(right - rx * (1 - arc), rear), c2 = P(right, rear + ry * (1 - arc)), e1 = P(right, rear + ry);
+          d += " C " + fmt(c1[0]) + "," + fmt(c1[1]) + " " + fmt(c2[0]) + "," + fmt(c2[1]) + " " + fmt(e1[0]) + "," + fmt(e1[1]);
+          d += " L " + fmt(P(right, front - ry)[0]) + "," + fmt(P(right, front - ry)[1]);
+          var c3 = P(right, front - ry * (1 - arc)), c4 = P(right - rx * (1 - arc), front), e2 = P(right - rx, front);
+          d += " C " + fmt(c3[0]) + "," + fmt(c3[1]) + " " + fmt(c4[0]) + "," + fmt(c4[1]) + " " + fmt(e2[0]) + "," + fmt(e2[1]);
+          d += " L " + fmt(P(left + rx, front)[0]) + "," + fmt(P(left + rx, front)[1]);
+          var c5 = P(left + rx * (1 - arc), front), c6 = P(left, front - ry * (1 - arc)), e3 = P(left, front - ry);
+          d += " C " + fmt(c5[0]) + "," + fmt(c5[1]) + " " + fmt(c6[0]) + "," + fmt(c6[1]) + " " + fmt(e3[0]) + "," + fmt(e3[1]);
+          d += " L " + fmt(P(left, rear + ry)[0]) + "," + fmt(P(left, rear + ry)[1]);
+          var c7 = P(left, rear + ry * (1 - arc)), c8 = P(left + rx * (1 - arc), rear), e4 = P(left + rx, rear);
+          d += " C " + fmt(c7[0]) + "," + fmt(c7[1]) + " " + fmt(c8[0]) + "," + fmt(c8[1]) + " " + fmt(e4[0]) + "," + fmt(e4[1]);
+          return d + " Z";
+        }
+        function PanelLift(left, rear, right, front, rx, ry, lift) {
+          Panel._lift = lift; var d = Panel(left, rear, right, front, rx, ry); Panel._lift = 0; return d;
+        }
+        var KEY_ROWS = [
+          { codes: [0xA2, 0x5B, 0xA4, 0x20, 0xA5, 0x5C, 0x5D, 0xA3],
+            legends: ["Ctrl", "◇", "Alt", "", "Alt", "◇", "≡", "Ctrl"],
+            units: [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25] },
+          { codes: [0xA0, 90, 88, 67, 86, 66, 78, 77, 0xBC, 0xBE, 0xBF, 0xA1],
+            legends: ["⇧", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "⇧"],
+            units: [2.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.75] },
+          { codes: [0x14, 65, 83, 68, 70, 71, 72, 74, 75, 76, 0xBA, 0xDE, 0x0D],
+            legends: ["⇪", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "↵"],
+            units: [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25] },
+          { codes: [0x09, 81, 87, 69, 82, 84, 89, 85, 73, 79, 80, 0xDB, 0xDD, 0xDC],
+            legends: ["⇥", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"],
+            units: [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5] },
+          { codes: [0x1B, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 0xBD, 0xBB, 0x08],
+            legends: ["Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "⌫"],
+            units: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2] }
+        ];
+        var KEYS = [];
+        KEY_ROWS.forEach(function (rowDef, row) {
+          var u = 0;
+          rowDef.codes.forEach(function (code, i) {
+            var un = rowDef.units[i];
+            KEYS.push({ code: code, legend: rowDef.legends[i], u: u, v: row, units: un,
+                        center: Project(u + un / 2, row + 0.485, 1.15),
+                        accent: code === 0x0D || code === 0x1B });
+            u += un;
+          });
+        });
+        function KeyFace(key, skirt) {
+          var inset = 0.062 - (skirt ? 0.035 : 0);
+          return PanelLift(key.u + inset, key.v + (skirt ? 0.065 : 0.12),
+                           key.u + key.units - inset, key.v + (skirt ? 0.96 : 0.85),
+                           0.1, 0.14, skirt ? -0.34 : 1.15);
+        }
+        function findKey(vk) {
+          for (var i = 0; i < KEYS.length; i++) if (KEYS[i].code === vk) return KEYS[i];
+          return null;
+        }
+
+        /* ---- 构建桌面：键盘壳 + 键帽 + 点亮层 + 经典鼠标（MouseArt.cs 路径） ---- */
+        var litByVk = {};
+        (function buildDesk() {
+          var desk = $("desk");
+          var kb = el("g", { transform: "translate(0," + FORWARD + ")" }, desk);
+          var shape = PanelLift(-0.46, -0.25, 15.46, 5.25, 0.24, 0.34, 0);
+          for (var drop = 6.2; drop >= 0.2 - 1e-9; drop -= 1.0) {
+            el("path", { d: shape, fill: "#262629", transform: "translate(0," + fmt(drop) + ")" }, kb);
+          }
+          el("path", { d: shape, fill: "#66655E", transform: "translate(0,1.18)" }, kb);
+          el("path", { d: shape, fill: "url(#caseGrad)" }, kb);
+          el("path", { d: PanelLift(-0.09, -0.01, 15.09, 5.01, 0.24 * 0.65, 0.34 * 0.65, 0), fill: "#77756B" }, kb);
+          var keysG = el("g", {}, kb), litG = el("g", {}, kb), legG = el("g", {}, kb);
+          KEYS.forEach(function (key) {
+            el("path", { d: KeyFace(key, true), fill: "url(#keyEdgeGrad)" }, keysG);
+            el("path", { d: KeyFace(key, false), fill: key.accent ? "url(#keyAccentGrad)" : "url(#keyFaceGrad)" }, keysG);
+            var g1 = Project(key.u + 0.18, key.v + 0.18, 1.15), g2 = Project(key.u + key.units - 0.18, key.v + 0.18, 1.15);
+            el("line", { x1: fmt(g1[0]), y1: fmt(g1[1]), x2: fmt(g2[0]), y2: fmt(g2[1]),
+                         stroke: "rgba(251,242,218,0.45)", "stroke-width": 0.45 }, keysG);
+            var lit = el("g", { opacity: 0 }, litG);
+            el("path", { d: KeyFace(key, false), fill: "#DAF575" }, lit);
+            litByVk[key.code] = lit;
+          });
+          KEYS.forEach(function (key) {
+            if (!key.legend) return;
+            var cx = key.center[0], cy = key.center[1];
+            var t1 = el("text", { x: fmt(cx), y: fmt(cy), "class": "kb-legend" + (key.legend.length > 1 ? " small" : ""),
+                                  transform: "rotate(180 " + fmt(cx) + " " + fmt(cy) + ")" }, legG);
+            t1.textContent = key.legend;
+            var lit = litByVk[key.code];
+            if (lit) {
+              var t2 = el("text", { x: fmt(cx), y: fmt(cy), "class": "kb-legend kb-legend-lit" + (key.legend.length > 1 ? " small" : ""),
+                                    transform: "rotate(180 " + fmt(cx) + " " + fmt(cy) + ")" }, lit);
+              t2.textContent = key.legend;
+            }
+          });
+          /* MouseArt 经典鼠标，中心 (104, 274)，倾角 11° */
+          var mouse = el("g", { transform: "translate(104,274) rotate(11)" }, desk);
+          var foot = "M -13.9,-6.7 C -9,-14 7,-15 13.4,-7.2 C 14.7,-3.1 15.1,4.7 14,10 C 13,15 7.2,17.3 .3,17.5 C -7,17.7 -12.7,15.8 -14,11.9 C -15,8.5 -15.4,-.3 -13.9,-6.7 Z";
+          var deck = "M -.7,-16.5 C 7.7,-16.9 13.2,-12.3 14,-5.7 C 14.8,.4 14.7,5.7 13.6,8.5 C 12.2,11.9 6.4,13.6 .1,13.6 C -6.1,13.6 -12.3,12.1 -13.7,8.7 C -14.8,5.4 -15.2,-.7 -14.2,-6.4 C -13.2,-12.6 -8.3,-16.2 -.7,-16.5 Z";
+          el("path", { d: foot, fill: "url(#mouseWallGrad)", stroke: "#504C45", "stroke-width": 0.85 }, mouse);
+          el("path", { d: deck, fill: "url(#mouseCrownGrad)", stroke: "#504C45", "stroke-width": 0.55 }, mouse);
+          el("rect", { x: -2.4, y: 2.15, width: 4.8, height: 7.8, rx: 2.26, fill: "#776440" }, mouse);
+          el("rect", { x: -1.77, y: 2.77, width: 3.54, height: 6.52, rx: 1.58, fill: "url(#wheelGrad)" }, mouse);
+          for (var wi = 0; wi < 3; wi++) {
+            var wy = 2.15 + 7.8 * (0.31 + wi * 0.17);
+            el("line", { x1: -1.15, y1: fmt(wy), x2: 1.15, y2: fmt(wy + 0.11), stroke: "#CB8C28", "stroke-width": 0.48 }, mouse);
+          }
+          el("path", { d: "M -11,-9.7 Q -8.1,-13.6 -3,-14.3", fill: "none", stroke: "#FFFFFF", "stroke-width": 0.95, "stroke-linecap": "round" }, mouse);
+          el("path", { d: "M -8.7,13.1 Q -5.3,14.5 -2.5,14.6", fill: "none", stroke: "#C9C4B4", "stroke-width": 0.58, "stroke-linecap": "round" }, mouse);
+          el("rect", { x: -2.1, y: 14.25, width: 4.2, height: 1.25, rx: 0.6, fill: "#615C50" }, mouse);
+          var contour = "M 2.65,1.05 Q 8.1,1.0 13.4,-.4 Q 14,5.6 12.8,8.35 Q 10.5,11.95 2.45,12.37 L 2.7,10.15 Z";
+          [1, -1].forEach(function (s) {
+            var bg = el("g", { transform: "scale(" + s + ",1)" }, mouse);
+            el("path", { d: contour, fill: "#989383" }, bg);
+            var fg = el("g", { transform: "translate(0,-0.4)" }, bg);
+            el("path", { d: contour, fill: "url(#btnGrad)" }, fg);
+          });
+        })();
+
+        /* ---- CatContextArt 桌面道具：蓝图 / 调色板 / 爆米花（转录几何） ---- */
+        function popcornCluster(parent, x, y, s) {
+          var g = el("g", { transform: "translate(" + fmt(x) + "," + fmt(y) + ") scale(" + s + ")" }, parent);
+          var parts = [[-2.4, 1.2, 4.0, 3.6, "url(#kernelButterGrad)"], [2.6, 1.0, 3.8, 3.5, "url(#kernelButterGrad)"],
+                       [0, -1.6, 4.5, 4.0, "url(#kernelLightGrad)"]];
+          parts.forEach(function (p) {
+            el("ellipse", { cx: p[0], cy: p[1], rx: p[2], ry: p[3], fill: p[4], stroke: "#C0923A", "stroke-width": 0.72 }, g);
+          });
+          el("ellipse", { cx: -1.4, cy: -2.8, rx: 1.4, ry: 1.0, fill: "#FFFFFF", opacity: 0.69 }, g);
+          return g;
+        }
+        (function buildProps() {
+          /* 蓝图（右桌位，基准点 314,224） */
+          var bp = $("prop-blueprint");
+          var inner = el("g", { id: "bp-inner" }, bp);
+          el("ellipse", { cx: 0, cy: 14.5, rx: 26, ry: 6, fill: "rgba(72,56,40,0.17)" }, inner);
+          var sheet = "M -24,-9 L 15,-14 L 22,10 L -17,15 Z";
+          el("path", { d: sheet, fill: "url(#bpGrad)", stroke: "#1E4480", "stroke-width": 1.15 }, inner);
+          var clip = el("g", { "clip-path": "url(#bpClip)" }, inner);
+          for (var i = -18; i <= 16; i += 6)
+            el("line", { x1: i, y1: -16, x2: i + 5, y2: 16, stroke: "rgba(224,242,255,0.45)", "stroke-width": 0.7 }, clip);
+          for (var j = -8; j <= 10; j += 6)
+            el("line", { x1: -24, y1: j, x2: 22, y2: j - 4, stroke: "rgba(224,242,255,0.45)", "stroke-width": 0.7 }, clip);
+          var draw = el("g", { fill: "none", stroke: "rgba(230,248,253,0.9)", "stroke-width": 1.05 }, clip);
+          el("ellipse", { cx: -2, cy: -0.5, rx: 6.2, ry: 5, fill: "none" }, draw);
+          el("ellipse", { cx: -2, cy: -0.5, rx: 2.2, ry: 1.8, fill: "none" }, draw);
+          el("line", { x1: -11, y1: -0.5, x2: 7, y2: -0.5 }, draw);
+          el("line", { x1: -2, y1: -7.5, x2: -2, y2: 6.5 }, draw);
+          el("line", { x1: -13, y1: 9.5, x2: 12, y2: 6.5 }, draw);
+          el("path", { d: sheet, fill: "none", stroke: "#1E4480", "stroke-width": 1.15 }, inner);
+          el("path", { d: "M -26,-9 C -28,-5 -24,13 -18,15 L -14,14 C -19,11 -22,-6 -21,-10 Z",
+                       fill: "url(#bpBackGrad)", stroke: "#1E4480", "stroke-width": 1.15 }, inner);
+          el("ellipse", { cx: -23.5, cy: -9.5, rx: 2.8, ry: 1.8, fill: "url(#bpGrad)", stroke: "#1E4480", "stroke-width": 1.15 }, inner);
+          var sq = el("g", { id: "bp-setsq" }, inner);
+          el("path", { d: "M 2,12 L 24,12 L 2,-10 Z", fill: "rgba(252,206,86,0.76)", stroke: "#A4721C", "stroke-width": 1.1 }, sq);
+          el("path", { d: "M 6,8.5 L 15.5,8.5 L 6,-1 Z", fill: "url(#bpGrad)", stroke: "#A4721C", "stroke-width": 1.1 }, sq);
+          for (var k = 5; k <= 20; k += 3)
+            el("line", { x1: k, y1: 12, x2: k, y2: 10.2, stroke: "#A4721C", "stroke-width": 1.1 }, sq);
+          /* 木调色板（右桌位，与蓝图同槽位） */
+          var pal = $("prop-palette");
+          var pin = el("g", { id: "pal-inner" }, pal);
+          el("ellipse", { cx: 1, cy: 12.5, rx: 25, ry: 6.2, fill: "rgba(72,56,40,0.17)" }, pin);
+          el("path", { d: "M -22,1 C -21,-9 -9,-15 6,-14 C 19,-13 25,-5 23,4 C 21,11 13,13 8,10 C 4,8 2,13 -4,15 C -14,17 -23,11 -22,1 Z",
+                       fill: "#A8784A", stroke: "#7A5230", "stroke-width": 1.2 }, pin);
+          el("path", { d: "M -22,-2 C -21,-12 -9,-18 6,-17 C 19,-16 25,-8 23,1 C 21,8 13,10 8,7 C 4,5 2,10 -4,12 C -14,14 -23,8 -22,-2 Z",
+                       fill: "url(#paletteWoodGrad)", stroke: "#7A5230", "stroke-width": 1.2 }, pin);
+          el("ellipse", { cx: 12.5, cy: 2.5, rx: 3.6, ry: 2.5, fill: "rgba(72,56,40,0.17)", stroke: "#7A5230", "stroke-width": 1.2 }, pin);
+          [[-14, -3.5, "#EE6656"], [-8.5, -10.5, "#F8C044"], [0.5, -12, "#66C494"], [9.5, -10, "#5CAEEC"], [-10.5, 4.5, "#B086E0"]].forEach(function (dab) {
+            el("ellipse", { cx: dab[0] + 0.6, cy: dab[1] + 1, rx: 3.7, ry: 2.6, fill: "rgba(72,56,40,0.17)" }, pin);
+            el("ellipse", { cx: dab[0], cy: dab[1], rx: 3.6, ry: 2.5, fill: dab[2] }, pin);
+            el("ellipse", { cx: dab[0] - 1, cy: dab[1] - 0.8, rx: 1.1, ry: 0.7, fill: "#FFFFFF", opacity: 0.69 }, pin);
+          });
+          var brush = el("g", { id: "pal-brush" }, pin);
+          el("rect", { x: -18, y: -13, width: 29, height: 3.8, rx: 1.8, fill: "url(#brushWoodGrad)", stroke: "#7A5230", "stroke-width": 1.2 }, brush);
+          el("rect", { x: 10.5, y: -13.2, width: 7.5, height: 4.2, rx: 1, fill: "url(#ferruleGrad)", stroke: "#7A5230", "stroke-width": 1.2 }, brush);
+          el("path", { d: "M 18,-13 C 23,-17 28,-17 29,-14 C 28,-10 23,-8 18,-10 Z", fill: "#EE6656", stroke: "#7A5230", "stroke-width": 1.2 }, brush);
+          el("ellipse", { cx: 23.5, cy: -14.2, rx: 1.6, ry: 0.8, fill: "#FFFFFF", opacity: 0.69 }, brush);
+          /* 爆米花桶（前方道具，基准点 214,200） */
+          var pop = $("prop-popcorn");
+          var pg = el("g", { id: "pop-inner" }, pop);
+          el("ellipse", { cx: 0, cy: 28, rx: 21, ry: 4.8, fill: "rgba(72,56,40,0.17)" }, pg);
+          [[-14, -14, 1], [-5, -19, 1.12], [6, -19, 1.08], [14, -14, 0.98], [-9, -12, 0.96], [1, -14, 1.08], [10, -12, 0.94]].forEach(function (c) {
+            popcornCluster(pg, c[0], c[1], c[2]);
+          });
+          var bucketShape = "M -21,-11 L 21,-11 L 15.5,25 Q 0,28.5 -15.5,25 Z";
+          el("path", { d: bucketShape, fill: "url(#bucketCreamGrad)" }, pg);
+          var bclip = el("g", { "clip-path": "url(#bucketClip)" }, pg);
+          [-15, -3.1, 8.8].forEach(function (rx) {
+            el("rect", { x: rx, y: -14, width: 6.2, height: 46, fill: "url(#bucketRedGrad)" }, bclip);
+          });
+          el("rect", { x: -24, y: -14, width: 48, height: 46, fill: "url(#bucketShadeGrad)" }, bclip);
+          el("path", { d: bucketShape, fill: "none", stroke: "#8C3E34", "stroke-width": 1.15 }, pg);
+          el("rect", { x: -22.5, y: -14.2, width: 45, height: 5.6, rx: 2.8, fill: "url(#bucketRimGrad)", stroke: "#8C3E34", "stroke-width": 1.15 }, pg);
+          el("ellipse", { cx: 0, cy: 8.5, rx: 8.2, ry: 5.4, fill: "url(#bucketRimGrad)", stroke: "#8C3E34", "stroke-width": 1.15 }, pg);
+          el("ellipse", { cx: 0, cy: 8.5, rx: 3.6, ry: 2.2, fill: "#F0A638" }, pg);
+          popcornCluster($("pop-carry"), 0, 0, 0.85);
+        })();
+
+        /* ================= 猫咪样式参数（portraits.py / 各 Art 源码） ================= */
+        var HEAD_W = "M -45,-21 C -45,-32 -43,-52 -39,-59 C -37,-63 -34,-63 -31,-61 C -26,-58 -19,-48 -15,-44 C -5,-47 6,-47 16,-44 C 22,-51 30,-62 34,-63 C 39,-64 41,-57 43,-47 C 45,-39 45,-27 45,-20 C 50,-12 50,-1 47,9 C 44,19 36,27 25,30 C 11,35 -13,35 -28,29 C -39,27 -47,17 -49,5 C -51,-4 -49,-14 -45,-21 Z";
+        var HEAD_B = "M -42,-21 C -45,-30 -47,-49 -46,-61 Q -45,-71 -40,-68 C -33,-65 -22,-50 -16,-44 Q -1,-47 13,-43 C 22,-50 32,-62 40,-65 Q 48,-70 48,-60 Q 49,-37 44,-21 C 49,-6 43,8 33,16 Q 21,25 10,31 Q 1,35 -11,31 C -19,27 -26,23 -33,19 C -46,11 -49,-4 -42,-21 Z";
+        var HEAD_T = "M -41,-24 C -44,-31 -46,-46 -44,-57 Q -43,-64 -39,-64 C -32,-64 -23,-51 -18,-43 C -6,-46 7,-46 19,-43 C 26,-50 33,-61 40,-65 Q 45,-69 45,-61 Q 45,-45 40,-29 C 45,-23 48,-16 49,-10 Q 53,-3 54,1 C 52,2 51,1 50,.5 Q 54,7 56,12 Q 55,14 52,13 Q 50,17 51,19 Q 49,21 44,20 C 39,24 34,25 28,27 Q 23,32 11,32 Q 3,36 -5,35 Q -16,34 -23,30 Q -34,29 -41,25 Q -46,25 -50,24 Q -48,21 -48,20 Q -54,19 -56,18 Q -53,15 -52,13 Q -57,14 -58,12 C -56,8 -54,6 -53,2 Q -56,3 -57,2 Q -53,-7 -49,-13 Q -47,-19 -41,-24 Z";
+        var EYE_PATH = "M -12,1.2 C -11,-4.8 -6.9,-9 0,-9 Q 8,-9.1 12,-3 C 12,3.1 8,8.5 1,9 Q -8,9.4 -12,1.2 Z";
+        var STYLES = {
+          wednesday: { name: "星期三", head: HEAD_W, eyeMode: "styled", marking: null,
+            face: ["#201E20", "#18171A", 0, 0, 0.9, 1], fur: ["#1F1D20", "#161518"],
+            ear: ["#242024", "#242024", 0.22, 0, 0.82, 1], iris: ["#F7CB4E", "#DBA82C", 0.2, 0, 0.83, 1],
+            lid: "#DBA82C", pupil: "#161810", hl: false, nose: ["#DD8380", "#BF6E6B"],
+            whisker: "#272526", whiskerRoot: "#ACA9A2", pawLight: "#5C595B", tufts: false },
+          orange: { name: "奶油橘猫", head: HEAD_W, eyeMode: "styled", marking: "mk-ginger",
+            face: ["#FFC179", "#E89A55", 0.22, 0, 0.82, 1], fur: ["#FFC179", "#E89A55"],
+            ear: ["#E88C84", "#F7B398", 0.22, 0, 0.82, 1], iris: ["#878F65", "#CCB371", 0.45, 0, 0.55, 1],
+            lid: "#735132", pupil: "#3C2F25", hl: true, nose: ["#DD8380", "#BF6E6B"],
+            whisker: "#7D5840", whiskerRoot: "#93684B", pawLight: "#B57A44", tufts: false },
+          calico: { name: "日本短尾三花", head: HEAD_B, eyeMode: "alt", marking: "mk-bobtail",
+            face: ["#FAF1E1", "#EFE4D3", 0.3, 0.1, 0.85, 1], fur: ["#FAF1E1", "#EFE4D3"],
+            ear: ["#EFE4D3", "#EFE4D3", 0.3, 0.1, 0.85, 1], iris: ["#BD9150", "#D8A34D", 0.3, 0.1, 0.85, 1],
+            lid: "#635650", pupil: "#302C2B", hl: true, nose: ["#DA938C", "#DA938C"],
+            whisker: "#A59A8E", whiskerRoot: "#A59A8E", pawLight: "#B09A7E", tufts: false,
+            altEye: { pos: 19.8, posY: -8, sx: 10.2 / 12, sy: 8.8 / 9 } },
+          tabby: { name: "长毛虎斑", head: HEAD_T, eyeMode: "alt", marking: "mk-tabby",
+            face: ["#AB916F", "#968066", 0.3, 0.1, 0.85, 1], fur: ["#AB916F", "#968066"],
+            ear: ["#A58A81", "#857269", 0.3, 0.1, 0.85, 1], iris: ["#929258", "#A9AD63", 0.3, 0.1, 0.85, 1],
+            lid: "#433631", pupil: "#302C2B", hl: true, nose: ["#AA6568", "#AA6568"],
+            whisker: "#E9D9BD", whiskerRoot: "#E9D9BD", pawLight: "#7A6248", tufts: true,
+            altEye: { pos: 18.65, posY: -8.45, sx: 10.9 / 12, sy: 9.1 / 9 } },
+          coffee: { name: "咖啡", head: HEAD_W, eyeMode: "styled", marking: "mk-coffee",
+            face: ["#CF9B61", "#94683D", 0.25, 0.05, 0.85, 0.92], fur: ["#CF9B61", "#94683D"],
+            ear: ["#E3B992", "#F7E4CD", 0.2, 0, 0.8, 1], iris: ["#F7C338", "#C4750E", 0.42, 0.05, 0.58, 0.98],
+            lid: "#3A2718", pupil: "#1E1712", hl: true, nose: ["#F0A2A4", "#CF787D"],
+            whisker: "#FDFAF6", whiskerRoot: "#E1D9CE", pawLight: "#8A6A44", tufts: false },
+          silver: { name: "英短银渐层", head: HEAD_W, eyeMode: "styled", marking: "mk-silver",
+            face: ["#ECEEF0", "#D8DCE0", 0.22, 0, 0.82, 1], fur: ["#ECEEF0", "#D8DCE0"],
+            ear: ["#E8B8B2", "#DAA49E", 0.22, 0, 0.82, 1], iris: ["#7EC87A", "#3E9E58", 0.45, 0, 0.55, 1],
+            lid: "#485C4C", pupil: "#262A28", hl: true, nose: ["#E29A92", "#CC7D74"],
+            whisker: "#8C9196", whiskerRoot: "#A5AAAF", pawLight: "#9AA0A5", tufts: false },
+          siamese: { name: "暹罗猫", head: HEAD_W, eyeMode: "styled", marking: "mk-siamese",
+            face: ["#EEE3D2", "#DDCDB8", 0.22, 0, 0.82, 1], fur: ["#EEE3D2", "#DDCDB8"],
+            ear: ["#86605A", "#76524C", 0.22, 0, 0.82, 1], iris: ["#C4DEF0", "#7AA4CC", 0.2, 0, 0.83, 1],
+            lid: "#627E9C", pupil: "#161810", hl: false, nose: ["#3A2626", "#2A1B1B"],
+            whisker: "#8A766C", whiskerRoot: "#BEB0A6", pawLight: "#6B543F", tufts: false }
+        };
+        var styleKey = "wednesday";
+        function setGrad(id, stops, coords) {
+          var g = $(id);
+          $(id.replace("Grad", "") + "-stop0") || null;
+          var s = g.querySelectorAll("stop");
+          s[0].setAttribute("stop-color", stops[0]);
+          s[1].setAttribute("stop-color", stops[1]);
+          if (coords) {
+            g.setAttribute("x1", coords[0]); g.setAttribute("y1", coords[1]);
+            g.setAttribute("x2", coords[2]); g.setAttribute("y2", coords[3]);
+          }
+        }
+        function buildWhiskers(st) {
+          var w = $("whiskers");
+          while (w.firstChild) w.removeChild(w.firstChild);
+          w.setAttribute("stroke", st.whisker);
+          if (st.eyeMode === "alt" && styleKey === "calico") {
+            ["M 23,12 Q 39,8 53,9 M 24,16 Q 37,15 50,18"].forEach(function (d) {
+              el("path", { d: d, "stroke-width": 0.73 }, w);
+              var m = el("path", { d: d, "stroke-width": 0.73, transform: "scale(-1,1)" }, w);
+            });
+            w.setAttribute("transform", "");
+            return;
+          }
+          if (st.eyeMode === "alt") {
+            ["M 20,12.2 Q 42,8.5 58,13 M 21,15 Q 43,14.8 61,23.5 M 22,18 Q 41,19 54.5,28"].forEach(function (d) {
+              el("path", { d: d, "stroke-width": 0.79 }, w);
+              el("path", { d: d, "stroke-width": 0.79, transform: "scale(-1,1)" }, w);
+            });
+            w.setAttribute("transform", "");
+            return;
+          }
+          [-1, 1].forEach(function (side) {
+            var cheek = side * 26;
+            for (var k = 0; k < 3; k++) {
+              var sx = cheek + side * (0.8 - k * 0.4), sy = 6 + k * 5.0;
+              var ex = cheek + side * (29 - k * 2.4), ey = sy + (k - 0.8) * 5.6;
+              var cx = (sx + ex) / 2, cy = sy - 1.1 + k * 0.65;
+              el("path", { d: "M " + fmt(sx) + "," + fmt(sy) + " Q " + fmt(cx) + "," + fmt(cy) + " " + fmt(ex) + "," + fmt(ey),
+                           "stroke-width": 0.9 }, w);
+              var r = el("path", { d: "M " + fmt(sx) + "," + fmt(sy) + " L " + fmt(sx + side * (6.2 - k * 0.9)) + "," + fmt(sy - 0.45 + k * 0.65),
+                                   stroke: st.whiskerRoot, "stroke-width": 0.95 }, w);
+            }
+          });
+        }
+        function applyStyle(key) {
+          var st = STYLES[key];
+          if (!st) return;
+          styleKey = key;
+          setGrad("furGrad", st.fur, null);
+          setGrad("faceGrad", st.face, st.face.slice(2));
+          setGrad("earGrad", st.ear, st.ear.slice(2));
+          setGrad("irisGrad", st.iris, st.iris.slice(2));
+          setGrad("noseGrad", st.nose, null);
+          $("head-path").setAttribute("d", st.head);
+          $("head-clip-path").setAttribute("d", st.head);
+          ["mk-ginger", "mk-coffee", "mk-silver", "mk-siamese", "mk-bobtail", "mk-tabby"].forEach(function (id) {
+            $(id).style.display = id === st.marking ? "" : "none";
+          });
+          $("ear-tufts").style.display = st.tufts ? "" : "none";
+          var styled = st.eyeMode === "styled";
+          $("eyes-styled").style.display = styled ? "" : "none";
+          $("eyes-alt").style.display = styled ? "none" : "";
+          ["lid-l", "lid-r", "happy-l", "happy-r"].forEach(function (id) { $(id).setAttribute("stroke", st.lid); });
+          ["pupil-l", "pupil-r"].forEach(function (id) { $(id).setAttribute("fill", st.pupil); });
+          ["pupil-hl-l", "pupil-hl-r"].forEach(function (id) { $(id).style.display = st.hl ? "" : "none"; });
+          ["arm-l-light", "arm-r-light"].forEach(function (id) { $(id).setAttribute("stroke", st.pawLight); });
+          if (!styled) {
+            var ae = st.altEye;
+            [-1, 1].forEach(function (side) {
+              var g = $(side < 0 ? "alt-eye-l" : "alt-eye-r");
+              g.setAttribute("transform", "translate(" + fmt(side * ae.pos) + "," + fmt(ae.posY) + ") scale(" + fmt(side * ae.sx) + "," + fmt(ae.sy) + ")");
+              $(side < 0 ? "alt-iris-l" : "alt-iris-r").setAttribute("d", EYE_PATH);
+              $(side < 0 ? "alt-clip-l" : "alt-clip-r").setAttribute("d", EYE_PATH);
+              $(side < 0 ? "alt-pupil-l" : "alt-pupil-r").setAttribute("fill", st.pupil);
+            });
+          }
+          buildWhiskers(st);
+          say("猫咪：" + st.name);
+        }
+
+        /* ================= 互动状态机（CatScene.cs 转录子集） ================= */
+        var statusEl = $("stage-status");
+        function say(text) { if (statusEl) statusEl.textContent = text; }
+        var IDLE_LEFT = [192, 233], IDLE_RIGHT = [229, 233], PAW_TARGET = [105.42, 264.09];
+        var S = {
+          gazeX: 0, gazeY: 0, nextBlink: 2.2, lastBlinkStart: -10, lastPet: -10,
+          left: [192, 233], right: [229, 233], freeLeft: [192, 233],
+          leftKey: [192, 233], rightKey: [229, 233], leftAt: -10, rightAt: -10, lastKey: -10,
+          strikes: {}, caps: [], particles: [],
+          grip: 0, mouseOffset: [0, 0], localTravel: [0, 0], monitor: [0, 0],
+          pointerKnown: false, pointer: [0, 0], lastPointer: [0, 0], lastPointerT: -10, lastMove: -10,
+          zone: "None", petSpeed: 0, petVelX: 0, petRubHold: 0,
+          happy: 0, impatientBlend: 0, impatientUntil: -10, fastDur: 0,
+          nuzzleX: 0, nuzzleY: 0, nextParticle: 0, petBtnUntil: -10, munch: 0,
+          scene: "idle", beat: 0,
+          amt: { music: 0, video: 0, ai: 0, design: 0, cad: 0, code: 0 }
+        };
+        var curT = 0, heartFlip = false, currentAlt = null;
+        var KEY_LABELS_SPECIAL = { 8: "⌫", 13: "↵", 16: "⇧", 17: "Ctrl", 18: "Alt", 20: "⇪", 27: "Esc", 32: "␣",
+          186: ";", 187: "=", 188: ",", 189: "−", 190: ".", 191: "/", 192: "`", 219: "[", 220: "\\", 221: "]", 222: "'" };
+        function KeyLabel(vk) {
+          if ((vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90)) return String.fromCharCode(vk);
+          return KEY_LABELS_SPECIAL[vk] || null;
+        }
+        var capsLayer = $("caps"), particlesLayer = $("particles");
+        function strike(vk, t) {
+          var key = findKey(vk);
+          if (!key) return;
+          var target = [key.center[0], key.center[1] + FORWARD];
+          S.lastKey = t; S.strikes[vk] = t;
+          if (target[0] < 218 || (vk === 32 && S.rightAt > S.leftAt)) { S.leftAt = t; S.leftKey = target; }
+          else { S.rightAt = t; S.rightKey = target; }
+          var label = KeyLabel(vk);
+          if (label === null || REDUCED) return;
+          if (S.caps.length >= 9) { var old = S.caps.shift(); old.g.remove(); }
+          var jx = ((vk * 131 + Math.round(t * 1000)) % 11) - 5;
+          var ja = ((vk * 77 + Math.round(t * 733)) % 15) - 7;
+          var g = el("g", { opacity: 0 }, capsLayer);
+          var w = Math.max(25, label.length * 7 + 11), h = 19;
+          el("rect", { x: -w / 2 + 0.3, y: -h / 2 + 1.3, width: w, height: h, rx: 4, fill: "#BBB7B0", stroke: "#4D4945", "stroke-width": 0.8 }, g);
+          el("rect", { x: -w / 2, y: -h / 2, width: w, height: h - 0.5, rx: 4, fill: "#FAF9F3", stroke: "#4D4945", "stroke-width": 0.8 }, g);
+          var tx = el("text", { x: 0, y: 0.5, "class": "cap-label" }, g);
+          tx.textContent = label;
+          S.caps.push({ label: label, time: t, start: [target[0] + jx, target[1] - 14], angle: ja, g: g });
+        }
+        var HEART_D = "M 0,6.8 C -1.2,5.6 -7.6,1.2 -7.6,-2.7 C -7.6,-5.6 -5.3,-7.4 -2.8,-7.4 C -1.2,-7.4 -0.3,-6.5 0,-5.3 C 0.3,-6.5 1.2,-7.4 2.8,-7.4 C 5.3,-7.4 7.6,-5.6 7.6,-2.7 C 7.6,1.2 1.2,5.6 0,6.8 Z";
+        var STAR_D = "M 0,-8.0 L 2.2,-2.6 L 8.0,-2.2 L 3.4,1.6 L 4.9,7.4 L 0,4.2 L -4.9,7.4 L -3.4,1.6 L -8.0,-2.2 L -2.2,-2.6 Z";
+        function spawnParticle(ox, oy, t) {
+          if (S.particles.length >= 16) { var old = S.particles.shift(); old.g.remove(); }
+          heartFlip = !heartFlip;
+          var r1 = Math.random(), r2 = Math.random(), r3 = Math.random(), r4 = Math.random();
+          var g = el("g", { opacity: 0 }, particlesLayer);
+          var d = heartFlip ? HEART_D : STAR_D;
+          el("path", { d: d, fill: "none", stroke: "rgba(255,255,255,0.9)", "stroke-width": 2.1 }, g);
+          el("path", { d: d, fill: heartFlip ? "url(#heartGrad)" : "url(#starGrad)",
+                       stroke: heartFlip ? "#C6345C" : "#C27A10", "stroke-width": 0.85 }, g);
+          if (heartFlip) el("ellipse", { cx: -2.6, cy: -3.4, rx: 1.4, ry: 0.9, fill: "rgba(255,255,255,0.88)" }, g);
+          else el("ellipse", { cx: -1.2, cy: -1.8, rx: 1.2, ry: 1.2, fill: "rgba(255,255,255,0.88)" }, g);
+          S.particles.push({
+            g: g, heart: heartFlip,
+            x: Limit(ox + (r1 * 44 - 22), 130, 305), y: Limit(oy - 10 + (r2 * 23 - 14), 28, 210),
+            vx: (r3 - 0.5) * 20, vy: -(36 + r4 * 24), born: t,
+            life: 0.95 + r1 * 0.45, scale: 0.72 + r2 * 0.36, rot: (r3 - 0.5) * 26, phase: r4 * Math.PI * 2
+          });
+        }
+
+        /* ---- CatArt 手臂几何（BuildArmGeometry / ShoulderPoint / ComputeArmControls 转录） ---- */
+        function cubicPt(a, b, c, d, t) {
+          var z = 1 - t;
+          return [z * z * z * a[0] + 3 * z * z * t * b[0] + 3 * z * t * t * c[0] + t * t * t * d[0],
+                  z * z * z * a[1] + 3 * z * z * t * b[1] + 3 * z * t * t * c[1] + t * t * t * d[1]];
+        }
+        function buildArmGeometry(a, b, c, paw, pawRadius) {
+          var count = 24, second = [], pts = [], i, u;
+          for (i = 0; i <= count; i++) {
+            u = i / count;
+            var mid = cubicPt(a, b, c, paw, u);
+            var pHi = cubicPt(a, b, c, paw, Math.min(1, u + 0.01));
+            var pLo = cubicPt(a, b, c, paw, Math.max(0, u - 0.01));
+            var tx = pHi[0] - pLo[0], ty = pHi[1] - pLo[1];
+            var ln = Math.hypot(tx, ty);
+            if (ln < 0.001) { tx = 0; ty = 1; } else { tx /= ln; ty /= ln; }
+            var baseW = 12.8 + (pawRadius - 12.8) * Smooth(u);
+            var k = Limit(u / 0.14, 0, 1);
+            var dome = 0.22 + 0.78 * Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));
+            var w = baseW * dome;
+            pts.push([mid[0] + (-ty) * w, mid[1] + tx * w]);
+            second[i] = [mid[0] - (-ty) * w, mid[1] - tx * w];
+          }
+          for (i = count; i >= 0; i--) pts.push(second[i]);
+          pts.push(pts[0]);
+          return pts;
+        }
+        function drawArm(left, paw, activity) {
+          var side = left ? -1 : 1;
+          var raised = Smooth((221 - paw[1]) / 32);
+          var a = [214 + side * 23.5, 136];
+          var dx = paw[0] - a[0], dy = paw[1] - a[1];
+          var high = Smooth((185 - paw[1]) / 55);
+          var bLow = [a[0] + dx * 0.25 + side * (5.5 + 7.5 * raised), a[1] + dy * 0.35];
+          var cLow = [a[0] + dx * 0.76 + side * (4.0 + 20.0 * raised), paw[1] - 15 + raised * 41];
+          var bHigh = [a[0] + dx * 0.32 + side * 6, a[1] + dy * 0.28 + 12];
+          var cHigh = [a[0] + dx * 0.72 + side * 4, a[1] + dy * 0.72 + 8];
+          var b = [bLow[0] + (bHigh[0] - bLow[0]) * high, bLow[1] + (bHigh[1] - bLow[1]) * high];
+          var c = [cLow[0] + (cHigh[0] - cLow[0]) * high, cLow[1] + (cHigh[1] - cLow[1]) * high];
+          var pawRadius = 8.4 + Limit(activity, 0, 1) * 1.0;
+          var pre = left ? "arm-l" : "arm-r";
+          $(pre + "-path").setAttribute("d", pathFromPts(buildArmGeometry(a, b, c, paw, pawRadius)));
+          var pe = $(pre + "-paw");
+          pe.setAttribute("cx", fmt(paw[0])); pe.setAttribute("cy", fmt(paw[1]));
+          pe.setAttribute("rx", fmt(pawRadius + 0.35)); pe.setAttribute("ry", fmt(pawRadius * (0.94 - 0.06 * activity)));
+          var light = $(pre + "-light");
+          if (raised > 0.1) {
+            light.setAttribute("d", "M " + fmt(paw[0] + side * 7.5) + "," + fmt(paw[1] + 0.7) +
+              " C " + fmt(paw[0] + side * 7.1) + "," + fmt(paw[1] + 6.2) + " " + fmt(paw[0] + side * 2.7) + "," + fmt(paw[1] + 8.2) +
+              " " + fmt(paw[0] - side * 2.3) + "," + fmt(paw[1] + 7.7));
+            light.setAttribute("opacity", fmt(raised * 0.85));
+          } else light.setAttribute("opacity", 0);
+        }
+        function tailPath(wave, tip) {
+          return "M 251,199" +
+            " C 263,200 273,204 " + fmt(281) + "," + fmt(201 + wave * 1.3) +
+            " C 290,198 292," + fmt(186 + wave * 2) + " 300," + fmt(177 + wave * 2.5) +
+            " C " + fmt(307) + "," + fmt(169 + tip * 4) + " " + fmt(317) + "," + fmt(165 + tip * 5) + " 325," + fmt(166 + tip * 6) +
+            " C 335," + fmt(167 + tip * 6) + " 334," + fmt(181 + tip * 6) + " 324," + fmt(181 + tip * 6) +
+            " C 311," + fmt(180 + tip * 4) + " 305,191 298," + fmt(202 + wave * 2) +
+            " C 289," + fmt(217 + wave) + " 268,220 251,214 Z";
+        }
+
+        /* ---- 主循环：逐帧按代码公式推进并渲染 ---- */
+        function step(dt, t) {
+          /* 场景量（UpdateContextState，混合速率 7） */
+          var rate7 = 1 - Math.exp(-dt * 7);
+          ["music", "video", "ai", "design", "cad", "code"].forEach(function (k) {
+            S.amt[k] += ((S.scene === k ? 1 : 0) - S.amt[k]) * rate7;
+          });
+          S.beat += ((S.scene === "music" ? 0.72 : 0) - S.beat) * (1 - Math.exp(-dt * 6));
+          /* 眨眼（2.6–6.3 秒随机，Pulse 0.23 秒） */
+          if (t >= S.nextBlink) { S.lastBlinkStart = S.nextBlink; S.nextBlink = t + 2.6 + Math.random() * 3.7; }
+          var blink = Math.max(Pulse(t - S.lastBlinkStart, 0.23), Pulse(t - S.lastPet, 0.36));
+          /* 摸头心情（UpdatePetMood 子集） */
+          var petBtnActive = t < S.petBtnUntil;
+          if (petBtnActive) {
+            S.pointer = [214 + Math.sin(t * 2.2) * 24, 78];
+            S.pointerKnown = true; S.zone = "Head"; S.petRubHold = 0.48;
+          }
+          var activeHover = S.zone !== "None";
+          if (!activeHover) { var dk = Math.exp(-dt * 9); S.petSpeed *= dk; S.petVelX *= dk; }
+          S.petRubHold = Math.max(0, S.petRubHold - dt);
+          var impatient = t < S.impatientUntil;
+          if (activeHover && S.petSpeed > 490) {
+            S.fastDur = Math.min(3.5, S.fastDur + dt);
+            if (S.fastDur >= 0.8 && !impatient) { S.impatientUntil = t + 1.65; say("揉太快了，它有点不耐烦"); }
+          } else S.fastDur = Math.max(0, S.fastDur - dt * 1.45);
+          var isRubbing = activeHover && S.petRubHold > 0.01 && !impatient;
+          var isHappy = !impatient && (isRubbing || (S.petRubHold > 0.05 && S.happy > 0.25));
+          var moodRate = 1 - Math.exp(-dt * 7.5);
+          S.happy += ((isHappy ? 1 : 0) - S.happy) * moodRate;
+          if (S.happy < 0.004 && !isHappy) S.happy = 0;
+          S.impatientBlend += ((impatient ? 1 : 0) - S.impatientBlend) * moodRate;
+          var tNx = 0, tNy = 0;
+          if (isHappy && S.pointerKnown) {
+            tNx = Limit((S.pointer[0] - 214) / 55, -1, 1);
+            tNy = Limit((S.pointer[1] - 105) / 65, -1, 1);
+          }
+          var nuzzleEase = 1 - Math.exp(-dt * 10);
+          S.nuzzleX += (tNx - S.nuzzleX) * nuzzleEase;
+          S.nuzzleY += (tNy - S.nuzzleY) * nuzzleEase;
+          if (isHappy && S.happy > 0.28 && t >= S.nextParticle && !REDUCED) {
+            spawnParticle(S.pointerKnown ? S.pointer[0] : 214, S.pointerKnown ? S.pointer[1] : 86, t);
+            S.nextParticle = t + 0.33;
+          }
+          /* 键鼠推进（AdvanceKeyboardMouse 子集） */
+          var typing = 1 - Smooth((t - S.lastKey - 0.95) / 0.48);
+          var beingPetted = S.zone !== "None";
+          var hold = beingPetted ? 0 : 1 - Smooth((t - S.lastMove - 0.55) / 0.28);
+          S.grip += Limit(hold - S.grip, -dt * 10, dt * 12);
+          if (hold === 0) { var dk2 = Math.exp(-dt * 8); S.localTravel = [S.localTravel[0] * dk2, S.localTravel[1] * dk2]; }
+          var travel = [S.monitor[0] * 5 + S.localTravel[0], S.monitor[1] * 5 + S.localTravel[1]];
+          var mk = 1 - Math.exp(-dt * 32);
+          S.mouseOffset = [S.mouseOffset[0] + (travel[0] * S.grip - S.mouseOffset[0]) * mk,
+                           S.mouseOffset[1] + (travel[1] * S.grip - S.mouseOffset[1]) * mk];
+          var leftRest = MixPt(IDLE_LEFT, [188, 189], typing);
+          var rightRest = MixPt(IDLE_RIGHT, [233, 193], typing);
+          leftRest = MixPt(leftRest, S.leftKey, Beat(t - S.leftAt));
+          rightRest = MixPt(rightRest, S.rightKey, Beat(t - S.rightAt));
+          var armEase = 1 - Math.exp(-dt * 46);
+          S.freeLeft = MixPt(S.freeLeft, leftRest, armEase);
+          var leftPos = MixPt(S.freeLeft, [PAW_TARGET[0] + S.mouseOffset[0], PAW_TARGET[1] + S.mouseOffset[1]], S.grip);
+          var rightTarget = rightRest;
+          var thinkAmt = Math.max(S.amt.ai, S.amt.cad);
+          if (thinkAmt > 0.4) rightTarget = MixPt(rightTarget, [246, 114], Smooth((thinkAmt - 0.4) / 0.6));
+          /* 爆米花循环（2.4 秒：够桶 → 送嘴 → 嚼 → 放回） */
+          var carrying = false, munchTarget = 0;
+          if (S.amt.video > 0.35) {
+            var cyc = t % 2.4, targetR;
+            if (cyc < 0.55) targetR = MixPt([236, 204], [222, 186], Smooth(cyc / 0.55));
+            else if (cyc < 1.15) { targetR = MixPt([222, 186], [222, 118], Smooth((cyc - 0.55) / 0.60)); carrying = true; }
+            else if (cyc < 1.85) { targetR = [224, 130 + Math.sin(t * 14) * 3]; munchTarget = 1; }
+            else targetR = MixPt([224, 130], [236, 204], Smooth((cyc - 1.85) / 0.55));
+            var blend = Smooth((S.amt.video - 0.35) / 0.65);
+            rightTarget = MixPt(rightTarget, targetR, blend);
+            leftPos = MixPt(leftPos, [190, 202], blend * (1 - S.grip));
+          }
+          S.munch += (munchTarget - S.munch) * (1 - Math.exp(-dt * 12));
+          S.right = MixPt(S.right, rightTarget, armEase);
+          S.left = leftPos;
+          var leftAct = Math.max(typing, S.grip), rightAct = typing;
+          if (S.amt.video > 0.35) { leftAct = Math.max(leftAct, 0.22); rightAct = Math.max(rightAct, 0.32); }
+          /* 视线（AdvanceKeyboardMouse 视线分支） */
+          var tx = 0, ty = 0;
+          if (S.pointerKnown) { tx = Math.tanh((S.pointer[0] - 214) / 155); ty = Math.tanh((S.pointer[1] - 85) / 155); }
+          else if (typing > 0) {
+            var kx = S.leftAt >= S.rightAt ? S.leftKey[0] : S.rightKey[0];
+            tx = Math.tanh((kx - 214) / 130) * typing; ty = typing;
+          }
+          var eyeEase = 1 - Math.exp(-dt * 14);
+          S.gazeX += (tx - S.gazeX) * eyeEase;
+          S.gazeY += (ty - S.gazeY) * eyeEase;
+          /* ---- 渲染 ---- */
+          var music = S.amt.music, happy = S.happy;
+          var freq = 1.9 + music * 0.85 + happy * 0.45;
+          var amp = 1.0 + music * 0.30 + happy * 0.25;
+          $("tail").setAttribute("d", tailPath(Math.sin(t * freq) * amp, Math.sin(t * freq - 0.68) * amp));
+          drawArm(false, S.right, rightAct);
+          drawArm(true, S.left, leftAct);
+          var breath = Math.sin(t * 1.7) * 0.72;
+          var musicBobY = Math.sin(t * 7.2) * (1.2 + 2.0 * S.beat) * music;
+          var musicBobRot = Math.sin(t * 3.6) * (2.4 + 3.0 * S.beat) * music;
+          var hx = 214 + S.gazeX * 3.2 + S.nuzzleX * 3.2 * happy;
+          var hy = 86 + breath + S.gazeY * 2.0 + musicBobY + Math.sin(t * 14) * 1.3 * S.munch + S.nuzzleY * 1.5 * happy + 1.0 * happy;
+          var hrot = S.gazeX * 2.8 + musicBobRot + S.nuzzleX * 5.2 * happy + Math.sin(t * 5.2) * 2.2 * happy;
+          $("head").setAttribute("transform", "translate(" + fmt(hx) + "," + fmt(hy) + ") rotate(" + fmt(hrot) + ")");
+          /* 眼睛（DrawEyeStyled 转录） */
+          var st = STYLES[styleKey];
+          if (st.eyeMode === "styled") {
+            [-1, 1].forEach(function (side) {
+              var pre = side < 0 ? "l" : "r";
+              var angle = side * 3 + S.gazeX * 4;
+              var ex = side * 19.1 + S.gazeX * 2.6;
+              var ey = -15.8 + S.gazeY * 1.7 - side * S.gazeX * 1.1;
+              var w = 13.0 * (1 - Math.max(0, side * S.gazeX) * 0.095);
+              var h = 12.5 * (1 - blink);
+              $("eye-" + pre + "-rot").setAttribute("transform", "rotate(" + fmt(angle) + " " + fmt(ex) + " " + fmt(ey) + ")");
+              var iris = $("iris-" + pre), lid = $("lid-" + pre), hap = $("happy-" + pre);
+              if (happy > 0.32 && blink < 0.85) {
+                iris.style.display = "none"; lid.style.display = "none"; hap.style.display = "";
+                hap.setAttribute("d", "M " + fmt(ex - w * 0.82) + "," + fmt(ey + 2.4) + " Q " + fmt(ex) + "," + fmt(ey - 6.2) + " " + fmt(ex + w * 0.82) + "," + fmt(ey + 2.4));
+              } else if (h < 1.6) {
+                iris.style.display = "none"; hap.style.display = "none"; lid.style.display = "";
+                lid.setAttribute("d", "M " + fmt(ex - w * 0.86) + "," + fmt(ey) + " Q " + fmt(ex) + "," + fmt(ey + 3.0) + " " + fmt(ex + w * 0.86) + "," + fmt(ey - 0.2));
+              } else {
+                hap.style.display = "none"; lid.style.display = "none"; iris.style.display = "";
+                iris.setAttribute("cx", fmt(ex)); iris.setAttribute("cy", fmt(ey));
+                iris.setAttribute("rx", fmt(w)); iris.setAttribute("ry", fmt(h));
+                var clip = $("iris-clip-" + pre);
+                clip.setAttribute("cx", fmt(ex)); clip.setAttribute("cy", fmt(ey));
+                clip.setAttribute("rx", fmt(w)); clip.setAttribute("ry", fmt(h));
+                var px = ex + S.gazeX * 7.8, py = ey + S.gazeY * 6.7;
+                var pu = $("pupil-" + pre);
+                pu.setAttribute("cx", fmt(px)); pu.setAttribute("cy", fmt(py));
+                pu.setAttribute("rx", fmt(4.3 + Math.abs(S.gazeY) * 0.8)); pu.setAttribute("ry", 8.1);
+                var hl = $("pupil-hl-" + pre);
+                hl.setAttribute("cx", fmt(px - 1.5)); hl.setAttribute("cy", fmt(py - 2.9));
+              }
+            });
+            $("whiskers").setAttribute("transform", "translate(" + fmt(S.gazeX * 3) + ",0)");
+          } else if (currentAlt) {
+            [-1, 1].forEach(function (side) {
+              var pre = side < 0 ? "l" : "r";
+              var g = $("alt-eye-" + pre);
+              g.setAttribute("transform", "translate(" + fmt(side * currentAlt.pos) + "," + fmt(currentAlt.posY) + ") scale(" + fmt(side * currentAlt.sx) + "," + fmt(currentAlt.sy * (1 - blink * 0.92)) + ")");
+              var px = -0.3 + side * S.gazeX * 6.4, py = 0.2 + S.gazeY * 4.6;
+              var pu = $("alt-pupil-" + pre);
+              pu.setAttribute("cx", fmt(px)); pu.setAttribute("cy", fmt(py));
+              pu.setAttribute("rx", fmt(3.7 + Math.abs(S.gazeY) * 0.65)); pu.setAttribute("ry", 6.2);
+              var hl = $("alt-hl-" + pre);
+              hl.setAttribute("cx", fmt(px - side * 1.35)); hl.setAttribute("cy", fmt(py - 2.3));
+            });
+          }
+          $("blush").setAttribute("opacity", fmt(happy));
+          /* 道具（CatContextArt 转录） */
+          var hp = $("prop-headphones");
+          hp.setAttribute("opacity", fmt(music));
+          if (music > 0.02) {
+            var pulse = 1 + 0.045 * S.beat * Math.abs(Math.sin(t * 7.2));
+            $("hp-scale").setAttribute("transform", "translate(0,-14) scale(" + fmt(pulse) + ") translate(0,14)");
+            [[$("note-1"), 0, 56, -24, 1.0], [$("note-2"), 0.52, -56, -28, 0.85]].forEach(function (nd) {
+              var p = (t * 0.62 + nd[1]) % 1;
+              var a = Smooth(p / 0.16) * (1 - Smooth((p - 0.72) / 0.28)) * music;
+              nd[0].setAttribute("opacity", fmt(Math.max(0, a)));
+              var nx = nd[2] + (nd[2] >= 0 ? 1 : -1) * p * 14 + Math.sin(p * Math.PI * 2.4) * 3.5;
+              nd[0].setAttribute("transform", "translate(" + fmt(nx) + "," + fmt(nd[3] - p * 28) + ") rotate(" + fmt(Math.sin(p * Math.PI * 2) * 10) + ") scale(" + nd[4] + ")");
+            });
+          }
+          var ai = $("prop-ai");
+          ai.setAttribute("opacity", fmt(S.amt.ai));
+          if (S.amt.ai > 0.02) {
+            $("ai-star-pos").setAttribute("transform", "translate(50," + fmt(-35 + Math.sin(t * 2.8) * 2.4) + ")");
+            $("ai-star-scale").setAttribute("transform", "scale(" + fmt(0.94 + 0.08 * Math.sin(t * 3.4)) + ")");
+            $("ai-star-rot").setAttribute("transform", "rotate(" + fmt((t * 26) % 360) + ")");
+            for (var di = 0; di < 3; di++) {
+              $("ai-dot-" + di).setAttribute("opacity", fmt((0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 4.8 - di * 1.1))) * 0.85));
+            }
+          }
+          $("prop-beret").setAttribute("opacity", fmt(S.amt.design));
+          var hat = $("prop-hat");
+          hat.setAttribute("opacity", fmt(S.amt.cad));
+          hat.setAttribute("transform", "translate(0," + fmt(-(1 - Smooth(S.amt.cad)) * 10) + ")");
+          var bp = $("prop-blueprint");
+          bp.setAttribute("opacity", fmt(S.amt.cad));
+          if (S.amt.cad > 0.02) {
+            $("bp-inner").setAttribute("transform", "translate(" + fmt(314 + (1 - Smooth(S.amt.cad)) * 12) + ",224)");
+            $("bp-setsq").setAttribute("transform", "rotate(" + fmt(Math.sin(t * 2.0) * 0.9) + " 10 10)");
+          }
+          var pal = $("prop-palette");
+          pal.setAttribute("opacity", fmt(S.amt.design));
+          if (S.amt.design > 0.02) {
+            $("pal-inner").setAttribute("transform", "translate(" + fmt(314 + (1 - Smooth(S.amt.design)) * 12) + ",224)");
+            $("pal-brush").setAttribute("transform", "rotate(" + fmt(-16 + Math.sin(t * 2.4) * 1.4) + " 2 -2)");
+          }
+          var pop = $("prop-popcorn");
+          pop.setAttribute("opacity", fmt(S.amt.video));
+          if (S.amt.video > 0.02) {
+            $("pop-inner").setAttribute("transform", "translate(214," + fmt(200 + (1 - Smooth(S.amt.video)) * 22) + ")");
+          }
+          var carry = $("pop-carry");
+          if (carrying && S.amt.video > 0.35) {
+            carry.setAttribute("opacity", fmt(S.amt.video));
+            carry.setAttribute("transform", "translate(" + fmt(S.right[0]) + "," + fmt(S.right[1] - 4) + ")");
+          } else carry.setAttribute("opacity", 0);
+          var crumbOp = 0;
+          if (S.munch > 0.15) {
+            var mp = (t * 4.5) % 1;
+            crumbOp = (1 - mp) * S.munch;
+            var c1 = $("crumb-1"), c2 = $("crumb-2");
+            c1.setAttribute("cx", fmt(204 - mp * 11)); c1.setAttribute("cy", fmt(108 + mp * 8));
+            c2.setAttribute("cx", fmt(224 + mp * 10)); c2.setAttribute("cy", fmt(106 + mp * 9));
+            c1.setAttribute("opacity", fmt(crumbOp)); c2.setAttribute("opacity", fmt(crumbOp));
+          } else { $("crumb-1").setAttribute("opacity", 0); $("crumb-2").setAttribute("opacity", 0); }
+          var motes = $("motes");
+          motes.setAttribute("opacity", fmt(S.amt.code));
+          if (S.amt.code > 0.02) {
+            [[$("mote-1"), 0, 126], [$("mote-2"), 0.52, 304]].forEach(function (md) {
+              var p = (t * 0.34 + md[1]) % 1;
+              var a = Smooth(p / 0.18) * (1 - Smooth((p - 0.74) / 0.26));
+              md[0].setAttribute("opacity", fmt(Math.max(0, a)));
+              md[0].setAttribute("x", fmt(md[2] + Math.sin(p * Math.PI * 2) * 4));
+              md[0].setAttribute("y", fmt(176 - p * 36));
+            });
+          }
+          /* 键帽点亮（DeskArt 高亮：1 − Smooth(age/0.43)） */
+          for (var vk in S.strikes) {
+            var age = t - S.strikes[vk];
+            var lit = litByVk[vk];
+            if (age > 0.43) { if (lit) lit.setAttribute("opacity", 0); delete S.strikes[vk]; }
+            else if (lit) lit.setAttribute("opacity", fmt(1 - Smooth(age / 0.43)));
+          }
+          /* 浮动键标（DeskArt.DrawCap 转录） */
+          for (var ci = S.caps.length - 1; ci >= 0; ci--) {
+            var cap = S.caps[ci], cage = t - cap.time;
+            var newest = ci === S.caps.length - 1;
+            var progress = cage / 0.89;
+            var travelK = 1 - Math.pow(1 - Limit(progress, 0, 1), 2);
+            var center = [cap.start[0] + cap.angle * travelK, cap.start[1] - 53 * travelK];
+            var op, dead = false, settle = 0;
+            if (newest) {
+              settle = cage > 0.6 ? Smooth((cage - 0.60) / 0.42) : 0;
+              center = MixPt(center, [298, 214], settle);
+              op = 1 - Smooth((cage - 5.4) / 0.4);
+              dead = cage > 5.8;
+            } else {
+              op = 1 - Smooth((progress - 0.55) / 0.45);
+              dead = progress >= 1;
+            }
+            if (dead) { cap.g.remove(); S.caps.splice(ci, 1); continue; }
+            cap.g.setAttribute("opacity", fmt(Math.max(0, op)));
+            cap.g.setAttribute("transform", "translate(" + fmt(center[0]) + "," + fmt(center[1]) + ") rotate(" + fmt(cap.angle * travelK * (1 - settle)) + ")");
+          }
+          /* 摸头粒子（CatEffects 转录） */
+          for (var pi = S.particles.length - 1; pi >= 0; pi--) {
+            var pt = S.particles[pi], page = t - pt.born;
+            if (page >= pt.life) { pt.g.remove(); S.particles.splice(pi, 1); continue; }
+            pt.x += (pt.vx + Math.sin(page * 5.5 + pt.phase) * 14) * dt;
+            pt.y += pt.vy * dt;
+            pt.vy *= Math.exp(-dt * 0.85);
+            var pp = page / pt.life;
+            var fadeIn = Smooth(pp / 0.16), fadeOut = 1 - Smooth((pp - 0.65) / 0.35);
+            var ps = pt.scale * (0.65 + 0.45 * fadeIn);
+            pt.g.setAttribute("opacity", fmt(Math.max(0, fadeIn * fadeOut)));
+            pt.g.setAttribute("transform", "translate(" + fmt(pt.x) + "," + fmt(pt.y) + ") rotate(" + fmt(pt.rot + Math.sin(pp * Math.PI * 2) * 8) + ") scale(" + fmt(ps) + ")");
+          }
+        }
+
+        /* ---- 输入 ---- */
+        var stageWrap = $("stage"), svgEl = $("stage-svg");
+        function toScene(e) {
+          var r = svgEl.getBoundingClientRect();
+          return [(e.clientX - r.left) / r.width * 480, (e.clientY - r.top) / r.height * 320];
+        }
+        function containsCat(p) {
+          var pad = S.zone !== "None" ? 38 : 0;
+          var hxv = 214 + S.gazeX * 3.2;
+          var ex = (p[0] - hxv) / (60 + pad), ey = (p[1] - 86) / (52 + pad * 0.9);
+          if (ex * ex + ey * ey < 1) return "Head";
+          var bx = (p[0] - 214) / (58 + pad), by = (p[1] - 172) / (66 + pad * 0.85);
+          if (bx * bx + by * by < 1) return "Body";
+          return "None";
+        }
+        function onPointer(e) {
+          var p = toScene(e), t = curT;
+          var delta = [p[0] - S.lastPointer[0], p[1] - S.lastPointer[1]];
+          var sampleDt = Limit(t - S.lastPointerT, 0.012, 0.1);
+          if (S.pointerKnown && (delta[0] * delta[0] + delta[1] * delta[1]) > 1e-6) {
+            S.localTravel = [Limit(S.localTravel[0] + delta[0] * 0.13, -5.5, 5.5),
+                             Limit(S.localTravel[1] + delta[1] * 0.13, -6, 6)];
+            S.lastMove = t;
+          }
+          S.monitor = [Math.tanh((p[0] - 214) / 600), Math.tanh((p[1] - 150) / 400)];
+          var zone = containsCat(p);
+          if (zone !== "None") {
+            if (S.zone === "None") S.lastPet = t;
+            if (S.pointerKnown) {
+              var inst = Math.hypot(delta[0], delta[1]) / sampleDt;
+              S.petSpeed = S.petSpeed * 0.58 + inst * 0.42;
+              S.petVelX = S.petVelX * 0.55 + (delta[0] / sampleDt) * 0.45;
+              if (Math.hypot(delta[0], delta[1]) > 1.1) S.petRubHold = 0.48;
+            }
+          } else { S.petSpeed *= 0.65; S.petVelX *= 0.65; }
+          if (zone !== "None" && S.zone === "None") say("你摸了摸它");
+          S.zone = zone;
+          S.pointerKnown = true; S.pointer = p; S.lastPointer = p; S.lastPointerT = t;
+        }
+        stageWrap.addEventListener("pointermove", onPointer);
+        stageWrap.addEventListener("pointerdown", onPointer);
+        stageWrap.addEventListener("pointerleave", function () {
+          S.pointerKnown = false; S.zone = "None";
+        });
+        var VK_SPECIAL = { ",": 188, ".": 190, "/": 191, ";": 186, "'": 222, "[": 219, "]": 221,
+                           "\\": 220, "-": 189, "=": 187, "`": 192 };
+        document.addEventListener("keydown", function (e) {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+          var vk = null;
+          if (e.key === " ") {
+            var tg = e.target;
+            if (tg && (tg.tagName === "BUTTON" || tg.tagName === "A")) return;
+            vk = 32;
+          } else if (e.key === "Enter") vk = 13;
+          else if (e.key === "Backspace") vk = 8;
+          else if (e.key === "Escape") vk = 27;
+          else if (e.key && e.key.length === 1) {
+            var up = e.key.toUpperCase();
+            if (/[A-Z0-9]/.test(up)) vk = up.charCodeAt(0);
+            else if (VK_SPECIAL[e.key]) vk = VK_SPECIAL[e.key];
+          }
+          if (vk !== null) {
+            strike(vk, curT);
+            if (REDUCED) { drawStatic(); window.setTimeout(drawStatic, 650); }
+          }
+        });
+        setAll("[data-press]", function (btn) {
+          btn.addEventListener("click", function () {
+            var k = btn.getAttribute("data-press");
+            strike(k === "space" ? 32 : k.toUpperCase().charCodeAt(0), curT);
+            if (REDUCED) { drawStatic(); window.setTimeout(drawStatic, 650); }
+          });
+        });
+        var petBtn = $("pet-btn");
+        if (petBtn) petBtn.addEventListener("click", function () {
+          S.petBtnUntil = curT + 1.6;
+          S.petRubHold = 0.48;
+          S.lastPet = curT;
+          say("你摸了摸它的头");
+          if (REDUCED) { S.happy = 1; drawStatic(); }
+        });
+        var sceneNames = { idle: "待机", music: "听歌", video: "看视频", ai: "AI 工具", design: "做设计", cad: "工程 CAD", code: "写代码" };
+        setAll("[data-scene]", function (btn) {
+          btn.addEventListener("click", function () {
+            setAll("[data-scene]", function (b) { b.setAttribute("aria-pressed", "false"); });
+            btn.setAttribute("aria-pressed", "true");
+            S.scene = btn.getAttribute("data-scene");
+            say("场景：" + sceneNames[S.scene]);
+            if (REDUCED) drawStatic();
+          });
+        });
+        setAll("[data-cat]", function (btn) {
+          btn.addEventListener("click", function () {
+            setAll("[data-cat]", function (b) { b.setAttribute("aria-pressed", "false"); });
+            btn.setAttribute("aria-pressed", "true");
+            applyStyle(btn.getAttribute("data-cat"));
+            currentAlt = STYLES[styleKey].altEye || null;
+            if (REDUCED) drawStatic();
+          });
+        });
+
+        /* ---- 常见问题折叠 ---- */
+        setAll(".faq-btn", function (btn) {
+          btn.addEventListener("click", function () {
+            var open = btn.getAttribute("aria-expanded") === "true";
+            btn.setAttribute("aria-expanded", open ? "false" : "true");
+            var panel = document.getElementById(btn.getAttribute("aria-controls"));
+            if (panel) panel.classList.toggle("open", !open);
+          });
+        });
+
+        /* ---- 启动 ---- */
+        applyStyle("wednesday");
+        currentAlt = null;
+        function drawStatic() { curT = 1.2; step(0.016, 1.2); }
+        if (REDUCED) {
+          drawStatic();
+        } else {
+          var lastTs = null;
+          var frame = function (ts) {
+            var t = ts / 1000;
+            var dt = lastTs === null ? 0.016 : Math.min(0.1, t - lastTs);
+            lastTs = t; curT = t;
+            step(dt, t);
+            window.requestAnimationFrame(frame);
+          };
+          window.requestAnimationFrame(frame);
+        }
+      })();
+    </script>
+    <script>
+      /* ============ 版本 / 下载 / 更新日志：运行时同步仓库（失败保留内置 v1.9.3 兜底） ============ */
+      (function () {
+        "use strict";
+        var GH_API = "https://api.github.com/repos/poxxz/keyboard-cat-desktop/releases/latest";
+        var GT_API = "https://gitee.com/api/v5/repos/poxxz/keyboard-cat-desktop/releases/latest";
+        var GH_RAW = "https://raw.githubusercontent.com/poxxz/keyboard-cat-desktop/main/CHANGELOG.md";
+        var GT_RAW = "https://gitee.com/poxxz/keyboard-cat-desktop/raw/main/CHANGELOG.md";
+
+        function fetchText(url) {
+          return fetch(url, { headers: { "Accept": "text/plain, application/json" } }).then(function (r) {
+            if (!r.ok) throw new Error("http " + r.status);
+            return r.text();
+          });
+        }
+        function fetchJson(url) {
+          return fetchText(url).then(function (t) { return JSON.parse(t); });
+        }
+        function setVersion(tag) {
+          if (!tag) return;
+          var v = tag.charAt(0) === "v" ? tag : "v" + tag;
+          var els = document.querySelectorAll(".ver-num");
+          for (var i = 0; i < els.length; i++) els[i].textContent = v;
+        }
+        function applyRelease(data) {
+          if (!data || !data.tag_name || !data.assets) return false;
+          var portable = null, setup = null;
+          for (var i = 0; i < data.assets.length; i++) {
+            var a = data.assets[i];
+            if (!a || !a.name || !a.browser_download_url) continue;
+            if (a.name === "KeyboardCat.exe") portable = a;
+            else if (/^KeyboardCat-.+-Windows-Setup\.exe$/.test(a.name)) setup = a;
+          }
+          if (!portable && !setup) return false;
+          setVersion(data.tag_name);
+          if (portable) {
+            document.getElementById("dl-portable").href = portable.browser_download_url;
+            var pn = document.getElementById("dl-portable-name");
+            pn.textContent = portable.name;
+            pn.title = portable.name;
+          }
+          if (setup) {
+            document.getElementById("dl-setup").href = setup.browser_download_url;
+            var sn = document.getElementById("dl-setup-name");
+            sn.textContent = setup.name;
+            sn.title = setup.name;
+          }
+          return true;
+        }
+        if (window.fetch) {
+          fetchJson(GH_API).then(function (d) {
+            if (!applyRelease(d)) throw new Error("no assets");
+          }).catch(function () {
+            fetchJson(GT_API).then(function (d) { applyRelease(d); }).catch(function () { /* 保留内置兜底 */ });
+          });
+        }
+
+        /* ---- 更新日志：只渲染最新一个版本条目（第一个 ### vX.Y.Z 小节），老版本不再列出。
+                CHANGELOG 开头的「核心功能一览」表与「已移除/替换项汇总」表跳过不渲染
+                （核心功能一览已改为页面写死的体验文案）；版本小节内支持标题 / 列表 /
+                引用 / 分隔线 / GitHub 风格表格（转移动端堆叠块）/ 行内代码 / 粗体 / 链接，
+                保证页面上不出现未渲染的 Markdown 语法 ---- */
+        function escapeHtml(s) {
+          return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+        /* 实现术语不上页面：渲染前换成大白话 */
+        function scrubTerms(s) {
+          return s.replace(/WASAPI/g, "系统音频")
+                  .replace(/XInput/g, "手柄")
+                  .replace(/\bHID\b/g, "设备连接")
+                  .replace(/VSync/g, "高刷新率")
+                  .replace(/HSV/g, "颜色")
+                  .replace(/\.catskin/gi, "皮肤文件");
+        }
+        function inlineMd(s) {
+          var codes = [];
+          var out = escapeHtml(scrubTerms(s));
+          /* 先把行内代码摘出来占位，避免代码里的 *、[ 等被误当语法 */
+          out = out.replace(/`([^`]+)`/g, function (m, c) {
+            codes.push(c);
+            return "\u0001" + (codes.length - 1) + "\u0002";
+          });
+          out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+          out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+          out = out.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+          out = out.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+          out = out.replace(/(^|[^*\w])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+          out = out.replace(/\u0001(\d+)\u0002/g, function (m, i) { return "<code>" + codes[+i] + "</code>"; });
+          return out;
+        }
+        /* 表格行拆分：\| 视为转义的竖线，不作分隔 */
+        function splitRow(line) {
+          var t = line.replace(/\\\|/g, "\u0003").trim();
+          if (t.charAt(0) === "|") t = t.slice(1);
+          if (t.charAt(t.length - 1) === "|") t = t.slice(0, -1);
+          var cells = t.split("|");
+          for (var i = 0; i < cells.length; i++) cells[i] = cells[i].replace(/\u0003/g, "|").trim();
+          return cells;
+        }
+        function isSepRow(line) {
+          var t = line.trim();
+          if (t.indexOf("-") === -1 || t.indexOf("|") === -1) return false;
+          var cells = splitRow(t);
+          if (!cells.length) return false;
+          for (var i = 0; i < cells.length; i++) if (!/^:?-{1,}:?$/.test(cells[i])) return false;
+          return true;
+        }
+        function isPipeLine(line) {
+          var t = line.trim();
+          return t.charAt(0) === "|" && t.indexOf("|", 1) !== -1;
+        }
+        /* 表格 → 堆叠块：每行一块，首列加粗作小标题；
+           两列表格第二列直接作正文，多列表格其余列带列名标签逐段列出；分隔行丢弃 */
+        function renderTable(body, rawRows) {
+          var rows = [], hasSep = false, i;
+          for (i = 0; i < rawRows.length; i++) {
+            if (isSepRow(rawRows[i])) { hasSep = true; continue; }
+            rows.push(splitRow(rawRows[i]));
+          }
+          if (!rows.length) return;
+          var header = hasSep ? rows.shift() : null;
+          if (!rows.length) return;
+          var wrap = document.createElement("div");
+          wrap.className = "cl-table";
+          for (i = 0; i < rows.length; i++) {
+            var cells = rows[i];
+            var block = document.createElement("div");
+            block.className = "cl-row";
+            var title = document.createElement("p");
+            title.className = "cl-row-title";
+            title.innerHTML = inlineMd(cells[0] || "");
+            block.appendChild(title);
+            if (cells.length === 2) {
+              var p = document.createElement("p");
+              p.innerHTML = inlineMd(cells[1]);
+              block.appendChild(p);
+            } else {
+              for (var j = 1; j < cells.length; j++) {
+                if (!cells[j]) continue;
+                var cp = document.createElement("p");
+                if (header && header[j]) {
+                  var lab = document.createElement("span");
+                  lab.className = "cl-cell-label";
+                  lab.innerHTML = inlineMd(header[j]) + "：";
+                  cp.appendChild(lab);
+                }
+                var rest = document.createElement("span");
+                rest.innerHTML = inlineMd(cells[j]);
+                cp.appendChild(rest);
+                block.appendChild(cp);
+              }
+            }
+            wrap.appendChild(block);
+          }
+          body.appendChild(wrap);
+        }
+        function renderChangelog(md) {
+          var lines = md.replace(/\r\n/g, "\n").split("\n");
+          var box = document.createElement("div");
+          var found = false, inVer = false;
+          var list = null, listTag = "";
+          function closeList() { list = null; listTag = ""; }
+          function addItem(text, tag) {
+            if (!list || listTag !== tag) {
+              list = document.createElement(tag);
+              listTag = tag;
+              box.appendChild(list);
+            }
+            var li = document.createElement("li");
+            li.innerHTML = inlineMd(text);
+            list.appendChild(li);
+          }
+          function addPara(text) {
+            closeList();
+            var p = document.createElement("p");
+            p.innerHTML = inlineMd(text);
+            box.appendChild(p);
+          }
+          function addHeading(text) {
+            closeList();
+            var h = document.createElement("h3");
+            h.className = "heading";
+            h.innerHTML = inlineMd(text);
+            box.appendChild(h);
+          }
+          for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].replace(/\s+$/, "");
+            var trimmed = line.trim();
+            var hm = /^(#{1,6})\s+(.*)$/.exec(trimmed);
+            if (hm) {
+              var lvl = hm[1].length;
+              if (lvl <= 3 && /^v?\d+\.\d+/.test(hm[2])) {
+                /* 版本小节标题（## 或 ### vX.Y.Z）：只收录第一个（最新）版本，
+                   遇到第二个版本标题立即停止，后面的老版本一律不渲染 */
+                if (found) break;
+                inVer = true; found = true;
+                addHeading(hm[2]);
+              } else if (lvl <= 3) {
+                /* 其它同级/上级小节（核心功能一览、已移除汇总等）：停止收录 */
+                inVer = false; closeList();
+              } else if (inVer) {
+                addHeading(hm[2]);
+              }
+              continue;
+            }
+            if (!inVer) continue;
+            if (!trimmed) { closeList(); continue; }
+            /* GitHub 表格：连续的竖线行（或下一行是分隔行）整块收集 */
+            if (isPipeLine(line) || (trimmed.indexOf("|") !== -1 && i + 1 < lines.length && isSepRow(lines[i + 1]))) {
+              closeList();
+              var rawRows = [];
+              while (i < lines.length && (isPipeLine(lines[i]) || isSepRow(lines[i]))) {
+                rawRows.push(lines[i]);
+                i++;
+              }
+              i--;
+              renderTable(box, rawRows);
+              continue;
+            }
+            if (isSepRow(line)) { closeList(); continue; }
+            if (/^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { closeList(); continue; } /* 分隔线丢弃 */
+            if (/^>\s?/.test(trimmed)) {
+              addPara(trimmed.replace(/^>\s?/, ""));
+            } else if (/^\s*[-*+]\s+(\[[ xX]\]\s+)?/.test(line)) {
+              addItem(line.replace(/^\s*[-*+]\s+(\[[ xX]\]\s+)?/, ""), "ul");
+            } else if (/^\s*\d+[.)]\s+/.test(line)) {
+              addItem(line.replace(/^\s*\d+[.)]\s+/, ""), "ol");
+            } else {
+              addPara(line);
+            }
+          }
+          if (!found) return false;
+          var body = document.getElementById("changelog-body");
+          body.textContent = "";
+          while (box.firstChild) body.appendChild(box.firstChild);
+          return true;
+        }
+        /* 内置兜底内容也走同一套渲染器（与上方静态 HTML 内容一致） */
+        var FALLBACK_MD = "### v1.9.4（2026-12-03）\n\n- **VS Code 等编辑器识别补全**：补齐 `code - insiders`、`vscodium`、`codium`、`HBuilderX`、`微信开发者工具`、`Neovim/Vim` 与 JetBrains 全家桶进程识别，新增 `Visual Studio Code` / `VSCodium` / `Microsoft Visual Studio` 窗口标题兜底（兼容 Insiders 及提权窗口）；状态栏精确显示具体编辑器名称。\n- **专注小眼镜 + 专属编码角标**：进入写代码状态时自动戴上专注圆框小眼镜，耳侧悬浮对应专属矢量角标（VS Code 蓝丝带、Visual Studio 紫丝带、JetBrains 渐变条、终端 `>_`、通用 `</>`），支持全部内置品种与自定义皮肤。\n- **切换轻提示气泡**：为 `Coding` 状态开启气泡轻提示（带 `</>` 图标与品牌色，5 分钟单应用冷却防打扰），按 VS Code / Visual Studio / JetBrains / 终端定制文案。\n";
+        renderChangelog(FALLBACK_MD);
+        if (window.fetch) {
+          fetchText(GH_RAW).then(function (md) {
+            if (!renderChangelog(md)) throw new Error("no section");
+          }).catch(function () {
+            fetchText(GT_RAW).then(function (md) { renderChangelog(md); }).catch(function () { /* 保留内置兜底 */ });
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
