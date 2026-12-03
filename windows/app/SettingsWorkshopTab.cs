@@ -69,7 +69,7 @@ internal sealed partial class SettingsWindow
 
     private UIElement BuildWorkshopTab()
     {
-        editingSkin = CatSkinData.FromPreset("bluewhite");
+        editingSkin = CatSkinData.FromPreset("wednesday");
 
         DockPanel root = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Stretch };
 
@@ -1565,7 +1565,7 @@ internal sealed partial class SettingsWindow
 
     private void CreateNewSkinDraft()
     {
-        editingSkin = CatSkinData.FromPreset("bluewhite");
+        editingSkin = CatSkinData.FromPreset("wednesday");
         editingSkin.Id = CatSkinData.NewId();
         editingSkin.Name = "我的小猫 " + (savedSkins.Count + 1);
         SyncWorkshopControlsFromModel();
@@ -1597,7 +1597,7 @@ internal sealed partial class SettingsWindow
         }
         else
         {
-            editingSkin = CatSkinData.FromPreset("bluewhite");
+            editingSkin = CatSkinData.FromPreset("wednesday");
             editingSkin.Id = keepId;
             SyncWorkshopControlsFromModel();
             SetWorkshopStatus("已重置为默认配色");

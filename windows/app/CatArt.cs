@@ -273,7 +273,7 @@ public static partial class CatArt
     public static void Draw(DrawingContext dc, double t, double gazeX, double gazeY,
                             double blink, Point leftPaw, Point rightPaw, double leftActivity, double rightActivity)
     {
-        DrawStyled(dc, CatStyle.Black, t, gazeX, gazeY, blink, leftPaw, rightPaw, leftActivity, rightActivity);
+        DrawStyled(dc, CatStyle.Wednesday, t, gazeX, gazeY, blink, leftPaw, rightPaw, leftActivity, rightActivity);
     }
 
     public static void DrawStyled(DrawingContext dc, CatStyle style, double t, double gazeX, double gazeY,

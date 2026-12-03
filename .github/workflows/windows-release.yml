@@ -63,10 +63,10 @@ jobs:
 
           > Windows 构建，含 `KeyboardCat.exe`（免安装绿色版）与 `KeyboardCat-__VER__-Windows-Setup.exe`（标准安装包）。
 
-          #### 编码场景互动升级
-          - **VS Code 等编辑器识别补全**：新增 `code - insiders`、`vscodium`、`codium`、`HBuilderX`、`微信开发者工具`、`Neovim/Vim` 与 JetBrains 全家桶进程识别，并加入 `Visual Studio Code` / `VSCodium` / `Microsoft Visual Studio` 窗口标题兜底（兼容 Insiders 及提权窗口）；设置页状态栏精确显示当前编辑器名称。
-          - **专注小眼镜 + 专属品牌角标**：进入编码状态时自动戴上专注圆框小眼镜，耳侧悬浮对应矢量角标（**VS Code 蓝丝带**、**Visual Studio 紫丝带**、**JetBrains 渐变条**、**终端 `>_`**、**通用 `</>`**），全品种与自定义皮肤通用。
-          - **切换轻提示气泡**：切入 VS Code / Visual Studio / JetBrains / 终端时弹出带 `</>` 图标与品牌色的轻提示气泡（沿用 5 分钟单应用冷却防打扰）。
+          #### 全链路视觉统一为「星期三」
+          - **桌面图标 / 托盘图标 / 安装程序图标**：重绘多分辨率 `cat.ico`（16–256px），将旧版绿眼黑猫替换为奶油方圆底衬的金眼「星期三」，浅色与深色 Windows 任务栏均清晰醒目。
+          - **安装向导侧边贴图**：重绘 `wizard.bmp`（164×314），安装与卸载向导欢迎/完成页由旧版虎斑猫统一替换为「星期三」坐镇键鼠。
+          - **示例界面同步统一**：皮肤工坊默认/新建/重置示例猫切换为「星期三」；启动引导页标题栏补齐「星期三」头像徽章；旧版菜单与默认绘制入口同步清理旧黑猫残留。
           '@
           $notes = $notes.Replace('__TITLE__', $title).Replace('__VER__', $baseVer)
           $extraArgs = @()

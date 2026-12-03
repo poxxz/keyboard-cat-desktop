@@ -279,6 +279,26 @@ internal sealed class WhatsNewWindow : Window
 
         DockPanel row = new DockPanel { LastChildFill = false };
 
+        StackPanel leftWrap = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        leftWrap.Children.Add(new Border
+        {
+            Width = 34,
+            Height = 34,
+            CornerRadius = new CornerRadius(9),
+            Background = BrushOf(0xFFF3CE),
+            BorderBrush = BrushOf(0xE6C682),
+            BorderThickness = new Thickness(1.2),
+            Margin = new Thickness(0, 0, 10, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new Image
+            {
+                Source = BuildCatHeadThumb(CatStyle.Wednesday),
+                Width = 26,
+                Height = 26,
+                Stretch = Stretch.Uniform
+            }
+        });
+
         StackPanel titleWrap = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titleWrap.Children.Add(new TextBlock
         {
@@ -295,8 +315,9 @@ internal sealed class WhatsNewWindow : Window
             Foreground = TextPrimary,
             Margin = new Thickness(0, 1, 0, 0)
         });
-        DockPanel.SetDock(titleWrap, Dock.Left);
-        row.Children.Add(titleWrap);
+        leftWrap.Children.Add(titleWrap);
+        DockPanel.SetDock(leftWrap, Dock.Left);
+        row.Children.Add(leftWrap);
 
         StackPanel pills = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         string[] names = new string[] { "01 实时试玩", "02 挑个搭子", "03 场景秘籍" };
