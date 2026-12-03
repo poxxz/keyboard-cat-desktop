@@ -17,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("键盘小黑猫")]
 [assembly: AssemblyDescription("会跟着键盘和鼠标一起动的小黑猫桌宠")]
-[assembly: AssemblyVersion("1.9.1.0")]
+[assembly: AssemblyVersion("1.9.2.0")]
 internal static class Program
 {
     [STAThread]
@@ -70,7 +70,7 @@ internal sealed class PetWindow : Window
     private readonly Preferences settings = Preferences.Load();
     private readonly CatScene cat = new CatScene();
     private readonly Canvas stage = new Canvas();
-    private readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render);
+    private readonly DispatcherTimer watchdogTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
     private static readonly Stopwatch clock = Stopwatch.StartNew();
     // The scene's clock, shared with the gamepad poller so its event
     // timestamps line up with the keyboard / mouse ones.
@@ -86,9 +86,12 @@ internal sealed class PetWindow : Window
     private UpdateManager.CheckResult pendingUpdate;
     private IntPtr hwnd, inputBuffer;
     private Drawing.Rectangle cursorMonitor;
-    private bool listening, menuOpen, disposed;
+    private bool listening, menuOpen, disposed, renderSubscribed;
+    private bool userHidden, fullscreenHidden, appliedClickThrough;
     private bool holdingForDrag, dragging;
     private double pressStartAt, lastPetMouseOverAt = -10;
+    private double lastFsCheck = -10, lastStatsSave = 0;
+    private TimeSpan lastRenderTime = TimeSpan.MinValue;
     private Point pressStartDip;
     private Point? dragStart;
     private Point dragOrigin;
@@ -126,6 +129,8 @@ internal sealed class PetWindow : Window
         cat.LabelsEnabled = settings.Labels;
         cat.PasswordModeEnabled = settings.PasswordMode;
         cat.IdleMinutes = settings.IdleMinutes;
+        cat.TodayKeyCount = settings.TodayKeyCount;
+        cat.TodayBurstCount = settings.TodayBurstCount;
         cat.Cat = settings.Cat;
         ApplyStoredCustomSkin();
         cat.Keyboard = settings.Keyboard;
@@ -175,8 +180,12 @@ internal sealed class PetWindow : Window
             OpenSettings(null, true); e.Handled = true;
         };
         Cursor = Cursors.Arrow;
-        timer.Interval = TimeSpan.FromMilliseconds(1000.0 / 40);
-        timer.Tick += delegate { Tick(); };
+        watchdogTimer.Tick += delegate
+        {
+            if (IsVisible) UpdateFrameLoop();
+            else TickHiddenWatchdog();
+        };
+        IsVisibleChanged += delegate { UpdateFrameLoop(); };
         Closed += delegate { CleanUp(); };
     }
 
@@ -219,7 +228,7 @@ internal sealed class PetWindow : Window
             if (!InView()) DockToCorner();
         }
         else DockToCorner();
-        timer.Start();
+        UpdateFrameLoop();
         if (settings.AutoCheckUpdate) StartBackgroundUpdateCheck();
         if (!string.Equals(settings.LastSeenReleaseNotesVersion, WhatsNewWindow.ReleaseNotesId, StringComparison.Ordinal))
         {
@@ -262,9 +271,23 @@ internal sealed class PetWindow : Window
 
     private IntPtr Messages(IntPtr window, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == 0xFF && listening && IsVisible && !menuOpen && inputBuffer != IntPtr.Zero)
+        if (msg == 0xFF && listening && inputBuffer != IntPtr.Zero)
         {
-            WindowsInput.Process(lParam, inputBuffer, cat, clock.Elapsed.TotalSeconds);
+            if (WindowsInput.CheckBossHotkey(lParam, inputBuffer))
+            {
+                ToggleUserVisibility();
+                handled = true;
+                return IntPtr.Zero;
+            }
+            if (whatsNewWindow != null && whatsNewWindow.IsVisible && whatsNewWindow.IsLiveTryStep)
+            {
+                WindowsInput.Process(lParam, inputBuffer, whatsNewWindow.PreviewScene, clock.Elapsed.TotalSeconds);
+                whatsNewWindow.NotifyUserKeyStrike();
+            }
+            if (IsVisible && !menuOpen)
+            {
+                WindowsInput.Process(lParam, inputBuffer, cat, clock.Elapsed.TotalSeconds);
+            }
         }
         if (msg == 0x21) { handled = true; return new IntPtr(3); } // MA_NOACTIVATE
         if (msg == 0x7E) Dispatcher.BeginInvoke(new Action(delegate
@@ -277,16 +300,109 @@ internal sealed class PetWindow : Window
 
     private void ApplyStyle()
     {
+        ApplyStyle(settings.ClickThrough);
+    }
+
+    private void ApplyStyle(bool effectiveClickThrough)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        appliedClickThrough = effectiveClickThrough;
         int style = WindowsInput.GetWindowLong(hwnd, -20) | 0x08000000 | 0x80;
-        style = settings.ClickThrough ? style | 0x20 : style & ~0x20;
+        style = effectiveClickThrough ? style | 0x20 : style & ~0x20;
         WindowsInput.SetWindowLong(hwnd, -20, style);
-        if (settings.ClickThrough)
+        if (effectiveClickThrough)
         {
             if (holdingForDrag || dragging) EndDrag(false);
             cat.SetDragVisual(false, 0, false);
             Cursor = Cursors.Arrow;
         }
     }
+
+    private void UpdateFrameLoop()
+    {
+        bool active = IsVisible && hwnd != IntPtr.Zero && !disposed;
+        if (active && !renderSubscribed)
+        {
+            lastRenderTime = TimeSpan.MinValue;
+            CompositionTarget.Rendering += OnRendering;
+            renderSubscribed = true;
+        }
+        else if (!active && renderSubscribed)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            renderSubscribed = false;
+        }
+        bool needWatchdog = !IsVisible && hwnd != IntPtr.Zero && !disposed && !userHidden && settings.AutoHideFullscreen;
+        if (needWatchdog)
+        {
+            if (!watchdogTimer.IsEnabled) watchdogTimer.Start();
+        }
+        else if (watchdogTimer.IsEnabled)
+        {
+            watchdogTimer.Stop();
+        }
+    }
+
+    private void OnRendering(object sender, EventArgs e)
+    {
+        RenderingEventArgs args = e as RenderingEventArgs;
+        if (args != null)
+        {
+            if (args.RenderingTime == lastRenderTime) return;
+            lastRenderTime = args.RenderingTime;
+        }
+        Tick();
+    }
+
+    private void ToggleUserVisibility()
+    {
+        if (userHidden || !IsVisible)
+        {
+            userHidden = false;
+            fullscreenHidden = false;
+            Reveal();
+        }
+        else
+        {
+            userHidden = true;
+            fullscreenHidden = false;
+            Hide();
+            cat.ClearLabels();
+            if (bubbleWindow != null && bubbleWindow.IsVisible) bubbleWindow.DismissNow(false);
+            UpdateFrameLoop();
+        }
+        if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
+    }
+
+    private void TickHiddenWatchdog()
+    {
+        if (disposed || userHidden || !settings.AutoHideFullscreen || hwnd == IntPtr.Zero) return;
+        bool settingsOpen = settingsWindow != null && settingsWindow.IsVisible;
+        bool guideOpen = whatsNewWindow != null && whatsNewWindow.IsVisible;
+        bool fs = !menuOpen && !settingsOpen && !guideOpen && WindowsInput.IsOtherAppFullscreen(hwnd);
+        if (!fs && fullscreenHidden)
+        {
+            fullscreenHidden = false;
+            Reveal();
+        }
+    }
+
+    private void SyncStatsToSettings()
+    {
+        string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (settings.StatsDate != today)
+        {
+            settings.StatsDate = today;
+            settings.TodayKeyCount = cat.TodayKeyCount = 0;
+            settings.TodayBurstCount = cat.TodayBurstCount = 0;
+        }
+        else
+        {
+            settings.TodayKeyCount = cat.TodayKeyCount;
+            settings.TodayBurstCount = cat.TodayBurstCount;
+        }
+    }
+
     private void ApplySize()
     {
         double s = settings.Scale;
@@ -294,6 +410,7 @@ internal sealed class PetWindow : Window
         cat.Width = 480 * s; cat.Height = 320 * s;
         Canvas.SetLeft(cat, -75 * s); Canvas.SetTop(cat, -9 * s);
     }
+
     private void Tick()
     {
         WindowsInput.ScreenPoint screen;
@@ -302,6 +419,30 @@ internal sealed class PetWindow : Window
         bool rightDown = WindowsInput.GetAsyncKeyState(2) < 0;
         if (designCadUnsavedSeconds > 0 && WindowsInput.GetAsyncKeyState(0x11) < 0 && WindowsInput.GetAsyncKeyState(0x53) < 0)
             designCadUnsavedSeconds = 0.0;
+
+        // Hold Alt in click-through mode to temporarily grab/drag or right-click the pet
+        bool altHeld = settings.ClickThrough && WindowsInput.GetAsyncKeyState(0x12) < 0;
+        bool desiredThrough = settings.ClickThrough && !altHeld && !dragging && !menuOpen;
+        if (desiredThrough != appliedClickThrough)
+            ApplyStyle(desiredThrough);
+
+        // Optional fullscreen auto-hide (pauses when settings/guide/menu is open)
+        if (hwnd != IntPtr.Zero && !userHidden && settings.AutoHideFullscreen && now - lastFsCheck >= 0.45)
+        {
+            lastFsCheck = now;
+            bool settingsOpen = settingsWindow != null && settingsWindow.IsVisible;
+            bool guideOpen = whatsNewWindow != null && whatsNewWindow.IsVisible;
+            bool fs = !menuOpen && !settingsOpen && !guideOpen && WindowsInput.IsOtherAppFullscreen(hwnd);
+            if (fs && !fullscreenHidden)
+            {
+                fullscreenHidden = true;
+                Hide();
+                cat.ClearLabels();
+                if (bubbleWindow != null && bubbleWindow.IsVisible) bubbleWindow.DismissNow(false);
+                UpdateFrameLoop();
+                return;
+            }
+        }
 
         double holdProgress = 0.0;
         if (holdingForDrag && !dragging)
@@ -330,7 +471,7 @@ internal sealed class PetWindow : Window
 
         if (IsMouseOver) lastPetMouseOverAt = now;
         bool petGrace = cat.CurrentPetZone != PetZone.None && (now - lastPetMouseOverAt) < 0.08;
-        bool allowHand = !settings.ClickThrough && IsVisible && (IsMouseOver || dragging || holdingForDrag || petGrace);
+        bool allowHand = !appliedClickThrough && IsVisible && (IsMouseOver || dragging || holdingForDrag || petGrace);
         cat.SetDragVisual(allowHand, dragging ? 1.0 : holdProgress, dragging);
 
         if (WindowsInput.GetCursorPos(out screen))
@@ -354,14 +495,23 @@ internal sealed class PetWindow : Window
         if (now - lastContextCheckAt >= 1.0)
         {
             lastContextCheckAt = now;
+            SyncStatsToSettings();
+            if (settingsWindow != null && settingsWindow.IsVisible)
+                settingsWindow.UpdateDailyStats(settings.TodayKeyCount, settings.TodayBurstCount);
             UpdateContextAndReminders(now, snap);
+        }
+        if (now - lastStatsSave >= 30.0)
+        {
+            lastStatsSave = now;
+            SyncStatsToSettings();
+            Save();
         }
         if (bubbleWindow != null && bubbleWindow.IsVisible)
         {
             PositionBubbleNearCat();
         }
 
-        Cursor desired = (!settings.ClickThrough && cat.IsPetHandVisible) ? Cursors.None : Cursors.Arrow;
+        Cursor desired = (!appliedClickThrough && cat.IsPetHandVisible) ? Cursors.None : Cursors.Arrow;
         if (Cursor != desired) Cursor = desired;
     }
 
@@ -509,7 +659,7 @@ internal sealed class PetWindow : Window
                     if (!appToastCooldown.TryGetValue(key, out prevAt) || (nowUtc - prevAt).TotalSeconds >= 300.0)
                     {
                         appToastCooldown[key] = nowUtc;
-                        ShowAppContextToast(snap.Context, lastSeenAppName);
+                        ShowAppContextToast(snap.Context, snap.AiTool, lastSeenAppName);
                     }
                 }
             }
@@ -661,24 +811,16 @@ internal sealed class PetWindow : Window
         PositionBubbleNearCat();
     }
 
-    private void ShowAppContextToast(AppContextKind kind, string appName)
+    private int aiPreviewCycleIndex;
+
+    private void ShowAppContextToast(AppContextKind kind, AiToolKind aiTool, string appName)
     {
         string name = string.IsNullOrEmpty(appName) ? "AI 助手" : appName;
         BubbleBadgeKind badge = BubbleBadgeKind.Spark;
         uint color = 0xD97757;
         string msg;
 
-        if (kind == AppContextKind.Claude)
-        {
-            string[] lines = new string[]
-            {
-                "和 Claude 一起头脑风暴，小猫陪你想方案~",
-                "又在让 Claude 写代码了喵？等它写完我来验收！",
-                "Claude 思考中…我也跟着歪头假装看懂了喵~"
-            };
-            msg = lines[uiRandom.Next(lines.Length)];
-        }
-        else if (kind == AppContextKind.WorkBuddy)
+        if (kind == AppContextKind.WorkBuddy)
         {
             badge = BubbleBadgeKind.Coffee;
             color = 0xD96A4C;
@@ -716,13 +858,125 @@ internal sealed class PetWindow : Window
         }
         else
         {
-            color = 0x6E7CF2;
-            string[] lines = new string[]
+            if (aiTool == AiToolKind.None && kind == AppContextKind.Claude) aiTool = AiToolKind.Claude;
+            string[] lines;
+            switch (aiTool)
             {
-                "和 " + name + " 结对干活中，小猫在旁边陪你~",
-                "又请 " + name + " 出马啦？让我戴上眼镜一起审审看喵！",
-                name + " 正在出力，主人也别忘了伸伸手腕呀~"
-            };
+                case AiToolKind.Claude:
+                    color = 0xD97757;
+                    lines = new string[]
+                    {
+                        "和 Claude 一起头脑风暴，小猫陪你想方案~",
+                        "又在让 Claude 写代码了喵？等它写完我来验收！",
+                        "Claude 深度思考中…小猫也歪头假装看懂了喵~"
+                    };
+                    break;
+                case AiToolKind.Antigravity:
+                    color = 0x5B7CFA;
+                    lines = new string[]
+                    {
+                        "Antigravity 反重力起飞！小猫陪你丝滑推进项目喵~",
+                        "AGY 全速运转中，小猫负责在桌边加油助威~",
+                        "反重力引擎已点火，今天代码肯定一遍过喵！"
+                    };
+                    break;
+                case AiToolKind.Codex:
+                    color = 0x10A37F;
+                    lines = new string[]
+                    {
+                        "Codex 终端全速编码中，小猫帮你盯着每一行改动喵~",
+                        "把脏活累活交给 Codex，主人顺便活动下手腕呀~"
+                    };
+                    break;
+                case AiToolKind.Cursor:
+                    color = 0x2E3543;
+                    lines = new string[]
+                    {
+                        "Cursor Tab 补全停不下来啦？小猫也想帮你按一下 Tab 喵~",
+                        "和 Cursor 结对写代码中，这波重构一定超丝滑！"
+                    };
+                    break;
+                case AiToolKind.Windsurf:
+                    color = 0x09B6A2;
+                    lines = new string[]
+                    {
+                        "Windsurf 乘风破浪写代码，小猫扶稳键盘一起冲浪喵~",
+                        "Cascade 思路飞起，小猫在旁边陪你稳稳拿捏~"
+                    };
+                    break;
+                case AiToolKind.Trae:
+                    color = 0xFF3B5C;
+                    lines = new string[]
+                    {
+                        "Trae 开发搭子上线！小猫戴好眼镜陪你丝滑冲刺喵~",
+                        "有 Trae 帮忙，今天准点下班稳稳的喵！"
+                    };
+                    break;
+                case AiToolKind.Qoder:
+                    color = 0x2396F3;
+                    lines = new string[]
+                    {
+                        "Qoder 工程助手已就位，复杂仓库一起稳稳拆解喵~",
+                        "Qoder 正在梳理代码，小猫帮你守着键盘不添乱~"
+                    };
+                    break;
+                case AiToolKind.ChatGPT:
+                    color = 0x10A37F;
+                    lines = new string[]
+                    {
+                        "又在和 ChatGPT 聊天找灵感啦？小猫也凑过来听听喵~",
+                        "ChatGPT 疯狂输出中，记得顺手核对关键细节哦~"
+                    };
+                    break;
+                case AiToolKind.Gemini:
+                    color = 0x6B7CFF;
+                    lines = new string[]
+                    {
+                        "Gemini 灵光一闪！多模态超能力上线，小猫围观学习中喵~",
+                        "和 Gemini 一起探索新点子，今天灵感绝对爆棚~"
+                    };
+                    break;
+                case AiToolKind.DeepSeek:
+                    color = 0x4D6BFE;
+                    lines = new string[]
+                    {
+                        "DeepSeek 深度推理启动！小猫托着下巴陪你等它想完喵~",
+                        "看 DeepSeek 一步步推演，感觉小猫也要长脑子了喵！"
+                    };
+                    break;
+                case AiToolKind.Kimi:
+                    color = 0x1F8FE6;
+                    lines = new string[]
+                    {
+                        "Kimi 正在一口气读完超长文档，小猫佩服得直眨眼喵~",
+                        "长文总结交给 Kimi，主人正好放松一下眼睛吧~"
+                    };
+                    break;
+                case AiToolKind.Doubao:
+                    color = 0xF06454;
+                    lines = new string[]
+                    {
+                        "和豆包聊天好轻松呀，小猫也在旁边竖起耳朵听着喵~",
+                        "豆包随时待命，有什么奇思妙想尽管抛给它喵！"
+                    };
+                    break;
+                case AiToolKind.Copilot:
+                    color = 0x3A8CE0;
+                    lines = new string[]
+                    {
+                        "Copilot 副驾驶已系好安全带，小猫当你的第二副驾喵~",
+                        "和 Copilot 配合一路绿灯，代码补全默契满分！"
+                    };
+                    break;
+                default:
+                    color = 0x6E7CF2;
+                    lines = new string[]
+                    {
+                        "和 " + name + " 结对干活中，小猫在旁边陪你~",
+                        "又请 " + name + " 出马啦？让我戴上眼镜一起审审看喵！"
+                    };
+                    break;
+            }
             msg = lines[uiRandom.Next(lines.Length)];
         }
 
@@ -761,18 +1015,33 @@ internal sealed class PetWindow : Window
         }
         else if (kind == ContextPreviewKind.Ai)
         {
-            cat.StartPreview(kind, Now);
-            ShowAppContextToast(AppContextKind.Claude, "Claude");
+            AiToolKind[] cycle = new AiToolKind[]
+            {
+                AiToolKind.Claude, AiToolKind.Antigravity, AiToolKind.Cursor, AiToolKind.Gemini,
+                AiToolKind.DeepSeek, AiToolKind.ChatGPT, AiToolKind.Kimi, AiToolKind.Doubao,
+                AiToolKind.Codex, AiToolKind.Windsurf, AiToolKind.Trae, AiToolKind.Qoder, AiToolKind.Copilot
+            };
+            string[] names = new string[]
+            {
+                "Claude", "Antigravity", "Cursor", "Gemini",
+                "DeepSeek", "ChatGPT", "Kimi", "豆包",
+                "Codex", "Windsurf", "Trae", "Qoder", "Copilot"
+            };
+            int idx = aiPreviewCycleIndex % cycle.Length;
+            aiPreviewCycleIndex++;
+            AiToolKind picked = cycle[idx];
+            cat.StartPreview(kind, Now, picked);
+            ShowAppContextToast(picked == AiToolKind.Claude ? AppContextKind.Claude : AppContextKind.AiAssistant, picked, names[idx]);
         }
         else if (kind == ContextPreviewKind.Design)
         {
             cat.StartPreview(kind, Now);
-            ShowAppContextToast(AppContextKind.CreativeDesign, "Photoshop");
+            ShowAppContextToast(AppContextKind.CreativeDesign, AiToolKind.None, "Photoshop");
         }
         else if (kind == ContextPreviewKind.Cad)
         {
             cat.StartPreview(kind, Now);
-            ShowAppContextToast(AppContextKind.EngineeringCad, "AutoCAD");
+            ShowAppContextToast(AppContextKind.EngineeringCad, AiToolKind.None, "AutoCAD");
         }
         else
         {
@@ -866,12 +1135,16 @@ internal sealed class PetWindow : Window
     }
     public void Reveal()
     {
+        userHidden = false;
+        fullscreenHidden = false;
         if (!IsVisible) Show();
         if (!InView()) DockToCorner();
-        timer.Start();
+        cat.InvalidateVisual();
+        UpdateFrameLoop();
     }
     private void Save()
     {
+        SyncStatsToSettings();
         settings.X = Left; settings.Y = Top; settings.Save();
     }
     private static Forms.ToolStripMenuItem Item(string text, bool selected, Action action)
@@ -971,6 +1244,18 @@ internal sealed class PetWindow : Window
                     settings.AutoCheckUpdate = on;
                     Save();
                 },
+                GetAutoHideFullscreen = delegate { return settings.AutoHideFullscreen; },
+                SetAutoHideFullscreen = delegate(bool on)
+                {
+                    settings.AutoHideFullscreen = on;
+                    if (!on && fullscreenHidden && !userHidden)
+                    {
+                        fullscreenHidden = false;
+                        Reveal();
+                    }
+                    UpdateFrameLoop();
+                    Save();
+                },
                 GetOnTop = delegate { return settings.OnTop; },
                 SetOnTop = delegate(bool on)
                 {
@@ -983,16 +1268,13 @@ internal sealed class PetWindow : Window
                     settings.ClickThrough = on;
                     ApplyStyle(); Save();
                 },
-                GetPetVisible = delegate { return IsVisible; },
-                TogglePetVisible = delegate
+                GetDailyStats = delegate
                 {
-                    if (IsVisible)
-                    {
-                        timer.Stop(); Hide(); cat.ClearLabels();
-                        if (bubbleWindow != null && bubbleWindow.IsVisible) bubbleWindow.DismissNow(false);
-                    }
-                    else Reveal();
+                    SyncStatsToSettings();
+                    return new KeyValuePair<int, int>(settings.TodayKeyCount, settings.TodayBurstCount);
                 },
+                GetPetVisible = delegate { return IsVisible; },
+                TogglePetVisible = delegate { ToggleUserVisibility(); },
                 DockToCorner = delegate { DockToCorner(); Reveal(); Save(); },
                 ExitApp = delegate { Close(); },
                 GetContextInteraction = delegate { return settings.ContextInteraction; },
@@ -1170,11 +1452,64 @@ internal sealed class PetWindow : Window
             whatsNewWindow.Activate();
             return;
         }
-        WhatsNewWindow w = new WhatsNewWindow(delegate
+        WhatsNewWindow.Callbacks guideCb = new WhatsNewWindow.Callbacks
         {
-            Reveal();
-            OpenSettings(3, true);
-        });
+            GetCat = delegate { return settings.Cat; },
+            SetCat = delegate(CatStyle next)
+            {
+                settings.Cat = cat.Cat = next;
+                settings.CustomSkinId = "";
+                cat.CustomSkin = null;
+                cat.InvalidateVisual(); Save();
+                if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
+            },
+            GetKeyboard = delegate { return settings.Keyboard; },
+            GetMouse = delegate { return settings.Mouse; },
+            SetDeskPair = delegate(KeyboardStyle kb, MouseStyle ms)
+            {
+                settings.Keyboard = cat.Keyboard = kb;
+                settings.Mouse = cat.Mouse = ms;
+                cat.InvalidateVisual(); Save();
+                if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
+            },
+            GetPasswordMode = delegate { return settings.PasswordMode; },
+            SetPasswordMode = delegate(bool on)
+            {
+                settings.PasswordMode = cat.PasswordModeEnabled = on;
+                cat.InvalidateVisual(); Save();
+                if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
+            },
+            GetMealReminder = delegate { return settings.MealReminder; },
+            SetMealReminder = delegate(bool on)
+            {
+                settings.MealReminder = on; Save();
+                if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
+            },
+            GetBreakReminderEnabled = delegate { return settings.BreakReminderMinutes > 0; },
+            SetBreakReminderEnabled = delegate(bool on)
+            {
+                settings.BreakReminderMinutes = on ? 45 : 0; Save();
+                if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
+            },
+            GetAutoHideFullscreen = delegate { return settings.AutoHideFullscreen; },
+            SetAutoHideFullscreen = delegate(bool on)
+            {
+                settings.AutoHideFullscreen = on;
+                UpdateFrameLoop(); Save();
+                if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
+            },
+            OpenContextSettings = delegate
+            {
+                Reveal();
+                OpenSettings(3, true);
+            },
+            OpenWorkshopSettings = delegate
+            {
+                Reveal();
+                OpenSettings(1, true);
+            }
+        };
+        WhatsNewWindow w = new WhatsNewWindow(guideCb);
         whatsNewWindow = w;
         w.Closed += delegate { if (whatsNewWindow == w) whatsNewWindow = null; };
         Point petCenterDip = new Point(Left + Width * 0.5, Top + Height * 0.5);
@@ -1186,9 +1521,9 @@ internal sealed class PetWindow : Window
         }
         Rect safe = SettingsSafeArea(screen, w);
         w.MaxHeight = safe.Height;
-        w.MaxWidth = Math.Max(420.0, safe.Width);
+        w.MaxWidth = Math.Max(460.0, safe.Width);
         double estW = Math.Min(w.Width, w.MaxWidth);
-        double estH = Math.Min(560.0, safe.Height);
+        double estH = Math.Min(540.0, safe.Height);
         w.Left = safe.Left + Math.Max(0, (safe.Width - estW) * 0.5);
         w.Top = safe.Top + Math.Max(0, (safe.Height - estH) * 0.5);
         w.Show();
@@ -1209,20 +1544,18 @@ internal sealed class PetWindow : Window
         var openItem = Item("打开设置…", false, delegate { OpenSettings(null, false); });
         openItem.Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
         menu.Items.Add(openItem);
-        menu.Items.Add(Item("更新说明与使用简图", false, delegate { ShowWhatsNew(); }));
+        menu.Items.Add(Item("新手与新功能引导…", false, delegate { ShowWhatsNew(); }));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Item("回到屏幕右下角", false, delegate { DockToCorner(); Reveal(); Save(); }));
-        menu.Items.Add(Item(IsVisible ? "暂时隐藏" : "显示小猫", false, delegate
-        {
-            if (IsVisible) { timer.Stop(); Hide(); cat.ClearLabels(); } else Reveal();
-        }));
+        menu.Items.Add(Item(IsVisible ? "暂时隐藏 (Ctrl+Alt+H)" : "显示小猫 (Ctrl+Alt+H)", false, ToggleUserVisibility));
         menu.Items.Add(Item("退出小黑猫", false, Close));
         e.Cancel = false;
     }
     private void CleanUp()
     {
         disposed = true;
-        timer.Stop(); Save();
+        if (renderSubscribed) { CompositionTarget.Rendering -= OnRendering; renderSubscribed = false; }
+        watchdogTimer.Stop(); Save();
         if (whatsNewWindow != null)
         {
             WhatsNewWindow wn = whatsNewWindow;

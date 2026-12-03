@@ -1,60 +1,209 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 
-// First-launch "What's New & Visual Quick Guide" modal for major feature updates (v1.9+).
-// Matches the warm cream aesthetic of SettingsWindow with pure WPF vector mini-diagrams.
+// 3-step interactive illustrated onboarding & What's New wizard (inspired by visual-first step cards).
+// Embeds a live VSync-driven CatScene so users can test typing, 3/4 stretch, AI badges, and desk pairings on the spot.
 internal sealed class WhatsNewWindow : Window
 {
-    internal const string ReleaseNotesId = "1.9.1";
+    internal const string ReleaseNotesId = "1.9.2";
+
+    internal sealed class Callbacks
+    {
+        public Func<CatStyle> GetCat;
+        public Action<CatStyle> SetCat;
+        public Func<KeyboardStyle> GetKeyboard;
+        public Func<MouseStyle> GetMouse;
+        public Action<KeyboardStyle, MouseStyle> SetDeskPair;
+        public Func<bool> GetPasswordMode;
+        public Action<bool> SetPasswordMode;
+        public Func<bool> GetMealReminder;
+        public Action<bool> SetMealReminder;
+        public Func<bool> GetBreakReminderEnabled;
+        public Action<bool> SetBreakReminderEnabled;
+        public Func<bool> GetAutoHideFullscreen;
+        public Action<bool> SetAutoHideFullscreen;
+        public Action OpenContextSettings;
+        public Action OpenWorkshopSettings;
+    }
+
+    private sealed class CatChoice
+    {
+        public Border Card;
+        public CatStyle Style;
+    }
+
+    private sealed class DeskChoice
+    {
+        public Border Chip;
+        public TextBlock Label;
+        public KeyboardStyle Keyboard;
+        public MouseStyle Mouse;
+    }
 
     private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI, Segoe UI");
-    private static readonly Brush ShellBg = BrushOf(0xFBF7EF);
-    private static readonly Brush ShellBorder = BrushOf(0xE4D7C3);
-    private static readonly Brush HeaderBg = BrushOf(0xF5EFE2);
+    private static readonly Brush ShellBg = BrushOf(0xFAF6EE);
+    private static readonly Brush ShellBorder = BrushOf(0xE4D8C5);
     private static readonly Brush CardBg = BrushOf(0xFFFFFF);
-    private static readonly Brush CardSoftBg = BrushOf(0xF7F1E5);
-    private static readonly Brush CardBorder = BrushOf(0xE8DCC9);
-    private static readonly Brush DividerBrush = BrushOf(0xECE2D2);
-    private static readonly Brush TextPrimary = BrushOf(0x2F2721);
-    private static readonly Brush TextSecondary = BrushOf(0x73665A);
-    private static readonly Brush AccentAmber = BrushOf(0xE89D2D);
-    private static readonly Brush AccentAmberHover = BrushOf(0xD98B1E);
-    private static readonly Brush AccentAmberSoft = BrushOf(0xFFF3D8);
-    private static readonly Brush AccentAmberText = BrushOf(0x9E5E0B);
-    private static readonly Brush CatDark = BrushOf(0x26211F);
-    private static readonly Brush CatEyeGold = BrushOf(0xF2B830);
-    private static readonly Brush CoralSoft = BrushOf(0xE46F5E);
-    private static readonly Brush SkySoft = BrushOf(0x5CA8DC);
-    private static readonly Brush MintSoft = BrushOf(0x4EA97B);
-    private static readonly Brush VioletSoft = BrushOf(0x8D74D6);
+    private static readonly Brush StageBg = BrushOf(0xFCF6EC);
+    private static readonly Brush SoftChipBg = BrushOf(0xF5EFE4);
+    private static readonly Brush CardBorder = BrushOf(0xE8DEC9);
+    private static readonly Brush DividerBrush = BrushOf(0xECE3D4);
+    private static readonly Brush TextPrimary = BrushOf(0x2D241E);
+    private static readonly Brush TextSecondary = BrushOf(0x7A6D60);
+    private static readonly Brush BrandOrange = BrushOf(0xDF6F2C);
+    private static readonly Brush BrandOrangeHover = BrushOf(0xCC5E1E);
+    private static readonly Brush BrandOrangeSoft = BrushOf(0xFFF1E4);
+    private static readonly Brush BrandOrangeBorder = BrushOf(0xE88F52);
+    private static readonly Brush DarkCardBg = BrushOf(0x26211D);
+    private static readonly Brush DarkKeyBg = BrushOf(0x3B332C);
+    private static readonly Brush DarkKeyBorder = BrushOf(0x5A4F45);
 
-    private readonly Action onOpenContextPreview;
+    private readonly Callbacks cb;
+    private readonly Stopwatch previewClock = Stopwatch.StartNew();
+    private readonly List<Border> stepPills = new List<Border>();
+    private readonly List<TextBlock> stepLabels = new List<TextBlock>();
+    private readonly List<UIElement> stepPages = new List<UIElement>();
+    private readonly List<CatChoice> catChoices = new List<CatChoice>();
+    private readonly List<DeskChoice> deskChoices = new List<DeskChoice>();
 
-    public WhatsNewWindow(Action openContextPreview)
+    private Border stageHostStep1, stageHostStep2;
+    private Border liveSceneWrapper;
+    private Border prevBtn, extraBtn, nextBtn;
+    private TextBlock nextBtnText, tryStatusText;
+    private int currentStep;
+    private int tryKeyHits;
+    private int aiDemoIdx, avDemoIdx, designDemoIdx;
+    private bool renderHooked;
+    private TimeSpan lastRenderTime = TimeSpan.MinValue;
+
+    public CatScene PreviewScene { get; private set; }
+    public bool IsLiveTryStep { get { return currentStep == 0; } }
+
+    public WhatsNewWindow(Callbacks callbacks)
     {
-        onOpenContextPreview = openContextPreview;
-        Title = "键盘小黑猫 v1.9 更新说明与使用简图";
+        cb = callbacks ?? new Callbacks();
+        Title = "键盘小黑猫 v" + UpdateManager.CurrentVersionText + " 使用引导";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         Topmost = true;
         ShowInTaskbar = false;
-        Width = 608;
+        Width = 684;
         SizeToContent = SizeToContent.Height;
         FontFamily = UiFont;
 
+        PreviewScene = new CatScene();
+        PreviewScene.LabelsEnabled = true;
+        PreviewScene.PasswordModeEnabled = false;
+        PreviewScene.IdleMinutes = 0;
+        if (cb.GetCat != null) PreviewScene.Cat = cb.GetCat();
+        if (cb.GetKeyboard != null) PreviewScene.Keyboard = cb.GetKeyboard();
+        if (cb.GetMouse != null) PreviewScene.Mouse = cb.GetMouse();
+
+        liveSceneWrapper = BuildPreviewSceneHost();
         Content = BuildRoot();
+        SelectStep(0);
+
+        Loaded += delegate { HookRender(true); };
+        Closed += delegate { HookRender(false); };
         KeyDown += delegate(object s, KeyEventArgs e)
         {
             if (e.Key == Key.Escape) Close();
         };
+    }
+
+    public void NotifyUserKeyStrike()
+    {
+        tryKeyHits++;
+        if (tryStatusText != null)
+        {
+            tryStatusText.Text = "已响应 " + tryKeyHits + " 次敲击 · 原生高刷 VSync";
+        }
+    }
+
+    private void HookRender(bool attach)
+    {
+        if (attach && !renderHooked)
+        {
+            lastRenderTime = TimeSpan.MinValue;
+            CompositionTarget.Rendering += OnPreviewRendering;
+            renderHooked = true;
+        }
+        else if (!attach && renderHooked)
+        {
+            CompositionTarget.Rendering -= OnPreviewRendering;
+            renderHooked = false;
+        }
+    }
+
+    private void OnPreviewRendering(object sender, EventArgs e)
+    {
+        RenderingEventArgs args = e as RenderingEventArgs;
+        if (args != null)
+        {
+            if (args.RenderingTime == lastRenderTime) return;
+            lastRenderTime = args.RenderingTime;
+        }
+        if (currentStep > 1) return;
+        double now = previewClock.Elapsed.TotalSeconds;
+        PreviewScene.Advance(now);
+    }
+
+    private Border BuildPreviewSceneHost()
+    {
+        Canvas canvas = new Canvas
+        {
+            Width = 306,
+            Height = 298,
+            ClipToBounds = true,
+            Background = Brushes.Transparent
+        };
+        PreviewScene.Width = 480;
+        PreviewScene.Height = 320;
+        Canvas.SetLeft(PreviewScene, -75);
+        Canvas.SetTop(PreviewScene, -9);
+        canvas.Children.Add(PreviewScene);
+
+        Viewbox vb = new Viewbox
+        {
+            Stretch = Stretch.Uniform,
+            Child = canvas,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Border host = new Border
+        {
+            Background = Brushes.Transparent,
+            Child = vb,
+            Cursor = Cursors.Hand
+        };
+        host.MouseMove += delegate(object s, MouseEventArgs e)
+        {
+            if (currentStep != 0) return;
+            Point pt = e.GetPosition(PreviewScene);
+            double now = previewClock.Elapsed.TotalSeconds;
+            Vector onMon = new Vector(Math.Max(-1, Math.Min(1, (pt.X - 214.0) / 140.0)), Math.Max(-1, Math.Min(1, (pt.Y - 140.0) / 120.0)));
+            PreviewScene.SetDragVisual(true, 0, false);
+            PreviewScene.Pointer(pt, e.LeftButton == MouseButtonState.Pressed, e.RightButton == MouseButtonState.Pressed, now, onMon);
+        };
+        host.MouseLeave += delegate { PreviewScene.SetDragVisual(false, 0, false); };
+        host.MouseLeftButtonDown += delegate
+        {
+            if (currentStep == 0)
+            {
+                PreviewScene.QuickPat(previewClock.Elapsed.TotalSeconds);
+                if (tryStatusText != null) tryStatusText.Text = "摸头贴贴成功 · 开心冒爱心！";
+            }
+        };
+        return host;
     }
 
     private UIElement BuildRoot()
@@ -69,35 +218,41 @@ internal sealed class WhatsNewWindow : Window
             Effect = new DropShadowEffect
             {
                 Color = Color.FromRgb(42, 32, 22),
-                BlurRadius = 22,
-                ShadowDepth = 5,
+                BlurRadius = 24,
+                ShadowDepth = 6,
                 Opacity = 0.22
             }
         };
 
         DockPanel root = new DockPanel { LastChildFill = true };
 
-        // Top draggable header banner
         Border header = BuildHeader();
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
 
-        // Bottom action footer
         Border footer = BuildFooter();
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
 
-        // Scrollable main content (auto-fits on standard screens, scrolls safely on compact/high-DPI screens)
         ScrollViewer scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(18, 14, 18, 12)
+            Padding = new Thickness(18, 12, 18, 12)
         };
-        StackPanel body = new StackPanel();
-        body.Children.Add(BuildQuickGuideSection());
-        body.Children.Add(BuildHighlightsSection());
-        scroll.Content = body;
+
+        Grid pageStack = new Grid();
+        UIElement p0 = BuildStep1TryPage();
+        UIElement p1 = BuildStep2PickPage();
+        UIElement p2 = BuildStep3SecretsPage();
+        stepPages.Add(p0);
+        stepPages.Add(p1);
+        stepPages.Add(p2);
+        pageStack.Children.Add(p0);
+        pageStack.Children.Add(p1);
+        pageStack.Children.Add(p2);
+
+        scroll.Content = pageStack;
         root.Children.Add(scroll);
 
         outer.Child = root;
@@ -108,11 +263,11 @@ internal sealed class WhatsNewWindow : Window
     {
         Border header = new Border
         {
-            Background = HeaderBg,
+            Background = ShellBg,
             BorderBrush = DividerBrush,
             BorderThickness = new Thickness(0, 0, 0, 1),
             CornerRadius = new CornerRadius(15, 15, 0, 0),
-            Padding = new Thickness(18, 13, 14, 13)
+            Padding = new Thickness(20, 13, 18, 12)
         };
         header.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
         {
@@ -122,484 +277,636 @@ internal sealed class WhatsNewWindow : Window
             }
         };
 
-        DockPanel row = new DockPanel { LastChildFill = true };
+        DockPanel row = new DockPanel { LastChildFill = false };
 
-        // Close button
-        Border closeBtn = new Border
+        StackPanel titleWrap = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        titleWrap.Children.Add(new TextBlock
         {
-            Width = 28,
-            Height = 28,
-            CornerRadius = new CornerRadius(8),
-            Background = Brushes.Transparent,
-            Cursor = Cursors.Hand,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = "×",
-                FontSize = 18,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = TextSecondary,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, -2, 0, 0)
-            }
-        };
-        closeBtn.MouseEnter += delegate { closeBtn.Background = BrushOf(0xEAE0CF); };
-        closeBtn.MouseLeave += delegate { closeBtn.Background = Brushes.Transparent; };
-        closeBtn.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+            Text = "KEYCAT STUDIO · v" + UpdateManager.CurrentVersionText,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = BrandOrange
+        });
+        titleWrap.Children.Add(new TextBlock
         {
-            e.Handled = true;
-            Close();
-        };
-        DockPanel.SetDock(closeBtn, Dock.Right);
-        row.Children.Add(closeBtn);
-
-        // Left cat badge + title
-        StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(BuildHeaderCatBadge());
-
-        StackPanel titleStack = new StackPanel { Margin = new Thickness(11, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        StackPanel titleLine = new StackPanel { Orientation = Orientation.Horizontal };
-        titleLine.Children.Add(new TextBlock
-        {
-            Text = "键盘小黑猫 v" + UpdateManager.CurrentVersionText + " 大版本更新",
-            FontSize = 15.5,
+            Text = "欢迎领养你的桌面小黑猫",
+            FontSize = 16,
             FontWeight = FontWeights.Bold,
             Foreground = TextPrimary,
-            VerticalAlignment = VerticalAlignment.Center
+            Margin = new Thickness(0, 1, 0, 0)
         });
-        titleLine.Children.Add(new Border
+        DockPanel.SetDock(titleWrap, Dock.Left);
+        row.Children.Add(titleWrap);
+
+        StackPanel pills = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        string[] names = new string[] { "01 实时试玩", "02 挑个搭子", "03 场景秘籍" };
+        for (int i = 0; i < names.Length; ++i)
         {
-            Background = AccentAmberSoft,
-            BorderBrush = BrushOf(0xF0C97E),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(6, 1, 6, 1),
-            Margin = new Thickness(8, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
+            int idx = i;
+            TextBlock tb = new TextBlock
             {
-                Text = "全新升级",
-                FontSize = 10.5,
-                FontWeight = FontWeights.Bold,
-                Foreground = AccentAmberText
-            }
-        });
-        titleStack.Children.Add(titleLine);
-        titleStack.Children.Add(new TextBlock
-        {
-            Text = "12 种真实猫咪自然行为 · 全本地电脑场景互动 · 温柔健康关怀",
-            FontSize = 11.5,
-            Foreground = TextSecondary,
-            Margin = new Thickness(0, 3, 0, 0)
-        });
-        left.Children.Add(titleStack);
-        row.Children.Add(left);
+                Text = names[i],
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = TextSecondary,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Border pill = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(11, 5.5, 11, 5.5),
+                Margin = new Thickness(6, 0, 0, 0),
+                Background = SoftChipBg,
+                BorderBrush = CardBorder,
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand,
+                Child = tb
+            };
+            pill.MouseLeftButtonUp += delegate { SelectStep(idx); };
+            stepPills.Add(pill);
+            stepLabels.Add(tb);
+            pills.Children.Add(pill);
+        }
+        DockPanel.SetDock(pills, Dock.Right);
+        row.Children.Add(pills);
 
         header.Child = row;
         return header;
     }
 
-    private UIElement BuildQuickGuideSection()
+    // Step 01: Live interactive sandbox stage + 4 fun one-click demo buttons
+    private UIElement BuildStep1TryPage()
     {
-        StackPanel sec = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-        sec.Children.Add(MakeSectionTitle("使用说明简图", "4 步快速玩转桌面小猫"));
+        Border card = MakePageCard();
+        StackPanel sp = new StackPanel();
 
-        UniformGrid grid = new UniformGrid { Columns = 4, Margin = new Thickness(-4, 0, -4, 0) };
-        grid.Children.Add(MakeDiagramCard(
-            BuildPetDragDiagram(),
-            "1. 摸头与拖动",
-            "轻滑摸头贴贴\n长按 0.2 秒提后颈"));
-        grid.Children.Add(MakeDiagramCard(
-            BuildSettingsDiagram(),
-            "2. 右键开设置",
-            "换皮肤 / 调外设\n「场景互动」可预览"));
-        grid.Children.Add(MakeDiagramCard(
-            BuildContextDiagram(),
-            "3. 场景自动联动",
-            "听歌 / 视频 / 会议\nPS·CAD·AI 自动换装"));
-        grid.Children.Add(MakeDiagramCard(
-            BuildWellnessDiagram(),
-            "4. 关怀与隐私",
-            "饭点喝水 20 秒淡出\n纯本地 · 输密码捂眼"));
-        sec.Children.Add(grid);
-        return sec;
+        DockPanel head = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 10) };
+        StackPanel leftText = new StackPanel();
+        leftText.Children.Add(new TextBlock
+        {
+            Text = "现在直接在键盘上敲几个字，或点下方按钮试试手感！",
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextPrimary
+        });
+        leftText.Children.Add(new TextBlock
+        {
+            Text = "原生高刷 VSync 丝滑动画 · 鼠标移到小猫头上可体验摸头贴贴",
+            FontSize = 11,
+            Foreground = TextSecondary,
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+        DockPanel.SetDock(leftText, Dock.Left);
+        head.Children.Add(leftText);
+
+        tryStatusText = new TextBlock
+        {
+            Text = "等待你的第一次敲击…",
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = BrandOrange
+        };
+        Border badge = new Border
+        {
+            Background = BrandOrangeSoft,
+            BorderBrush = BrandOrangeBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(10, 4, 10, 4),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = tryStatusText
+        };
+        DockPanel.SetDock(badge, Dock.Right);
+        head.Children.Add(badge);
+        sp.Children.Add(head);
+
+        stageHostStep1 = new Border
+        {
+            Background = StageBg,
+            BorderBrush = DividerBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Height = 236,
+            Padding = new Thickness(8),
+            Margin = new Thickness(0, 0, 0, 11)
+        };
+        sp.Children.Add(stageHostStep1);
+
+        UniformGrid demoBtns = new UniformGrid { Columns = 4, Margin = new Thickness(-4, 0, -4, 0) };
+        demoBtns.Children.Add(MakeSoftDemoButton("体验 3/4 伸懒腰", delegate
+        {
+            PreviewScene.StartStretchShowcase(previewClock.Elapsed.TotalSeconds);
+            tryStatusText.Text = "正在展示：斜前方 3/4 视角大伸懒腰";
+        }));
+        demoBtns.Children.Add(MakeSoftDemoButton("轮播 AI 专属角标", delegate
+        {
+            AiToolKind[] list = new AiToolKind[]
+            {
+                AiToolKind.Claude, AiToolKind.Antigravity, AiToolKind.Cursor, AiToolKind.Gemini,
+                AiToolKind.DeepSeek, AiToolKind.ChatGPT, AiToolKind.Kimi, AiToolKind.Doubao
+            };
+            string[] labels = new string[] { "Claude", "Antigravity", "Cursor", "Gemini", "DeepSeek", "ChatGPT", "Kimi", "豆包" };
+            int idx = aiDemoIdx++ % list.Length;
+            PreviewScene.StartPreview(ContextPreviewKind.Ai, previewClock.Elapsed.TotalSeconds, list[idx]);
+            tryStatusText.Text = "AI 专属角标预览：" + labels[idx];
+        }));
+        demoBtns.Children.Add(MakeSoftDemoButton("影音耳机 / 音箱", delegate
+        {
+            ContextPreviewKind[] list = new ContextPreviewKind[]
+            {
+                ContextPreviewKind.Headphones, ContextPreviewKind.Speaker, ContextPreviewKind.Popcorn
+            };
+            string[] labels = new string[] { "耳机听歌模式", "2.5D 复古外放音箱", "看视频捧爆米花" };
+            int idx = avDemoIdx++ % list.Length;
+            PreviewScene.StartPreview(list[idx], previewClock.Elapsed.TotalSeconds);
+            tryStatusText.Text = "影音场景预览：" + labels[idx];
+        }));
+        demoBtns.Children.Add(MakeSoftDemoButton("PS · CAD 换装", delegate
+        {
+            bool cad = (designDemoIdx++ % 2) == 1;
+            PreviewScene.StartPreview(cad ? ContextPreviewKind.Cad : ContextPreviewKind.Design, previewClock.Elapsed.TotalSeconds);
+            tryStatusText.Text = cad ? "工程 CAD：安全帽 + 蓝图卷" : "画图设计：贝雷帽 + 调色盘";
+        }));
+        sp.Children.Add(demoBtns);
+
+        card.Child = sp;
+        return card;
     }
 
-    private UIElement BuildHighlightsSection()
+    // Step 02: Live preview on left + Pick Cat & Desk Pair on right
+    private UIElement BuildStep2PickPage()
     {
-        StackPanel sec = new StackPanel();
-        sec.Children.Add(MakeSectionTitle("v1.9 本次更新内容", "已全部就绪，立即生效"));
+        Border card = MakePageCard();
+        Grid grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(228) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        UniformGrid grid = new UniformGrid { Columns = 2, Margin = new Thickness(-5, 0, -5, 0) };
-        grid.Children.Add(MakeFeatureCard(
-            AccentAmber,
-            "12 种真实猫咪自然行为",
-            "斜前方 3/4 视角大伸懒腰（微颤+收尾小哈欠）、飞机耳大哈欠、慢眨眼、踩奶、揣手手、舔爪洗脸、2.5D 毛线球、推陶瓷杯与追虫。"));
-        grid.Children.Add(MakeFeatureCard(
-            SkySoft,
-            "实时音频与影音联动",
-            "WASAPI 本地识别耳机与外放；听歌戴耳机或摆 2.5D 复古音箱，看视频捧爆米花并在戴耳机时自动叠戴耳机。"));
-        grid.Children.Add(MakeFeatureCard(
-            CoralSoft,
-            "办公 · 设计 · CAD · AI 互动",
-            "PS/Figma/剪映戴画家贝雷帽配调色盘；CAD/3D 戴安全帽配蓝图卷且连续 25 分钟提醒 Ctrl+S 保存；支持会议、Claude/AI 与游戏。"));
-        grid.Children.Add(MakeFeatureCard(
-            MintSoft,
-            "温柔健康关怀与设置页预览",
-            "到饭点暖心提醒「记得吃饭喵~」，久坐轮换举冰水杯或带做伸懒腰；20 秒未点击自动淡出，设置页新增 10 项一键预览。"));
-        sec.Children.Add(grid);
-        return sec;
+        StackPanel leftCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        stageHostStep2 = new Border
+        {
+            Background = StageBg,
+            BorderBrush = DividerBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Height = 224,
+            Padding = new Thickness(6)
+        };
+        leftCol.Children.Add(stageHostStep2);
+        leftCol.Children.Add(new TextBlock
+        {
+            Text = "点击右侧搭配，桌面小猫立即同步切换",
+            FontSize = 10.8,
+            Foreground = TextSecondary,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 8, 0, 0)
+        });
+        Grid.SetColumn(leftCol, 0);
+        grid.Children.Add(leftCol);
+
+        StackPanel rightCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        rightCol.Children.Add(new TextBlock
+        {
+            Text = "1. 挑一位首发桌面猫咪（皮肤工坊还可自由混搭）",
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextPrimary,
+            Margin = new Thickness(0, 0, 0, 7)
+        });
+
+        UniformGrid catGrid = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 0, -4, 12) };
+        var cats = new[]
+        {
+            new { Style = CatStyle.Wednesday, Name = "星期三黑猫" },
+            new { Style = CatStyle.Ginger, Name = "奶油橘猫" },
+            new { Style = CatStyle.JapaneseBobtail, Name = "日系短尾" },
+            new { Style = CatStyle.PhotoTabby, Name = "毛绒虎斑" },
+            new { Style = CatStyle.Siamese, Name = "优雅暹罗" },
+            new { Style = CatStyle.SilverShaded, Name = "银渐层" }
+        };
+        for (int i = 0; i < cats.Length; ++i)
+        {
+            CatStyle st = cats[i].Style;
+            Border c = MakeCatMiniCard(st, cats[i].Name, delegate
+            {
+                PreviewScene.Cat = st;
+                PreviewScene.CustomSkin = null;
+                PreviewScene.InvalidateVisual();
+                if (cb.SetCat != null) cb.SetCat(st);
+                SyncPickSelection();
+            });
+            catChoices.Add(new CatChoice { Card = c, Style = st });
+            catGrid.Children.Add(c);
+        }
+        rightCol.Children.Add(catGrid);
+
+        rightCol.Children.Add(new TextBlock
+        {
+            Text = "2. 搭配一套桌面键鼠（含全新苹果妙控）",
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextPrimary,
+            Margin = new Thickness(0, 0, 0, 7)
+        });
+
+        UniformGrid deskGrid = new UniformGrid { Columns = 2, Margin = new Thickness(-4, 0, -4, 0) };
+        var desks = new[]
+        {
+            new { Name = "苹果妙控极简", Kb = KeyboardStyle.Apple, Ms = MouseStyle.Apple },
+            new { Name = "经典奶油复古", Kb = KeyboardStyle.Classic, Ms = MouseStyle.Classic },
+            new { Name = "冰蓝电竞霓虹", Kb = KeyboardStyle.Neon, Ms = MouseStyle.Gaming },
+            new { Name = "胡桃原木暖棕", Kb = KeyboardStyle.Wood, Ms = MouseStyle.Trackball }
+        };
+        for (int i = 0; i < desks.Length; ++i)
+        {
+            KeyboardStyle kb = desks[i].Kb;
+            MouseStyle ms = desks[i].Ms;
+            TextBlock lbl = new TextBlock
+            {
+                Text = desks[i].Name,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = TextPrimary,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            Border chip = new Border
+            {
+                Background = SoftChipBg,
+                BorderBrush = CardBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(8, 8, 8, 8),
+                Margin = new Thickness(4, 0, 4, 7),
+                Cursor = Cursors.Hand,
+                Child = lbl
+            };
+            chip.MouseLeftButtonUp += delegate
+            {
+                PreviewScene.Keyboard = kb;
+                PreviewScene.Mouse = ms;
+                PreviewScene.InvalidateVisual();
+                if (cb.SetDeskPair != null) cb.SetDeskPair(kb, ms);
+                SyncPickSelection();
+            };
+            deskChoices.Add(new DeskChoice { Chip = chip, Label = lbl, Keyboard = kb, Mouse = ms });
+            deskGrid.Children.Add(chip);
+        }
+        rightCol.Children.Add(deskGrid);
+
+        Grid.SetColumn(rightCol, 2);
+        grid.Children.Add(rightCol);
+
+        card.Child = grid;
+        SyncPickSelection();
+        return card;
+    }
+
+    // Step 03: Quick switches + sleek dark shortcut & gesture cheat sheet
+    private UIElement BuildStep3SecretsPage()
+    {
+        StackPanel wrap = new StackPanel();
+
+        Border topCard = MakePageCard();
+        topCard.Margin = new Thickness(0, 0, 0, 11);
+        StackPanel switches = new StackPanel();
+        switches.Children.Add(new TextBlock
+        {
+            Text = "按你的工作习惯调整保护与关怀开关",
+            FontSize = 12.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextPrimary,
+            Margin = new Thickness(0, 0, 0, 9)
+        });
+
+        UniformGrid chkGrid = new UniformGrid { Columns = 2 };
+        chkGrid.Children.Add(MakeQuickCheck("输入密码自动捂眼（纯本地防窥）",
+            cb.GetPasswordMode != null ? cb.GetPasswordMode() : true,
+            delegate(bool on) { if (cb.SetPasswordMode != null) cb.SetPasswordMode(on); }));
+        chkGrid.Children.Add(MakeQuickCheck("饭点温柔提醒「记得吃饭喵~」",
+            cb.GetMealReminder != null ? cb.GetMealReminder() : true,
+            delegate(bool on) { if (cb.SetMealReminder != null) cb.SetMealReminder(on); }));
+        chkGrid.Children.Add(MakeQuickCheck("久坐 45 分钟举杯喝水 / 伸懒腰",
+            cb.GetBreakReminderEnabled != null ? cb.GetBreakReminderEnabled() : true,
+            delegate(bool on) { if (cb.SetBreakReminderEnabled != null) cb.SetBreakReminderEnabled(on); }));
+        chkGrid.Children.Add(MakeQuickCheck("全屏游戏 / 视频 / 投屏自动隐身",
+            cb.GetAutoHideFullscreen != null ? cb.GetAutoHideFullscreen() : false,
+            delegate(bool on) { if (cb.SetAutoHideFullscreen != null) cb.SetAutoHideFullscreen(on); }));
+        switches.Children.Add(chkGrid);
+        topCard.Child = switches;
+        wrap.Children.Add(topCard);
+
+        // Sleek dark cheat-sheet card
+        Border darkCard = new Border
+        {
+            Background = DarkCardBg,
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(18, 14, 18, 14)
+        };
+        StackPanel darkStack = new StackPanel();
+        darkStack.Children.Add(new TextBlock
+        {
+            Text = "高频快捷键与手势速查",
+            FontSize = 12.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.White,
+            Margin = new Thickness(0, 0, 0, 10)
+        });
+        darkStack.Children.Add(MakeShortcutRow(new[] { "Ctrl", "Alt", "H" }, "一键老板键：秒速隐藏 / 呼出桌面小猫"));
+        darkStack.Children.Add(MakeShortcutRow(new[] { "按住 Alt" }, "鼠标穿透模式下临时破穿透，直接拖动位置或右键设置"));
+        darkStack.Children.Add(MakeShortcutRow(new[] { "轻滑 / 长按 0.2s" }, "轻滑摸头贴贴冒爱心 · 长按提起后颈自由拖动"));
+        darkStack.Children.Add(MakeShortcutRow(new[] { "右键小猫" }, "打开 5 标签设置页（支持百分比与分钟级时间直接手输）"));
+        darkCard.Child = darkStack;
+        wrap.Children.Add(darkCard);
+
+        return wrap;
     }
 
     private Border BuildFooter()
     {
         Border footer = new Border
         {
-            Background = HeaderBg,
+            Background = ShellBg,
             BorderBrush = DividerBrush,
             BorderThickness = new Thickness(0, 1, 0, 0),
             CornerRadius = new CornerRadius(0, 0, 15, 15),
-            Padding = new Thickness(18, 11, 18, 11)
+            Padding = new Thickness(20, 11, 18, 11)
         };
-
         DockPanel row = new DockPanel { LastChildFill = false };
 
-        TextBlock tip = new TextBlock
+        TextBlock hint = new TextBlock
         {
-            Text = "提示：可在托盘右键菜单随时重看本指南",
+            Text = "托盘右键「新手与新功能引导…」随时重开",
             FontSize = 11,
             Foreground = TextSecondary,
             VerticalAlignment = VerticalAlignment.Center
         };
-        DockPanel.SetDock(tip, Dock.Left);
-        row.Children.Add(tip);
+        DockPanel.SetDock(hint, Dock.Left);
+        row.Children.Add(hint);
 
-        StackPanel btns = new StackPanel { Orientation = Orientation.Horizontal };
+        StackPanel right = new StackPanel { Orientation = Orientation.Horizontal };
 
-        Border previewBtn = MakeActionButton("打开「场景互动」预览", false, delegate
+        prevBtn = MakeFooterButton("← 上一步", false, delegate { SelectStep(Math.Max(0, currentStep - 1)); });
+        prevBtn.Margin = new Thickness(0, 0, 8, 0);
+        right.Children.Add(prevBtn);
+
+        extraBtn = MakeFooterButton("打开场景互动", false, delegate
         {
             Close();
-            if (onOpenContextPreview != null) onOpenContextPreview();
+            if (cb.OpenContextSettings != null) cb.OpenContextSettings();
         });
-        previewBtn.Margin = new Thickness(0, 0, 8, 0);
-        btns.Children.Add(previewBtn);
+        extraBtn.Margin = new Thickness(0, 0, 8, 0);
+        right.Children.Add(extraBtn);
 
-        Border okBtn = MakeActionButton("知道了，开始体验", true, delegate { Close(); });
-        btns.Children.Add(okBtn);
+        nextBtn = MakeFooterButton("下一步：挑个搭子 →", true, delegate
+        {
+            if (currentStep < 2) SelectStep(currentStep + 1);
+            else Close();
+        }, out nextBtnText);
+        right.Children.Add(nextBtn);
 
-        DockPanel.SetDock(btns, Dock.Right);
-        row.Children.Add(btns);
-
+        DockPanel.SetDock(right, Dock.Right);
+        row.Children.Add(right);
         footer.Child = row;
         return footer;
     }
 
-    private static UIElement MakeSectionTitle(string title, string sub)
+    private void SelectStep(int step)
     {
-        DockPanel row = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 8) };
-        TextBlock t = new TextBlock
+        currentStep = Math.Max(0, Math.Min(2, step));
+        for (int i = 0; i < stepPages.Count; ++i)
         {
-            Text = title,
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = TextPrimary,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        DockPanel.SetDock(t, Dock.Left);
-        row.Children.Add(t);
+            bool active = i == currentStep;
+            stepPages[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            stepPills[i].Background = active ? BrandOrange : SoftChipBg;
+            stepPills[i].BorderBrush = active ? BrandOrange : CardBorder;
+            stepLabels[i].Foreground = active ? Brushes.White : TextSecondary;
+        }
 
-        TextBlock s = new TextBlock
+        // Move the single live VSync CatScene host cleanly between Step 1 and Step 2
+        if (stageHostStep1 != null && stageHostStep1.Child == liveSceneWrapper) stageHostStep1.Child = null;
+        if (stageHostStep2 != null && stageHostStep2.Child == liveSceneWrapper) stageHostStep2.Child = null;
+        if (currentStep == 0 && stageHostStep1 != null) stageHostStep1.Child = liveSceneWrapper;
+        else if (currentStep == 1 && stageHostStep2 != null) stageHostStep2.Child = liveSceneWrapper;
+
+        if (prevBtn != null) prevBtn.Visibility = currentStep > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (extraBtn != null) extraBtn.Visibility = currentStep > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (nextBtnText != null)
         {
-            Text = sub,
-            FontSize = 11,
-            Foreground = TextSecondary,
-            VerticalAlignment = VerticalAlignment.Center
+            if (currentStep == 0) nextBtnText.Text = "下一步：挑个搭子 →";
+            else if (currentStep == 1) nextBtnText.Text = "下一步：场景秘籍 →";
+            else nextBtnText.Text = "开始桌面陪伴";
+        }
+    }
+
+    private void SyncPickSelection()
+    {
+        for (int i = 0; i < catChoices.Count; ++i)
+        {
+            bool on = catChoices[i].Style == PreviewScene.Cat;
+            catChoices[i].Card.BorderBrush = on ? BrandOrange : CardBorder;
+            catChoices[i].Card.Background = on ? BrandOrangeSoft : CardBg;
+        }
+        for (int i = 0; i < deskChoices.Count; ++i)
+        {
+            bool on = deskChoices[i].Keyboard == PreviewScene.Keyboard && deskChoices[i].Mouse == PreviewScene.Mouse;
+            deskChoices[i].Chip.BorderBrush = on ? BrandOrange : CardBorder;
+            deskChoices[i].Chip.Background = on ? BrandOrangeSoft : SoftChipBg;
+            deskChoices[i].Label.Foreground = on ? BrandOrange : TextPrimary;
+        }
+    }
+
+    private static Border MakePageCard()
+    {
+        return new Border
+        {
+            Background = CardBg,
+            BorderBrush = CardBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(16, 14, 16, 14)
         };
-        DockPanel.SetDock(s, Dock.Right);
-        row.Children.Add(s);
+    }
+
+    private static Border MakeCatMiniCard(CatStyle style, string name, Action onClick)
+    {
+        DrawingImage thumb = BuildCatHeadThumb(style);
+        StackPanel sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        sp.Children.Add(new Image
+        {
+            Source = thumb,
+            Width = 38,
+            Height = 36,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        sp.Children.Add(new TextBlock
+        {
+            Text = name,
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextPrimary,
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
+        Border card = new Border
+        {
+            Background = CardBg,
+            BorderBrush = CardBorder,
+            BorderThickness = new Thickness(1.3),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(6, 7, 6, 7),
+            Margin = new Thickness(4, 0, 4, 7),
+            Cursor = Cursors.Hand,
+            Child = sp
+        };
+        card.MouseLeftButtonUp += delegate { onClick(); };
+        return card;
+    }
+
+    private static DrawingImage BuildCatHeadThumb(CatStyle style)
+    {
+        DrawingGroup group = new DrawingGroup();
+        using (DrawingContext dc = group.Open())
+        {
+            dc.PushClip(new RectangleGeometry(new Rect(148, 22, 132, 128)));
+            CatMood calm = new CatMood();
+            Point lp = new Point(191, 226), rp = new Point(237, 226);
+            if (style == CatStyle.PhotoTabby) TabbyArt.Draw(dc, 0, 0, 0, 0, lp, rp, 0, 0, null, -1, calm);
+            else if (style == CatStyle.JapaneseBobtail) BobtailArt.Draw(dc, 0, 0, 0, 0, lp, rp, 0, 0, null, -1, calm);
+            else CatArt.DrawStyled(dc, style, 0, 0, 0, 0, lp, rp, 0, 0, -1, null, calm);
+            dc.Pop();
+        }
+        group.Freeze();
+        DrawingImage img = new DrawingImage(group);
+        img.Freeze();
+        return img;
+    }
+
+    private static CheckBox MakeQuickCheck(string text, bool initial, Action<bool> onChanged)
+    {
+        CheckBox chk = new CheckBox
+        {
+            Content = new TextBlock
+            {
+                Text = text,
+                FontSize = 11.5,
+                Foreground = TextPrimary,
+                TextWrapping = TextWrapping.Wrap
+            },
+            IsChecked = initial,
+            Margin = new Thickness(0, 4, 10, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand
+        };
+        chk.Checked += delegate { onChanged(true); };
+        chk.Unchecked += delegate { onChanged(false); };
+        return chk;
+    }
+
+    private static UIElement MakeShortcutRow(string[] keys, string desc)
+    {
+        DockPanel row = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 8) };
+        StackPanel keyWrap = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, MinWidth = 148 };
+        for (int i = 0; i < keys.Length; ++i)
+        {
+            if (i > 0)
+            {
+                keyWrap.Children.Add(new TextBlock
+                {
+                    Text = "+",
+                    FontSize = 11,
+                    Foreground = BrushOf(0xA6998C),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(4, 0, 4, 0)
+                });
+            }
+            keyWrap.Children.Add(new Border
+            {
+                Background = DarkKeyBg,
+                BorderBrush = DarkKeyBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(7, 2.5, 7, 2.5),
+                Child = new TextBlock
+                {
+                    Text = keys[i],
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = Brushes.White
+                }
+            });
+        }
+        DockPanel.SetDock(keyWrap, Dock.Left);
+        row.Children.Add(keyWrap);
+
+        row.Children.Add(new TextBlock
+        {
+            Text = desc,
+            FontSize = 11.2,
+            Foreground = BrushOf(0xE2D8CC),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        });
         return row;
     }
 
-    private static Border MakeDiagramCard(UIElement diagram, string title, string caption)
+    private static Border MakeSoftDemoButton(string text, Action onClick)
     {
-        StackPanel sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
-        Border canvasWrap = new Border
+        Border b = new Border
         {
-            Background = CardSoftBg,
-            BorderBrush = DividerBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(9),
-            Height = 66,
-            Margin = new Thickness(0, 0, 0, 7),
-            Child = diagram
-        };
-        sp.Children.Add(canvasWrap);
-        sp.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = 11.5,
-            FontWeight = FontWeights.Bold,
-            Foreground = TextPrimary,
-            TextAlignment = TextAlignment.Center
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = caption,
-            FontSize = 10.2,
-            Foreground = TextSecondary,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 14.5,
-            Margin = new Thickness(0, 3, 0, 0)
-        });
-        return new Border
-        {
-            Background = CardBg,
+            Background = SoftChipBg,
             BorderBrush = CardBorder,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(11),
-            Padding = new Thickness(7, 7, 7, 8),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(6, 7.5, 6, 7.5),
             Margin = new Thickness(4, 0, 4, 0),
-            Child = sp
-        };
-    }
-
-    private static Border MakeFeatureCard(Brush accent, string title, string desc)
-    {
-        DockPanel row = new DockPanel { LastChildFill = true };
-        Border bar = new Border
-        {
-            Width = 3.5,
-            CornerRadius = new CornerRadius(2),
-            Background = accent,
-            Margin = new Thickness(0, 2, 9, 2)
-        };
-        DockPanel.SetDock(bar, Dock.Left);
-        row.Children.Add(bar);
-
-        StackPanel sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = 12,
-            FontWeight = FontWeights.Bold,
-            Foreground = TextPrimary
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = desc,
-            FontSize = 10.8,
-            Foreground = TextSecondary,
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 16,
-            Margin = new Thickness(0, 3.5, 0, 0)
-        });
-        row.Children.Add(sp);
-
-        return new Border
-        {
-            Background = CardBg,
-            BorderBrush = CardBorder,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(11),
-            Padding = new Thickness(10, 9, 10, 9),
-            Margin = new Thickness(5, 0, 5, 8),
-            Child = row
-        };
-    }
-
-    private static Border MakeActionButton(string text, bool primary, Action onClick)
-    {
-        Brush normalBg = primary ? AccentAmber : CardBg;
-        Brush hoverBg = primary ? AccentAmberHover : AccentAmberSoft;
-        Border btn = new Border
-        {
-            Background = normalBg,
-            BorderBrush = primary ? AccentAmberHover : CardBorder,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(13, 6.5, 13, 6.5),
             Cursor = Cursors.Hand,
             Child = new TextBlock
             {
                 Text = text,
-                FontSize = 12,
+                FontSize = 11.2,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = primary ? Brushes.White : TextPrimary,
-                VerticalAlignment = VerticalAlignment.Center
+                Foreground = TextPrimary,
+                HorizontalAlignment = HorizontalAlignment.Center
             }
+        };
+        b.MouseEnter += delegate { b.Background = BrandOrangeSoft; b.BorderBrush = BrandOrangeBorder; };
+        b.MouseLeave += delegate { b.Background = SoftChipBg; b.BorderBrush = CardBorder; };
+        b.MouseLeftButtonUp += delegate { onClick(); };
+        return b;
+    }
+
+    private static Border MakeFooterButton(string text, bool primary, Action onClick)
+    {
+        TextBlock unused;
+        return MakeFooterButton(text, primary, onClick, out unused);
+    }
+
+    private static Border MakeFooterButton(string text, bool primary, Action onClick, out TextBlock labelOut)
+    {
+        Brush normalBg = primary ? BrandOrange : CardBg;
+        Brush hoverBg = primary ? BrandOrangeHover : BrandOrangeSoft;
+        labelOut = new TextBlock
+        {
+            Text = text,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = primary ? Brushes.White : TextPrimary,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Border btn = new Border
+        {
+            Background = normalBg,
+            BorderBrush = primary ? BrandOrangeHover : CardBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(14, 6.5, 14, 6.5),
+            Cursor = Cursors.Hand,
+            Child = labelOut
         };
         btn.MouseEnter += delegate { btn.Background = hoverBg; };
         btn.MouseLeave += delegate { btn.Background = normalBg; };
         btn.MouseLeftButtonUp += delegate { onClick(); };
         return btn;
-    }
-
-    // --- Pure WPF Vector Mini-Illustrations (Zero Emojis, Crisp at Every DPI) ---
-
-    private static UIElement BuildHeaderCatBadge()
-    {
-        Canvas c = new Canvas { Width = 38, Height = 38 };
-        c.Children.Add(new Border
-        {
-            Width = 38,
-            Height = 38,
-            CornerRadius = new CornerRadius(11),
-            Background = AccentAmberSoft,
-            BorderBrush = BrushOf(0xEFCA83),
-            BorderThickness = new Thickness(1)
-        });
-        AddPath(c, "M 10,16 L 10,8.5 L 15.5,13 Q 19,12 22.5,13 L 28,8.5 L 28,16 C 30.2,18.2 30.8,21.5 29.8,24.5 C 28.4,28.8 24.4,30.8 19,30.8 C 13.6,30.8 9.6,28.8 8.2,24.5 C 7.2,21.5 7.8,18.2 10,16 Z", CatDark, null, 0);
-        AddEllipse(c, 12.6, 18.8, 4.4, 4.6, CatEyeGold, null, 0);
-        AddEllipse(c, 21.0, 18.8, 4.4, 4.6, CatEyeGold, null, 0);
-        AddEllipse(c, 14.3, 19.6, 1.5, 3.0, CatDark, null, 0);
-        AddEllipse(c, 22.7, 19.6, 1.5, 3.0, CatDark, null, 0);
-        // Little amber sparkle star
-        AddPath(c, "M 32.5,5.5 L 33.4,8.2 L 36.1,9.1 L 33.4,10.0 L 32.5,12.7 L 31.6,10.0 L 28.9,9.1 L 31.6,8.2 Z", AccentAmber, null, 0);
-        return c;
-    }
-
-    private static UIElement BuildPetDragDiagram()
-    {
-        Canvas c = new Canvas { Width = 112, Height = 62, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        // Cute cat head with happy smiling eyes
-        AddPath(c, "M 34,27 L 34,17 L 42,23 Q 48,21.5 54,23 L 62,17 L 62,27 C 65,30 65.5,35 64,40 C 62,46.5 56,49.5 48,49.5 C 40,49.5 34,46.5 32,40 C 30.5,35 31,30 34,27 Z", CatDark, null, 0);
-        AddPath(c, "M 38,34 Q 42,30.5 45.5,34", null, CatEyeGold, 1.8);
-        AddPath(c, "M 50.5,34 Q 54,30.5 58,34", null, CatEyeGold, 1.8);
-        // Floating coral heart (petting)
-        AddPath(c, "M 22,22 C 22,19 18,18.5 17.5,21.5 C 17,18.5 13,19 13,22 C 13,25.5 17.5,28.5 17.5,28.5 C 17.5,28.5 22,25.5 22,22 Z", CoralSoft, null, 0);
-        // Gentle rub wave above head
-        AddPath(c, "M 35,12 Q 48,7.5 61,12", null, AccentAmber, 1.6);
-        // Upward drag arrow on the right (scruff drag)
-        AddPath(c, "M 79,45 L 79,20 M 73.5,25.5 L 79,19.5 L 84.5,25.5", null, SkySoft, 1.9);
-        AddPath(c, "M 73,48 L 85,48", null, BrushOf(0xC9B9A2), 1.6);
-        return c;
-    }
-
-    private static UIElement BuildSettingsDiagram()
-    {
-        Canvas c = new Canvas { Width = 112, Height = 62, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        // Cream mouse on left with right-click highlighted in amber
-        Border mouseBody = new Border
-        {
-            Width = 24,
-            Height = 34,
-            CornerRadius = new CornerRadius(11),
-            Background = CardBg,
-            BorderBrush = BrushOf(0xB5A48E),
-            BorderThickness = new Thickness(1.3)
-        };
-        Canvas.SetLeft(mouseBody, 14);
-        Canvas.SetTop(mouseBody, 15);
-        c.Children.Add(mouseBody);
-        AddPath(c, "M 26,16 L 26,29 L 37,29 C 37,21 33,16 26,16 Z", AccentAmber, null, 0);
-        AddPath(c, "M 15,29 L 37,29 M 26,16 L 26,29", null, BrushOf(0xB5A48E), 1.1);
-        // Arrow to mini settings panel
-        AddPath(c, "M 42,32 L 52,32 M 48.5,28.5 L 52.5,32 L 48.5,35.5", null, AccentAmber, 1.7);
-        // Mini settings card
-        Border win = new Border
-        {
-            Width = 44,
-            Height = 38,
-            CornerRadius = new CornerRadius(6),
-            Background = CardBg,
-            BorderBrush = BrushOf(0xC6B79F),
-            BorderThickness = new Thickness(1.2)
-        };
-        Canvas.SetLeft(win, 57);
-        Canvas.SetTop(win, 13);
-        c.Children.Add(win);
-        // Left mini sidebar + highlighted 4th tab
-        AddRect(c, 58.2, 14.2, 12, 35.6, HeaderBg, null, 0, 4);
-        AddRect(c, 60, 34, 8.5, 4.5, AccentAmber, null, 0, 2);
-        AddRect(c, 60, 20, 8.5, 3, BrushOf(0xD4C7B2), null, 0, 1.5);
-        AddRect(c, 60, 27, 8.5, 3, BrushOf(0xD4C7B2), null, 0, 1.5);
-        // Mini content lines
-        AddRect(c, 74, 20, 22, 6, AccentAmberSoft, BrushOf(0xE8C882), 0.8, 3);
-        AddRect(c, 74, 30, 10, 6, CardSoftBg, DividerBrush, 0.8, 2.5);
-        AddRect(c, 86, 30, 10, 6, CardSoftBg, DividerBrush, 0.8, 2.5);
-        AddRect(c, 74, 39, 22, 5, CardSoftBg, DividerBrush, 0.8, 2.5);
-        return c;
-    }
-
-    private static UIElement BuildContextDiagram()
-    {
-        Canvas c = new Canvas { Width = 112, Height = 62, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        // Mini cat with headphones
-        AddPath(c, "M 42,32 L 42,24 L 48,28.5 Q 53,27.5 58,28.5 L 64,24 L 64,32 C 66.5,34.5 67,39 65.5,43 C 64,48 59,50.5 53,50.5 C 47,50.5 42,48 40.5,43 C 39,39 39.5,34.5 42,32 Z", CatDark, null, 0);
-        AddEllipse(c, 45.8, 35.5, 4.0, 4.2, CatEyeGold, null, 0);
-        AddEllipse(c, 56.2, 35.5, 4.0, 4.2, CatEyeGold, null, 0);
-        // Headphones band & cups
-        AddPath(c, "M 37.5,37 C 37.5,20 44,16 53,16 C 62,16 68.5,20 68.5,37", null, BrushOf(0x4C413A), 2.5);
-        AddRect(c, 34, 33, 5.5, 11.5, AccentAmber, BrushOf(0x4C413A), 1.0, 2.5);
-        AddRect(c, 66.5, 33, 5.5, 11.5, AccentAmber, BrushOf(0x4C413A), 1.0, 2.5);
-        // Floating music note (left)
-        AddPath(c, "M 22,30 L 22,18 L 28,16.5", null, CoralSoft, 1.8);
-        AddEllipse(c, 17.5, 28.5, 5.0, 3.8, CoralSoft, null, 0);
-        // Floating AI/CAD star (right top)
-        AddPath(c, "M 86,15 L 87.8,20.2 L 93,22 L 87.8,23.8 L 86,29 L 84.2,23.8 L 79,22 L 84.2,20.2 Z", VioletSoft, null, 0);
-        // Tiny blueprint/palette badge (right bottom)
-        AddRect(c, 79, 36, 17, 13, SkySoft, BrushOf(0x3672A6), 1.0, 3);
-        AddPath(c, "M 82,42 L 93,42 M 87,38.5 L 87,46.5", null, Brushes.White, 1.0);
-        return c;
-    }
-
-    private static UIElement BuildWellnessDiagram()
-    {
-        Canvas c = new Canvas { Width = 112, Height = 62, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        // Warm ceramic meal bowl (left)
-        AddPath(c, "M 16,32 C 18,22 38,22 40,32 Z", CardBg, BrushOf(0xC9B9A2), 1.0);
-        AddPath(c, "M 14,32 L 42,32 C 41,42 35,47 28,47 C 21,47 15,42 14,32 Z", CoralSoft, BrushOf(0xB44E40), 1.1);
-        AddPath(c, "M 23,19 Q 25,15 23,12 M 31,19 Q 33,15 31,12", null, BrushOf(0xC9B9A2), 1.3);
-        // Frosted water cup with straw (middle)
-        AddPath(c, "M 55,14 L 58,24", null, CoralSoft, 1.8);
-        AddPath(c, "M 49,24 L 65,24 L 63,46 Q 57,48 51,46 Z", BrushOf(0xE0F4FF), SkySoft, 1.1);
-        AddPath(c, "M 50.5,31 L 63.5,31 L 62.2,45 Q 57,46.8 51.8,45 Z", SkySoft, null, 0);
-        // Local privacy shield (right)
-        AddPath(c, "M 86,16 L 98,20.5 L 98,32 C 98,39.5 92.5,45 86,47.5 C 79.5,45 74,39.5 74,32 L 74,20.5 Z", BrushOf(0xE1F5EB), MintSoft, 1.5);
-        AddPath(c, "M 81.5,31.5 L 85,35 L 91.5,27.5", null, MintSoft, 2.0);
-        return c;
-    }
-
-    private static void AddPath(Canvas c, string data, Brush fill, Brush stroke, double thickness)
-    {
-        Path p = new Path
-        {
-            Data = Geometry.Parse(data),
-            Fill = fill,
-            Stroke = stroke,
-            StrokeThickness = thickness,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            StrokeLineJoin = PenLineJoin.Round
-        };
-        c.Children.Add(p);
-    }
-
-    private static void AddEllipse(Canvas c, double x, double y, double w, double h, Brush fill, Brush stroke, double thickness)
-    {
-        Ellipse e = new Ellipse { Width = w, Height = h, Fill = fill, Stroke = stroke, StrokeThickness = thickness };
-        Canvas.SetLeft(e, x);
-        Canvas.SetTop(e, y);
-        c.Children.Add(e);
-    }
-
-    private static void AddRect(Canvas c, double x, double y, double w, double h, Brush fill, Brush stroke, double thickness, double radius)
-    {
-        Rectangle r = new Rectangle
-        {
-            Width = w,
-            Height = h,
-            RadiusX = radius,
-            RadiusY = radius,
-            Fill = fill,
-            Stroke = stroke,
-            StrokeThickness = thickness
-        };
-        Canvas.SetLeft(r, x);
-        Canvas.SetTop(r, y);
-        c.Children.Add(r);
     }
 
     private static SolidColorBrush BrushOf(int rgb)

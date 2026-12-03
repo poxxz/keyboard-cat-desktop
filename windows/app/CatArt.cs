@@ -116,6 +116,7 @@ public static partial class CatArt
             g.BezierTo(new Point(311,180 + tip * 4 + droop * 0.9),new Point(305,191 + droop * 0.6),new Point(298,202 + wave * 2 + droop * 0.4),true,true);
             g.BezierTo(new Point(289,217 + wave + droop * 0.2),new Point(268,220),new Point(251,214),true,true);
         }
+        tail.Freeze();
         return tail;
     }
 
@@ -152,6 +153,7 @@ public static partial class CatArt
             }
             for (int i=count; i>=0; --i) g.LineTo(secondSide[i],true,true);
         }
+        limb.Freeze();
         return limb;
     }
 
@@ -601,11 +603,13 @@ public static partial class CatArt
                 g.BeginFigure(new Point(x-width*0.86,y),false,false);
                 g.QuadraticBezierTo(new Point(x,y+3.0),new Point(x+width*0.86,y-0.2),true,true);
             }
+            slit.Freeze();
             dc.DrawGeometry(null,lid,slit);
         }
         else
         {
             EllipseGeometry iris = new EllipseGeometry(new Point(x,y),width,height);
+            iris.Freeze();
             dc.DrawGeometry(irisBrush,edge,iris);
             dc.PushClip(iris);
             double boost = 1.0 + 0.16 * crouch;

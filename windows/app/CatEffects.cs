@@ -42,6 +42,7 @@ public struct CatMood
     public double ClaudeMode;
     public double WorkBuddyMode;
     public double AiMode;
+    public AiToolKind AiTool;
     public double CodingMode;
     public double MeetingMode;
     public double GamingMode;

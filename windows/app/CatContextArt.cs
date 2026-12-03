@@ -64,16 +64,57 @@ public static partial class CatArt
     private static readonly Geometry VisorShape = Shape("M -42,-25 Q 0,-30 42,-25 L 40,-10 Q 20,-4 6,-11 L 0,-13 L -6,-11 Q -20,-4 -40,-10 Z");
     private static readonly Geometry VisorSheenGeo = Shape("M -34,-22 L -20,-23 L -26,-11 L -36,-12 Z M 10,-22 L 22,-22 L 16,-11 L 6,-11 Z");
 
-    // --- Claude & AI starburst + scholar glasses ---
+    // --- Claude & Per-AI-Tool Brand Badges + Scholar Glasses ---
     private static readonly Brush ClaudeOrange = Ink(217, 119, 87);
     private static readonly Brush ClaudeAura = BuildRadial(Color.FromArgb(140, 228, 134, 96), Color.FromArgb(0, 228, 134, 96));
     private static readonly Brush AiViolet = Wash(new byte[] { 116, 136, 246 }, new byte[] { 86, 198, 232 }, new Point(0, 0), new Point(1, 1));
     private static readonly Brush AiAura = BuildRadial(Color.FromArgb(135, 118, 152, 248), Color.FromArgb(0, 118, 152, 248));
+    private static readonly Brush OpenAiGreen = Ink(16, 163, 127);
+    private static readonly Brush OpenAiAura = BuildRadial(Color.FromArgb(135, 16, 163, 127), Color.FromArgb(0, 16, 163, 127));
+    private static readonly Brush AgyGrad = Wash(new byte[] { 66, 133, 244 }, new byte[] { 123, 97, 255 }, new Point(0, 0), new Point(1, 1));
+    private static readonly Brush AgyAura = BuildRadial(Color.FromArgb(145, 92, 130, 252), Color.FromArgb(0, 92, 130, 252));
+    private static readonly Brush CursorDark = Ink(30, 34, 43);
+    private static readonly Brush CursorMid = Ink(168, 178, 196);
+    private static readonly Brush CursorAura = BuildRadial(Color.FromArgb(120, 96, 108, 134), Color.FromArgb(0, 96, 108, 134));
+    private static readonly Brush WindsurfTeal = Ink(9, 182, 162);
+    private static readonly Brush WindsurfAura = BuildRadial(Color.FromArgb(135, 9, 182, 162), Color.FromArgb(0, 9, 182, 162));
+    private static readonly Brush TraeCoral = Ink(255, 59, 92);
+    private static readonly Brush TraeAura = BuildRadial(Color.FromArgb(135, 255, 59, 92), Color.FromArgb(0, 255, 59, 92));
+    private static readonly Brush QoderBlue = Ink(35, 150, 243);
+    private static readonly Brush QoderAura = BuildRadial(Color.FromArgb(135, 35, 150, 243), Color.FromArgb(0, 35, 150, 243));
+    private static readonly Brush GeminiGrad = Wash(new byte[] { 78, 134, 245 }, new byte[] { 164, 102, 255 }, new Point(0, 0), new Point(1, 1));
+    private static readonly Brush DeepSeekBlue = Ink(77, 107, 254);
+    private static readonly Brush DeepSeekAura = BuildRadial(Color.FromArgb(140, 77, 107, 254), Color.FromArgb(0, 77, 107, 254));
+    private static readonly Brush KimiNavy = Ink(28, 35, 58);
+    private static readonly Brush KimiCyan = Ink(56, 189, 248);
+    private static readonly Brush KimiAura = BuildRadial(Color.FromArgb(135, 56, 189, 248), Color.FromArgb(0, 56, 189, 248));
+    private static readonly Brush DoubaoCoral = Wash(new byte[] { 255, 126, 98 }, new byte[] { 236, 78, 72 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Brush DoubaoAura = BuildRadial(Color.FromArgb(140, 255, 110, 92), Color.FromArgb(0, 255, 110, 92));
+    private static readonly Brush CopilotBlue = Wash(new byte[] { 46, 168, 230 }, new byte[] { 110, 86, 207 }, new Point(0, 0), new Point(1, 1));
+    private static readonly Brush CopilotMint = Ink(132, 242, 214);
+    private static readonly Brush BadgeWhite = Ink(255, 255, 255);
+    private static readonly Pen BadgeWhitePen = Stroke(BadgeWhite, 1.85);
+    private static readonly Pen BadgeThinWhitePen = Stroke(BadgeWhite, 1.35);
+    private static readonly Pen AgyOrbitPen = Stroke(AlphaBrush(215, 255, 255, 255), 1.35);
+    private static readonly Pen BadgeRimPen = Stroke(AlphaBrush(160, 255, 255, 255), 1.0);
+
     private static readonly Geometry ClaudeStar = Shape(
         "M 0,-12 L 2.2,-3.4 L 9.5,-8.2 L 3.8,-1.2 L 12,0 L 3.8,1.2 L 9.5,8.2 L 2.2,3.4 " +
         "L 0,12 L -2.2,3.4 L -9.5,8.2 L -3.8,1.2 L -12,0 L -3.8,-1.2 L -9.5,-8.2 L -2.2,-3.4 Z");
     private static readonly Geometry AiStar4 = Shape(
         "M 0,-12.5 Q 1.6,-1.6 12.5,0 Q 1.6,1.6 0,12.5 Q -1.6,1.6 -12.5,0 Q -1.6,-1.6 0,-12.5 Z");
+    private static readonly Geometry MiniStar4 = Shape(
+        "M 0,-4.5 Q 0.7,-0.7 4.5,0 Q 0.7,0.7 0,4.5 Q -0.7,0.7 -4.5,0 Q -0.7,-0.7 0,-4.5 Z");
+    private static readonly Geometry AgyChevron = Shape(
+        "M 0,-8.2 L 7.4,6.4 L 3.6,6.4 L 0,-1.0 L -3.6,6.4 L -7.4,6.4 Z");
+    private static readonly Geometry CursorTopFace = Shape("M 0,-8.5 L 7.6,-4.0 L 0,0.5 L -7.6,-4.0 Z");
+    private static readonly Geometry CursorRightFace = Shape("M 0,0.5 L 7.6,-4.0 L 7.6,4.2 L 0,8.5 Z");
+    private static readonly Geometry CursorLeftFace = Shape("M 0,0.5 L -7.6,-4.0 L -7.6,4.2 L 0,8.5 Z");
+    private static readonly Geometry DeepSeekWhale = Shape(
+        "M -7.8,2.2 C -7.4,-3.8 -2.4,-6.8 3.2,-5.6 C 6.6,-4.8 8.4,-1.8 7.8,2.0 C 7.2,5.6 3.2,7.2 -1.8,6.8 C -5.6,6.5 -8.0,4.6 -7.8,2.2 Z");
+    private static readonly Geometry DeepSeekTail = Shape("M -6.8,1.2 L -10.2,-2.4 L -8.6,2.2 L -10.4,5.4 L -6.4,3.8 Z");
+    private static readonly Geometry KimiMoon = Shape(
+        "M 2.5,-7.6 C -3.6,-7.6 -7.6,-3.2 -7.6,1.2 C -7.6,5.8 -3.4,8.6 1.8,8.2 C 4.4,8.0 6.5,6.8 7.6,5.0 C 5.2,5.6 2.6,4.8 1.2,2.6 C -0.4,0.0 0.2,-4.4 2.5,-7.6 Z");
     private static readonly Brush SpecLens = AlphaBrush(52, 255, 250, 238);
     private static readonly Pen SpecRim = Stroke(Ink(122, 92, 64), 1.45);
     private static readonly Pen SpecGlint = Stroke(AlphaBrush(190, 255, 255, 255), 1.15);
@@ -329,6 +370,7 @@ public static partial class CatArt
                 LerpPt(183, 91, 177, 170, s),
                 p0, true, true);
         }
+        g.Freeze();
         return g;
     }
 
@@ -356,6 +398,7 @@ public static partial class CatArt
                 LerpPt(229, 202, 247, 186 + q * 0.3, s),
                 LerpPt(227, 190, 245, 172 + q * 0.3, s), true, true);
         }
+        leg.Freeze();
         dc.DrawGeometry(furBrush, null, leg);
         dc.DrawGeometry(SoftGroundShadow, null, leg);
     }
@@ -390,6 +433,7 @@ public static partial class CatArt
                 LerpPt(262, 216, 260, 104 + q, s),
                 LerpPt(251, 214, 254, 100 + q, s), true, true);
         }
+        tail.Freeze();
         return tail;
     }
 
@@ -416,7 +460,7 @@ public static partial class CatArt
         if (mood.MusicHeadphones > 0.04) DrawHeadphones(dc, t, mood.MusicHeadphones, mood.AudioBeat);
         if (mood.MeetingMode > 0.04) DrawMeetingHeadset(dc, t, mood.MeetingMode);
         if (mood.GamingMode > 0.04) DrawGamingVisor(dc, t, mood.GamingMode, hasGlasses);
-        if (mood.ClaudeMode > 0.04 || mood.AiMode > 0.04) DrawAiSparkAndSpecs(dc, t, mood.ClaudeMode, mood.AiMode, hasGlasses);
+        if (mood.ClaudeMode > 0.04 || mood.AiMode > 0.04) DrawAiSparkAndSpecs(dc, t, mood.ClaudeMode, mood.AiMode, mood.AiTool, hasGlasses);
         bool hatBlocked = hasHeadAcc || mood.MusicHeadphones > 0.25 || mood.MeetingMode > 0.25 || mood.GamingMode > 0.25;
         if (!hatBlocked && mood.CreativeDesignMode > 0.04) DrawPainterBeret(dc, t, mood.CreativeDesignMode);
         if (!hatBlocked && mood.EngineeringCadMode > 0.04) DrawHardHat(dc, t, mood.EngineeringCadMode);
@@ -583,9 +627,9 @@ public static partial class CatArt
         dc.Pop();
     }
 
-    private static void DrawAiSparkAndSpecs(DrawingContext dc, double t, double claude, double aiOther, bool hasGlasses)
+    private static void DrawAiSparkAndSpecs(DrawingContext dc, double t, double claude, double aiOther, AiToolKind tool, bool hasGlasses)
     {
-        bool isClaude = claude >= aiOther;
+        if (tool == AiToolKind.None && claude >= aiOther) tool = AiToolKind.Claude;
         double amt = Math.Max(claude, aiOther);
         double op = Limit(amt, 0, 1);
         dc.PushOpacity(op);
@@ -601,15 +645,16 @@ public static partial class CatArt
             dc.Pop();
         }
 
+        Brush aura = AiAura;
+        Brush dotBrush = AiViolet;
+        GetAiPalette(tool, out aura, out dotBrush);
+
         double bob = Math.Sin(t * 2.8) * 2.4;
-        double sc = 0.92 + 0.12 * Math.Sin(t * 3.6);
-        double rot = (t * (isClaude ? 28.0 : 34.0)) % 360.0;
+        double sc = 0.94 + 0.08 * Math.Sin(t * 3.4);
         dc.PushTransform(new TranslateTransform(50.0, -35.0 + bob));
-        dc.DrawEllipse(isClaude ? ClaudeAura : AiAura, null, new Point(0, 0), 18.5, 18.5);
-        dc.PushTransform(new RotateTransform(rot));
+        dc.DrawEllipse(aura, null, new Point(0, 0), 19.0, 19.0);
         dc.PushTransform(new ScaleTransform(sc, sc));
-        dc.DrawGeometry(isClaude ? ClaudeOrange : AiViolet, null, isClaude ? ClaudeStar : AiStar4);
-        dc.Pop();
+        DrawAiBrandGlyph(dc, t, tool);
         dc.Pop();
         dc.Pop();
 
@@ -617,11 +662,192 @@ public static partial class CatArt
         {
             double wave = 0.35 + 0.65 * (0.5 + 0.5 * Math.Sin(t * 4.8 - i * 1.1));
             dc.PushOpacity(wave * 0.85);
-            dc.DrawEllipse(isClaude ? ClaudeOrange : AiViolet, null, new Point(44 + i * 5.2, -17.5 - i * 2.2), 1.8, 1.8);
+            dc.DrawEllipse(dotBrush, null, new Point(44 + i * 5.2, -17.5 - i * 2.2), 1.8, 1.8);
             dc.Pop();
         }
 
         dc.Pop();
+    }
+
+    private static void GetAiPalette(AiToolKind tool, out Brush aura, out Brush dot)
+    {
+        switch (tool)
+        {
+            case AiToolKind.Claude:      aura = ClaudeAura;   dot = ClaudeOrange; break;
+            case AiToolKind.ChatGPT:
+            case AiToolKind.Codex:       aura = OpenAiAura;   dot = OpenAiGreen; break;
+            case AiToolKind.Antigravity: aura = AgyAura;      dot = AgyGrad; break;
+            case AiToolKind.Cursor:      aura = CursorAura;   dot = CursorMid; break;
+            case AiToolKind.Windsurf:    aura = WindsurfAura; dot = WindsurfTeal; break;
+            case AiToolKind.Trae:        aura = TraeAura;     dot = TraeCoral; break;
+            case AiToolKind.Qoder:       aura = QoderAura;    dot = QoderBlue; break;
+            case AiToolKind.Gemini:      aura = AgyAura;      dot = GeminiGrad; break;
+            case AiToolKind.DeepSeek:    aura = DeepSeekAura; dot = DeepSeekBlue; break;
+            case AiToolKind.Kimi:        aura = KimiAura;     dot = KimiCyan; break;
+            case AiToolKind.Doubao:      aura = DoubaoAura;   dot = DoubaoCoral; break;
+            case AiToolKind.Copilot:     aura = QoderAura;    dot = CopilotBlue; break;
+            default:                     aura = AiAura;       dot = AiViolet; break;
+        }
+    }
+
+    private static void DrawAiBrandGlyph(DrawingContext dc, double t, AiToolKind tool)
+    {
+        double gentleRock = Math.Sin(t * 2.2) * 5.5;
+        switch (tool)
+        {
+            case AiToolKind.Claude:
+            {
+                dc.PushTransform(new RotateTransform((t * 26.0) % 360.0));
+                dc.DrawGeometry(ClaudeOrange, null, ClaudeStar);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.ChatGPT:
+            {
+                dc.DrawEllipse(OpenAiGreen, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.PushTransform(new RotateTransform((t * 16.0) % 360.0));
+                for (int i = 0; i < 6; ++i)
+                {
+                    dc.PushTransform(new RotateTransform(i * 60.0));
+                    dc.DrawEllipse(null, BadgeThinWhitePen, new Point(0, -4.1), 4.0, 2.7);
+                    dc.Pop();
+                }
+                dc.DrawEllipse(OpenAiGreen, null, new Point(0, 0), 2.1, 2.1);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Codex:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.6));
+                dc.DrawRoundedRectangle(OpenAiGreen, BadgeRimPen, new Rect(-11.8, -11.0, 23.6, 22.0), 6.2, 6.2);
+                // Crisp terminal prompt ">_"
+                dc.DrawLine(BadgeWhitePen, new Point(-6.2, -3.8), new Point(-1.4, 0.2));
+                dc.DrawLine(BadgeWhitePen, new Point(-1.4, 0.2), new Point(-6.2, 4.2));
+                dc.DrawLine(BadgeWhitePen, new Point(1.0, 4.4), new Point(6.8, 4.4));
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Antigravity:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.5));
+                dc.DrawEllipse(AgyGrad, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                // Tilted anti-gravity orbital halo + upward "A" chevron
+                dc.PushTransform(new RotateTransform(-22.0));
+                dc.DrawEllipse(null, AgyOrbitPen, new Point(0, 1.5), 10.2, 3.4);
+                dc.Pop();
+                dc.DrawGeometry(BadgeWhite, null, AgyChevron);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Cursor:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.5));
+                dc.DrawRoundedRectangle(CursorDark, BadgeRimPen, new Rect(-11.8, -11.8, 23.6, 23.6), 6.0, 6.0);
+                // Iconic Cursor 3D isometric cube
+                dc.DrawGeometry(BadgeWhite, null, CursorTopFace);
+                dc.DrawGeometry(CursorMid, null, CursorRightFace);
+                dc.DrawGeometry(AlphaBrush(160, 96, 108, 128), null, CursorLeftFace);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Windsurf:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.6));
+                dc.DrawEllipse(WindsurfTeal, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                // Triple flowing surf waves
+                DrawArcLine(dc, -7.2, -4.0, -1.5, -7.5, 6.8, -3.5, BadgeWhitePen);
+                DrawArcLine(dc, -8.2, 0.6, 0.0, -3.0, 7.6, 1.0, BadgeWhitePen);
+                DrawArcLine(dc, -6.4, 5.2, 0.5, 2.2, 6.6, 5.2, BadgeThinWhitePen);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Trae:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.5));
+                dc.DrawRoundedRectangle(CursorDark, BadgeRimPen, new Rect(-11.8, -11.8, 23.6, 23.6), 6.0, 6.0);
+                // Bold crimson geometric T + spark accent
+                dc.DrawRoundedRectangle(TraeCoral, null, new Rect(-7.2, -6.4, 14.4, 3.6), 1.5, 1.5);
+                dc.DrawRoundedRectangle(TraeCoral, null, new Rect(-1.9, -3.6, 3.8, 10.6), 1.5, 1.5);
+                dc.DrawEllipse(BadgeWhite, null, new Point(5.8, 4.4), 2.1, 2.1);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Qoder:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.5));
+                dc.DrawRoundedRectangle(QoderBlue, BadgeRimPen, new Rect(-11.8, -11.8, 23.6, 23.6), 6.2, 6.2);
+                // Geometric Q ring + diagonal code tail
+                dc.DrawEllipse(null, BadgeWhitePen, new Point(-0.6, -0.6), 5.6, 5.6);
+                dc.DrawLine(BadgeWhitePen, new Point(2.4, 2.4), new Point(7.2, 7.2));
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Gemini:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.7));
+                dc.DrawGeometry(GeminiGrad, null, AiStar4);
+                dc.PushTransform(new TranslateTransform(8.8, -8.4));
+                dc.DrawGeometry(BadgeWhite, null, MiniStar4);
+                dc.Pop();
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.DeepSeek:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.6));
+                dc.DrawEllipse(DeepSeekBlue, BadgeRimPen, new Point(0, 0), 12.4, 12.4);
+                // Stylized DeepSeek whale silhouette + eye + spout
+                dc.DrawGeometry(BadgeWhite, null, DeepSeekTail);
+                dc.DrawGeometry(BadgeWhite, null, DeepSeekWhale);
+                dc.DrawEllipse(DeepSeekBlue, null, new Point(3.8, -1.0), 1.35, 1.35);
+                dc.DrawEllipse(BadgeWhite, null, new Point(1.2, -8.2), 1.2, 1.2);
+                dc.DrawEllipse(BadgeWhite, null, new Point(4.0, -7.8), 0.95, 0.95);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Kimi:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.6));
+                dc.DrawEllipse(KimiNavy, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                dc.DrawGeometry(KimiCyan, null, KimiMoon);
+                dc.PushTransform(new TranslateTransform(4.6, -3.4));
+                dc.DrawGeometry(BadgeWhite, null, MiniStar4);
+                dc.Pop();
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Doubao:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.6));
+                dc.DrawEllipse(DoubaoCoral, BadgeRimPen, new Point(0, 0), 12.2, 11.4);
+                // Cheerful rounded bean face
+                dc.DrawEllipse(BadgeWhite, null, new Point(-3.8, -1.0), 2.1, 2.6);
+                dc.DrawEllipse(BadgeWhite, null, new Point(3.8, -1.0), 2.1, 2.6);
+                dc.DrawEllipse(CursorDark, null, new Point(-3.6, -0.8), 1.0, 1.3);
+                dc.DrawEllipse(CursorDark, null, new Point(4.0, -0.8), 1.0, 1.3);
+                DrawArcLine(dc, -2.8, 3.6, 0, 5.8, 2.8, 3.6, BadgeThinWhitePen);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.Copilot:
+            {
+                dc.PushTransform(new RotateTransform(gentleRock * 0.5));
+                dc.DrawEllipse(CopilotBlue, BadgeRimPen, new Point(0, 0), 12.2, 12.2);
+                // Iconic aviator goggles visor + twin glowing lenses
+                dc.DrawRoundedRectangle(CursorDark, BadgeThinWhitePen, new Rect(-8.4, -3.8, 16.8, 8.2), 4.0, 4.0);
+                dc.DrawRoundedRectangle(CopilotMint, null, new Rect(-5.8, -1.6, 4.2, 3.8), 1.6, 1.6);
+                dc.DrawRoundedRectangle(CopilotMint, null, new Rect(1.6, -1.6, 4.2, 3.8), 1.6, 1.6);
+                dc.Pop();
+                break;
+            }
+            default:
+            {
+                dc.PushTransform(new RotateTransform((t * 32.0) % 360.0));
+                dc.DrawGeometry(AiViolet, null, AiStar4);
+                dc.Pop();
+                break;
+            }
+        }
     }
 
     private static void DrawWorkTie(DrawingContext dc, double intensity)

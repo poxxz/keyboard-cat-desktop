@@ -97,6 +97,7 @@ internal sealed class CatScene : FrameworkElement
     private Point popcornCarryPaw = IdleRight;
     private bool popcornCarrying;
     private ContextPreviewKind previewKind = ContextPreviewKind.None;
+    private AiToolKind activeAiTool = AiToolKind.None, previewAiTool = AiToolKind.Claude;
     private double previewUntil = -10;
     private double petSpeed, petVelX, petHandPhase, petRubHold, fastRubDuration, impatientHold;
     private double happyPetBlend, impatientBlend, petNuzzleX, petNuzzleY, nextPetParticleAt;
@@ -111,6 +112,8 @@ internal sealed class CatScene : FrameworkElement
     public bool LabelsEnabled = true;
     public bool PasswordModeEnabled = true;
     public int IdleMinutes = 5;
+    public int TodayKeyCount, TodayBurstCount;
+    private bool inBurstEpisode;
     public CatStyle Cat = CatStyle.Wednesday;
     public CompiledSkin CustomSkin;
     public KeyboardStyle Keyboard = KeyboardStyle.Classic;
@@ -271,9 +274,10 @@ internal sealed class CatScene : FrameworkElement
         }
     }
 
-    public void StartPreview(ContextPreviewKind kind, double now)
+    public void StartPreview(ContextPreviewKind kind, double now, AiToolKind aiTool = AiToolKind.Claude)
     {
         previewKind = kind;
+        previewAiTool = aiTool;
         previewUntil = now + 8.5;
         if (kind == ContextPreviewKind.RandomIdle)
         {
@@ -333,8 +337,20 @@ internal sealed class CatScene : FrameworkElement
         while (fastInputs.Count > 64) fastInputs.Dequeue();
     }
 
+    public void StartStretchShowcase(double now)
+    {
+        ClearReminderPose();
+        previewKind = ContextPreviewKind.RandomIdle;
+        previewUntil = now + 7.2;
+        idleAction = IdleAction.Stretch;
+        microIdleActive = false;
+        idleActionStart = now;
+        idleActionDuration = 6.2;
+    }
+
     public void Strike(int vk, double now)
     {
+        TodayKeyCount++;
         WakeFromIdle(now);
         if (InPasswordMode)
         {
@@ -669,6 +685,15 @@ internal sealed class CatScene : FrameworkElement
         }
         double targetSweat = (fastDuration >= 1.6 && fastDuration < 4.5) ? 1.0 : 0.0;
         double targetAnger = fastDuration >= 4.5 ? 1.0 : 0.0;
+        if (fastDuration >= 4.5 && !inBurstEpisode)
+        {
+            inBurstEpisode = true;
+            TodayBurstCount++;
+        }
+        else if (fastDuration < 0.8)
+        {
+            inBurstEpisode = false;
+        }
         double rate = 1 - Math.Exp(-dt * 7.5);
         sweatBlend += (targetSweat - sweatBlend) * rate;
         angerBlend += (targetAnger - angerBlend) * rate;
@@ -1241,8 +1266,13 @@ internal sealed class CatScene : FrameworkElement
             {
                 if (previewKind == ContextPreviewKind.Headphones) { wantHeadphones = true; targetBeat = 0.72; }
                 else if (previewKind == ContextPreviewKind.Speaker) { wantSpeaker = true; targetBeat = 0.72; }
-                else if (previewKind == ContextPreviewKind.Popcorn) { wantPopcorn = true; wantHeadphones = activitySnap.IsUsingHeadphones; targetBeat = 0.35; }
-                else if (previewKind == ContextPreviewKind.Ai) { wantClaude = true; }
+                else if (previewKind == ContextPreviewKind.Popcorn) { wantPopcorn = true; wantHeadphones = activitySnap.IsUsingHeadphones; wantSpeaker = !activitySnap.IsUsingHeadphones; targetBeat = 0.35; }
+                else if (previewKind == ContextPreviewKind.Ai)
+                {
+                    if (previewAiTool == AiToolKind.Claude) wantClaude = true;
+                    else wantAi = true;
+                    activeAiTool = previewAiTool == AiToolKind.None ? AiToolKind.Claude : previewAiTool;
+                }
                 else if (previewKind == ContextPreviewKind.Gaming) { wantGaming = true; }
                 else if (previewKind == ContextPreviewKind.Design) { wantDesign = true; }
                 else if (previewKind == ContextPreviewKind.Cad) { wantCad = true; }
@@ -1260,16 +1290,19 @@ internal sealed class CatScene : FrameworkElement
                     wantGaming = ctx == AppContextKind.Gaming;
                     wantDesign = ctx == AppContextKind.CreativeDesign;
                     wantCad = ctx == AppContextKind.EngineeringCad;
+                    if (wantClaude || wantAi)
+                        activeAiTool = activitySnap.AiTool != AiToolKind.None ? activitySnap.AiTool : (wantClaude ? AiToolKind.Claude : AiToolKind.None);
                 }
 
                 bool handsIdleForVideo = (now - lastKey > 2.0) && (now - lastMove > 2.0) && !IsReminderActive && !showingGamepad;
                 if (videoInteractEnabled && ctx == AppContextKind.Video)
                 {
                     if (handsIdleForVideo) wantPopcorn = true;
-                    // When watching video with active audio on Headphones/Headset, also wear headphones!
-                    if (activitySnap.IsVideoAudioActive && activitySnap.IsUsingHeadphones)
+                    // Match active video audio output: Headphones -> wear headphones; Speakers -> 2.5D retro speaker!
+                    if (activitySnap.IsVideoAudioActive)
                     {
-                        wantHeadphones = true;
+                        if (activitySnap.IsUsingHeadphones) wantHeadphones = true;
+                        else wantSpeaker = true;
                         targetBeat = Math.Max(0.25, activitySnap.AudioLevel);
                     }
                 }
@@ -1861,6 +1894,7 @@ internal sealed class CatScene : FrameworkElement
             ClaudeMode = claudeBlend,
             WorkBuddyMode = workBuddyBlend,
             AiMode = aiBlend,
+            AiTool = activeAiTool,
             CodingMode = codingBlend,
             MeetingMode = meetingBlend,
             GamingMode = gamingBlend,

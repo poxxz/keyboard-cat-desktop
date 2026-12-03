@@ -7,8 +7,10 @@ internal sealed class Preferences
 {
     public const int MinPercent = 1, MaxPercent = 200;
     public double X = double.NaN, Y = double.NaN, Scale = 1.0;
-    public bool Labels = true, ClickThrough = false, OnTop = true, PasswordMode = true, AutoCheckUpdate = true;
+    public bool Labels = true, ClickThrough = false, OnTop = true, PasswordMode = true, AutoCheckUpdate = true, AutoHideFullscreen = false;
     public int IdleMinutes = 5;
+    public string StatsDate = "";
+    public int TodayKeyCount = 0, TodayBurstCount = 0;
     public bool ContextInteraction = true, MusicInteraction = true, VideoInteraction = true, AppInteraction = true;
     public bool MealReminder = true;
     public string LunchTime = "11:45";
@@ -48,8 +50,22 @@ internal sealed class Preferences
                 p.OnTop = (bool?)root.Attribute("onTop") ?? true;
                 p.PasswordMode = (bool?)root.Attribute("passwordMode") ?? true;
                 p.AutoCheckUpdate = (bool?)root.Attribute("autoCheckUpdate") ?? true;
+                p.AutoHideFullscreen = (bool?)root.Attribute("autoHideFullscreen") ?? false;
                 int idle = (int?)root.Attribute("idleMinutes") ?? 5;
                 p.IdleMinutes = Math.Max(0, Math.Min(60, idle));
+                string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                p.StatsDate = ((string)root.Attribute("statsDate") ?? "").Trim();
+                if (p.StatsDate == today)
+                {
+                    p.TodayKeyCount = Math.Max(0, (int?)root.Attribute("todayKeyCount") ?? 0);
+                    p.TodayBurstCount = Math.Max(0, (int?)root.Attribute("todayBurstCount") ?? 0);
+                }
+                else
+                {
+                    p.StatsDate = today;
+                    p.TodayKeyCount = 0;
+                    p.TodayBurstCount = 0;
+                }
                 p.ContextInteraction = (bool?)root.Attribute("contextInteraction") ?? true;
                 p.MusicInteraction = (bool?)root.Attribute("musicInteraction") ?? true;
                 p.VideoInteraction = (bool?)root.Attribute("videoInteraction") ?? true;
@@ -108,7 +124,11 @@ internal sealed class Preferences
                 new XAttribute("scale", Scale), new XAttribute("labels", Labels),
                 new XAttribute("clickThrough", ClickThrough), new XAttribute("onTop", OnTop),
                 new XAttribute("passwordMode", PasswordMode), new XAttribute("autoCheckUpdate", AutoCheckUpdate),
+                new XAttribute("autoHideFullscreen", AutoHideFullscreen),
                 new XAttribute("idleMinutes", IdleMinutes),
+                new XAttribute("statsDate", StatsDate ?? ""),
+                new XAttribute("todayKeyCount", TodayKeyCount),
+                new XAttribute("todayBurstCount", TodayBurstCount),
                 new XAttribute("contextInteraction", ContextInteraction),
                 new XAttribute("musicInteraction", MusicInteraction),
                 new XAttribute("videoInteraction", VideoInteraction),

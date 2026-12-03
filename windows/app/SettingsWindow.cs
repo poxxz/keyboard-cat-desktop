@@ -38,10 +38,13 @@ internal sealed partial class SettingsWindow : Window
         public Action<bool> SetLabels;
         public Func<bool> GetAutoCheckUpdate;
         public Action<bool> SetAutoCheckUpdate;
+        public Func<bool> GetAutoHideFullscreen;
+        public Action<bool> SetAutoHideFullscreen;
         public Func<bool> GetOnTop;
         public Action<bool> SetOnTop;
         public Func<bool> GetClickThrough;
         public Action<bool> SetClickThrough;
+        public Func<KeyValuePair<int, int>> GetDailyStats;
         public Func<bool> GetPetVisible;
         public Action TogglePetVisible;
         public Action DockToCorner;
@@ -170,9 +173,9 @@ internal sealed partial class SettingsWindow : Window
     private readonly List<SegmentButton> scalePresets = new List<SegmentButton>();
     private StackPanel appearanceCustomStrip;
     private Slider scaleSlider;
-    private TextBlock scaleValueText;
-    private CreamToggle passwordToggle, labelsToggle, startupToggle, autoCheckToggle, onTopToggle, clickThroughToggle;
-    private TextBlock hideBtnText;
+    private TextBox scaleValueBox;
+    private CreamToggle passwordToggle, labelsToggle, startupToggle, autoCheckToggle, autoHideFullscreenToggle, onTopToggle, clickThroughToggle;
+    private TextBlock hideBtnText, dailyStatsText;
     private Ellipse updateNavDot;
     private TextBlock updateStatusText;
     private Border updateBtn;
@@ -563,9 +566,41 @@ internal sealed partial class SettingsWindow : Window
         {
             BorderBrush = BrushOf(0xE2D9C6),
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(0, 9, 0, 0)
+            Padding = new Thickness(0, 8, 0, 0)
         };
         StackPanel foot = new StackPanel();
+        dailyStatsText = new TextBlock
+        {
+            Text = "敲键 0 · 暴走 0",
+            FontSize = 10.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = BrushOf(0x7B5A2C),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        Border statsPill = new Border
+        {
+            Background = BrushOf(0xF7EFDF),
+            BorderBrush = BrushOf(0xE5D9C2),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(6, 5, 6, 5),
+            Margin = new Thickness(0, 0, 0, 6),
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "今日陪伴统计",
+                        FontSize = 9.5,
+                        Foreground = TextSecondary,
+                        HorizontalAlignment = HorizontalAlignment.Center
+                    },
+                    dailyStatsText
+                }
+            }
+        };
+        foot.Children.Add(statsPill);
         foot.Children.Add(MakeSideButton("回到右下角", false, delegate { if (cb.DockToCorner != null) cb.DockToCorner(); }));
         foot.Children.Add(MakeSideButton("退出小猫", true, delegate { if (cb.ExitApp != null) cb.ExitApp(); }));
         footWrap.Child = foot;
@@ -574,6 +609,12 @@ internal sealed partial class SettingsWindow : Window
 
         side.Child = layout;
         return side;
+    }
+
+    public void UpdateDailyStats(int keys, int bursts)
+    {
+        if (dailyStatsText != null)
+            dailyStatsText.Text = "敲键 " + keys + " · 暴走 " + bursts;
     }
 
     private Border MakeSideButton(string text, bool quiet, Action click)
@@ -882,21 +923,74 @@ internal sealed partial class SettingsWindow : Window
         };
         DockPanel.SetDock(scaleTitle, Dock.Left);
         scaleHead.Children.Add(scaleTitle);
-        scaleValueText = new TextBlock
+        scaleValueBox = new TextBox
         {
-            Text = "100%",
+            Text = "100",
+            Width = 30,
             FontSize = 11.5,
             FontWeight = FontWeights.Bold,
-            Foreground = BrushOf(0x8A570E)
+            FontFamily = UiFont,
+            Foreground = BrushOf(0x8A570E),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            TextAlignment = TextAlignment.Right,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            MaxLength = 3,
+            Padding = new Thickness(0),
+            ToolTip = "点击直接输入缩放百分比（1~200），按回车生效"
         };
+        Action commitManualScale = delegate
+        {
+            if (syncing || scaleValueBox == null || scaleSlider == null) return;
+            string raw = (scaleValueBox.Text ?? "").Trim().TrimEnd('%');
+            int parsed;
+            if (!int.TryParse(raw, out parsed))
+            {
+                scaleValueBox.Text = ((int)Math.Round(scaleSlider.Value)).ToString();
+                return;
+            }
+            int clamped = Math.Max(Preferences.MinPercent, Math.Min(Preferences.MaxPercent, parsed));
+            scaleValueBox.Text = clamped.ToString();
+            scaleSlider.Value = clamped;
+            UpdatePresetGroup(scalePresets, clamped);
+            if (cb.SetScale != null) cb.SetScale(clamped / 100.0);
+            if (cb.CommitScale != null) cb.CommitScale();
+        };
+        scaleValueBox.GotKeyboardFocus += delegate { scaleValueBox.SelectAll(); };
+        scaleValueBox.KeyDown += delegate(object s, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                commitManualScale();
+                Keyboard.ClearFocus();
+                e.Handled = true;
+            }
+        };
+        scaleValueBox.LostKeyboardFocus += delegate { commitManualScale(); };
+
+        StackPanel pillContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        pillContent.Children.Add(scaleValueBox);
+        pillContent.Children.Add(new TextBlock
+        {
+            Text = "%",
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = BrushOf(0x8A570E),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(1, 0, 0, 0)
+        });
         Border pill = new Border
         {
             Background = BrushOf(0xFFF0C2),
+            BorderBrush = BrushOf(0xE8C882),
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(8, 2, 8, 2),
+            Padding = new Thickness(6, 1.5, 7, 1.5),
             HorizontalAlignment = HorizontalAlignment.Right,
-            Child = scaleValueText
+            Cursor = Cursors.IBeam,
+            Child = pillContent
         };
+        pill.MouseLeftButtonDown += delegate { scaleValueBox.Focus(); scaleValueBox.SelectAll(); };
         DockPanel.SetDock(pill, Dock.Right);
         scaleHead.Children.Add(pill);
         scaleSec.Children.Add(scaleHead);
@@ -917,7 +1011,7 @@ internal sealed partial class SettingsWindow : Window
         {
             if (syncing) return;
             int pct = (int)Math.Round(scaleSlider.Value);
-            scaleValueText.Text = pct + "%";
+            if (!scaleValueBox.IsKeyboardFocused) scaleValueBox.Text = pct.ToString();
             UpdatePresetGroup(scalePresets, pct);
             ScheduleScale(pct / 100.0);
         };
@@ -980,6 +1074,7 @@ internal sealed partial class SettingsWindow : Window
         var kbDefs = new[]
         {
             new { Style = KeyboardStyle.Classic, Name = "经典奶油" },
+            new { Style = KeyboardStyle.Apple, Name = "苹果妙控" },
             new { Style = KeyboardStyle.Round, Name = "薄荷打字机" },
             new { Style = KeyboardStyle.Neon, Name = "冰蓝电竞" },
             new { Style = KeyboardStyle.Wood, Name = "胡桃木" }
@@ -1007,6 +1102,7 @@ internal sealed partial class SettingsWindow : Window
         var mouseDefs = new[]
         {
             new { Style = MouseStyle.Classic, Name = "奶油滚轮" },
+            new { Style = MouseStyle.Apple, Name = "苹果妙控" },
             new { Style = MouseStyle.Pebble, Name = "雾紫鹅卵石" },
             new { Style = MouseStyle.Gaming, Name = "冰蓝电竞" },
             new { Style = MouseStyle.Trackball, Name = "酒红轨迹球" }
@@ -1225,12 +1321,16 @@ internal sealed partial class SettingsWindow : Window
         sysToggles.Children.Add(new Border { Height = 1, Background = DividerBrush, Margin = new Thickness(0, 9, 0, 9) });
 
         clickThroughToggle = new CreamToggle(delegate(bool on) { if (cb.SetClickThrough != null) cb.SetClickThrough(on); });
-        sysToggles.Children.Add(MakeToggleRow("鼠标穿透", "点击直接穿透小猫，开启后仍可通过右下角托盘图标打开设置", clickThroughToggle));
+        sysToggles.Children.Add(MakeToggleRow("鼠标穿透（按住 Alt 临时抓取）", "开启后点击穿透小猫；按住 Alt 键可临时破穿透拖动位置或右键打开设置", clickThroughToggle));
+        sysToggles.Children.Add(new Border { Height = 1, Background = DividerBrush, Margin = new Thickness(0, 9, 0, 9) });
+
+        autoHideFullscreenToggle = new CreamToggle(delegate(bool on) { if (cb.SetAutoHideFullscreen != null) cb.SetAutoHideFullscreen(on); });
+        sysToggles.Children.Add(MakeToggleRow("全屏应用自动隐身", "全屏游戏 / 看视频 / 投屏时自动隐身，退出全屏自动回来（默认关闭）", autoHideFullscreenToggle));
         stack.Children.Add(MakeSectionCard(sysToggles));
 
         // Quick window actions
         StackPanel actSec = new StackPanel();
-        actSec.Children.Add(MakeSectionHeader("窗口操作", "长按小猫 0.2 秒也可直接提起拖动位置"));
+        actSec.Children.Add(MakeSectionHeader("窗口操作", "Ctrl+Alt+H 一键老板键隐藏 / 呼出 · 长按 0.2 秒拖动位置"));
         Grid btnGrid = new Grid { Margin = new Thickness(-3, 0, -3, 0) };
         btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1615,14 +1715,20 @@ internal sealed partial class SettingsWindow : Window
             {
                 int pct = Math.Max(Preferences.MinPercent, Math.Min(Preferences.MaxPercent, (int)Math.Round(cb.GetScale() * 100.0)));
                 scaleSlider.Value = pct;
-                scaleValueText.Text = pct + "%";
+                if (scaleValueBox != null) scaleValueBox.Text = pct.ToString();
                 UpdatePresetGroup(scalePresets, pct);
             }
             if (cb.GetPasswordMode != null) passwordToggle.SetValue(cb.GetPasswordMode());
             if (cb.GetLabels != null) labelsToggle.SetValue(cb.GetLabels());
             if (cb.GetAutoCheckUpdate != null) autoCheckToggle.SetValue(cb.GetAutoCheckUpdate());
+            if (cb.GetAutoHideFullscreen != null && autoHideFullscreenToggle != null) autoHideFullscreenToggle.SetValue(cb.GetAutoHideFullscreen());
             if (cb.GetOnTop != null) onTopToggle.SetValue(cb.GetOnTop());
             if (cb.GetClickThrough != null) clickThroughToggle.SetValue(cb.GetClickThrough());
+            if (cb.GetDailyStats != null)
+            {
+                KeyValuePair<int, int> st = cb.GetDailyStats();
+                UpdateDailyStats(st.Key, st.Value);
+            }
             startupToggle.SetValue(StartupManager.IsEnabled());
             if (cb.GetPetVisible != null && hideBtnText != null)
                 hideBtnText.Text = cb.GetPetVisible() ? "暂时隐藏小猫" : "显示小猫";

@@ -5,14 +5,14 @@ using System.Windows;
 using System.Windows.Media;
 
 // The keyboard faces the cat. Column zero is the typist's left, on the viewer's right.
-public static class DeskArt
+public static partial class DeskArt
 {
     private sealed class Key
     {
         public int Code;
-        public string Legend;
+        public string Legend, Symbol;
         public Point Center;
-        public double U, V, Units;
+        public double U, V, Units, Height = 1;
         public bool Accent;
     }
 
@@ -80,6 +80,7 @@ public static class DeskArt
             new Finish(0x38424E, 0x284D5B, 0x121920, 0xAEF0FF, 0x75EAFF, 0x132A37));
         Surfaces[KeyboardStyle.Wood] = Build(KeyboardStyle.Wood,
             new Finish(0xF2E0BD, 0xCBA377, 0x9D7856, 0x6C4E36, 0xFFD486, 0x493627));
+        Surfaces[KeyboardStyle.Apple] = BuildApple();
     }
 
     private static Brush Paint(uint rgb)
@@ -286,8 +287,13 @@ public static class DeskArt
         dc.Pop();
     }
 
-    private static Key Lookup(int vk)
+    private static Key Lookup(int vk, KeyboardStyle keyboard = KeyboardStyle.Classic)
     {
+        if (keyboard == KeyboardStyle.Apple)
+        {
+            Key appleKey;
+            return AppleKeys.TryGetValue(AppleCode(vk), out appleKey) ? appleKey : null;
+        }
         if (vk >= 0x60 && vk <= 0x69) vk = 48 + vk - 0x60;
         if (vk == 0x10) vk = 0xA0;
         if (vk == 0x11) vk = 0xA2;
@@ -316,10 +322,11 @@ public static class DeskArt
         {
             foreach (KeyValuePair<int, double> press in highlights)
             {
-                Key key = Lookup(press.Key);
-                if (key == null || press.Value <= 0) continue;
+                Key key = Lookup(press.Key, keyboard);
+                DrawingGroup lit;
+                if (key == null || press.Value <= 0 || !surface.Lights.TryGetValue(key.Code, out lit)) continue;
                 dc.PushOpacity(Math.Min(1, press.Value));
-                dc.DrawDrawing(surface.Lights[key.Code]);
+                dc.DrawDrawing(lit);
                 dc.Pop();
             }
         }

@@ -226,6 +226,7 @@ internal static class BobtailArt
             }
             for (int i=steps; i>=0; i--) path.LineTo(opposite[i],true,true);
         }
+        arm.Freeze();
         Brush blendedSleeve = CatArt.ArmGradient(
             Color.FromRgb(242, 231, 214), Color.FromRgb(246, 237, 220), 0.35, Color.FromRgb(246, 236, 218), shoulder, paw);
         dc.DrawGeometry(blendedSleeve,null,arm);

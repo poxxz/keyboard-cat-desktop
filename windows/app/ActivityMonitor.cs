@@ -18,11 +18,31 @@ public enum AppContextKind
     EngineeringCad
 }
 
+public enum AiToolKind
+{
+    None,
+    Claude,
+    WorkBuddy,
+    Codex,
+    Antigravity,
+    Qoder,
+    Cursor,
+    Windsurf,
+    Trae,
+    ChatGPT,
+    Gemini,
+    DeepSeek,
+    Kimi,
+    Doubao,
+    Copilot
+}
+
 internal sealed class ActivitySnapshot
 {
     public static readonly ActivitySnapshot Empty = new ActivitySnapshot();
 
     public AppContextKind Context;
+    public AiToolKind AiTool;
     public string AppDisplayName = "";
     public bool IsListeningMusic;
     public bool IsVideoAudioActive;
@@ -143,31 +163,33 @@ internal static class ActivityMonitor
     {
         public readonly string Keyword;
         public readonly string DisplayName;
+        public readonly AiToolKind Kind;
         public readonly bool WordBoundary;
-        public AiToolRule(string keyword, string displayName, bool wordBoundary)
+        public AiToolRule(string keyword, string displayName, AiToolKind kind, bool wordBoundary)
         {
             Keyword = keyword;
             DisplayName = displayName;
+            Kind = kind;
             WordBoundary = wordBoundary;
         }
     }
 
     private static readonly AiToolRule[] AiRules = new AiToolRule[]
     {
-        new AiToolRule("codex", "Codex", true),
-        new AiToolRule("antigravity", "Antigravity", false),
-        new AiToolRule("agy", "Antigravity", true),
-        new AiToolRule("qoder", "Qoder", true),
-        new AiToolRule("cursor", "Cursor", true),
-        new AiToolRule("windsurf", "Windsurf", false),
-        new AiToolRule("trae", "Trae", true),
-        new AiToolRule("chatgpt", "ChatGPT", false),
-        new AiToolRule("gemini", "Gemini", true),
-        new AiToolRule("deepseek", "DeepSeek", false),
-        new AiToolRule("kimi", "Kimi", true),
-        new AiToolRule("doubao", "豆包", false),
-        new AiToolRule("豆包", "豆包", false),
-        new AiToolRule("copilot", "Copilot", true)
+        new AiToolRule("codex", "Codex", AiToolKind.Codex, true),
+        new AiToolRule("antigravity", "Antigravity", AiToolKind.Antigravity, false),
+        new AiToolRule("agy", "Antigravity", AiToolKind.Antigravity, true),
+        new AiToolRule("qoder", "Qoder", AiToolKind.Qoder, true),
+        new AiToolRule("cursor", "Cursor", AiToolKind.Cursor, true),
+        new AiToolRule("windsurf", "Windsurf", AiToolKind.Windsurf, false),
+        new AiToolRule("trae", "Trae", AiToolKind.Trae, true),
+        new AiToolRule("chatgpt", "ChatGPT", AiToolKind.ChatGPT, false),
+        new AiToolRule("gemini", "Gemini", AiToolKind.Gemini, true),
+        new AiToolRule("deepseek", "DeepSeek", AiToolKind.DeepSeek, false),
+        new AiToolRule("kimi", "Kimi", AiToolKind.Kimi, true),
+        new AiToolRule("doubao", "豆包", AiToolKind.Doubao, false),
+        new AiToolRule("豆包", "豆包", AiToolKind.Doubao, false),
+        new AiToolRule("copilot", "Copilot", AiToolKind.Copilot, true)
     };
 
     private sealed class SoftwareRule
@@ -550,6 +572,7 @@ internal static class ActivityMonitor
 
         // 3. Classify foreground app context (strict priority)
         AppContextKind ctx = AppContextKind.None;
+        AiToolKind aiTool = AiToolKind.None;
         string displayName = "";
 
         if (IsMeeting(fgProc, fgTitleLower))
@@ -565,21 +588,25 @@ internal static class ActivityMonitor
         else if (IsClaude(fgProc, fgTitleLower))
         {
             ctx = AppContextKind.Claude;
+            aiTool = AiToolKind.Claude;
             displayName = "Claude";
         }
         else if (IsWorkBuddy(fgProc, fgTitleLower))
         {
             ctx = AppContextKind.WorkBuddy;
+            aiTool = AiToolKind.WorkBuddy;
             displayName = fgTitleLower.Contains("codebuddy") || fgProc.Contains("codebuddy") ? "CodeBuddy" : "WorkBuddy";
         }
         else
         {
-            string aiName = MatchAiAssistant(fgProc, fgTitleLower);
+            AiToolKind matchedAiKind;
+            string aiName = MatchAiAssistant(fgProc, fgTitleLower, out matchedAiKind);
             string designName = string.IsNullOrEmpty(aiName) ? MatchCreativeDesign(fgProc, fgTitleLower, fgIsBrowser) : "";
             string cadName = (string.IsNullOrEmpty(aiName) && string.IsNullOrEmpty(designName)) ? MatchEngineeringCad(fgProc, fgTitleLower, fgIsBrowser) : "";
             if (!string.IsNullOrEmpty(aiName))
             {
                 ctx = AppContextKind.AiAssistant;
+                aiTool = matchedAiKind;
                 displayName = aiName;
             }
             else if (!string.IsNullOrEmpty(designName))
@@ -609,6 +636,7 @@ internal static class ActivityMonitor
 
         ActivitySnapshot snap = new ActivitySnapshot();
         snap.Context = ctx;
+        snap.AiTool = aiTool;
         snap.AppDisplayName = displayName;
         snap.IsListeningMusic = effectiveMusic;
         snap.IsVideoAudioActive = effectiveVideoAudio;
@@ -818,7 +846,7 @@ internal static class ActivityMonitor
         return false;
     }
 
-    private static string MatchAiAssistant(string proc, string titleLower)
+    private static string MatchAiAssistant(string proc, string titleLower, out AiToolKind kind)
     {
         for (int i = 0; i < AiRules.Length; ++i)
         {
@@ -826,14 +854,21 @@ internal static class ActivityMonitor
             if (r.WordBoundary)
             {
                 if (proc == r.Keyword || ContainsWord(titleLower, r.Keyword))
+                {
+                    kind = r.Kind;
                     return r.DisplayName;
+                }
             }
             else
             {
                 if (proc.Contains(r.Keyword) || titleLower.Contains(r.Keyword))
+                {
+                    kind = r.Kind;
                     return r.DisplayName;
+                }
             }
         }
+        kind = AiToolKind.None;
         return "";
     }
 
