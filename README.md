@@ -1,10 +1,66 @@
 # 键盘小黑猫
 
-本 fork 新增四只猫：金色眼睛的星期三、简州虎斑白猫咖啡、英短银渐层、暹罗猫（在托盘菜单“猫咪样式”里切换）。
+一只住在桌面上的小猫：你打字它跟着敲键盘，你点鼠标它跟着点，接上手柄它抱着手柄玩；你听歌、看视频、开会、写代码、赶图，它还会看懂你在干嘛，换上对应的小道具陪你。
 
-**[打开体验入口](https://keyboard-cat.app.workbuddy.host/?sharecode=6OHA4TQODE&shareId=8b833b2c65444fb4953ce4940ffc3a2e)** · [下载 Windows 和 macOS 安装包](https://github.com/liangcyprus855-ship-it/keyboard-cat-desktop/releases/latest)
+本仓库 fork 自 [liangcyprus855-ship-it/keyboard-cat-desktop](https://github.com/liangcyprus855-ship-it/keyboard-cat-desktop)，现已独立发展和发布：新增的猫咪样式、手柄模式、皮肤工坊、场景互动和国内下载通道都在这里，上游没有这些内容。当前版本 **v1.9.3**。
 
-右键小猫，打开「小猫大小」即可在 1% 到 200% 之间拖动缩放。也可以从 Windows 系统托盘或 Mac 菜单栏打开这个设置。
+## 下载
+
+- **GitHub**：[本仓库 Releases](https://github.com/poxxz/keyboard-cat-desktop/releases/latest)
+- **Gitee（国内推荐，速度快）**：[镜像仓库 Releases](https://gitee.com/poxxz/keyboard-cat-desktop/releases)
+
+支持 Windows 10 / 11。装好后应用会自动检查更新，更新源优先走 Gitee、GitHub 兜底，国内网络也能正常升级。首次启动有三步互动引导，敲几下键盘、挑只猫、配一套键鼠就能上手。
+
+## 功能
+
+**猫咪样式（托盘菜单「猫咪样式」切换）**
+
+- 经典黑猫、奶油橘猫、日本短尾三花、长毛虎斑（上游原有）
+- 星期三（金色眼睛的黑猫）、咖啡（简州虎斑白猫）、英短银渐层、暹罗猫（本 fork 新增）
+
+**皮肤工坊**
+
+不用改代码就能捏自己的猫：毛色、花纹（脸部 11 种、身体 10 种）、肚皮样式、爪子、尾巴、瞳孔（包括哑光豆豆眼）、异瞳、配饰（铃铛、领结、眼镜、巫师帽、天使/恶魔翅膀、皇冠、光环等）都可以调。皮肤存为 `.catskin` 文件，可导入导出分享；内置奶牛猫、警长猫等预设。自定义皮肤放在 `%AppData%\KeycatDesktop\Skins`，也可以在设置窗口里直接编辑。
+
+**场景互动（纯本地识别，不上传任何数据）**
+
+小猫会看你正在用什么软件，换上对应的反应：
+
+- 听歌（网易云、QQ 音乐、酷狗、汽水音乐等）：戴耳机听歌，外放则摆出 2.5D 复古小音箱
+- 看视频（B 站、爱奇艺、腾讯视频、抖音、直播等）：捧着爆米花一起看
+- 开会（腾讯会议、飞书、钉钉等）：安静陪伴，不闹你
+- 全屏游戏：陪战模式
+- 用 AI 工具：Claude、ChatGPT、Gemini、DeepSeek、Kimi、豆包、Cursor、Copilot 等 13 款 AI 工具各有专属角标
+- 做设计（Photoshop、剪映、即时设计等）：戴贝雷帽、拿调色盘；做 CAD（中望、浩辰、天正、立创 EDA 等）：戴安全帽、抱蓝图卷
+- 写代码：专注陪敲
+
+**手柄模式**
+
+- 支持 Xbox 手柄（XInput）和 PS5 DualSense（原生 HID，不需要 DS4Windows）
+- 自动模式：检测到手柄操作就切过去，闲置后切回键盘；托盘菜单也可手动锁定
+- 按键、摇杆、扳机都有对应的爪子动作
+
+**陪伴与关怀**
+
+- 输入密码时小猫自动捂眼，纯本地防窥，不偷看
+- 饭点提醒：到点举着小鱼干饭碗喊你吃饭，午饭、晚饭时间可自定义
+- 久坐提醒：30–90 分钟可选，提醒你举杯喝水、伸个懒腰；离开座位 5 分钟自动清零
+- 全屏游戏、视频、投屏时自动隐身，不挡画面
+- 老板键：一键藏起小猫
+- 12 种自然小动作：闲置时会睡觉、抓虫、理毛、抖耳朵、伸懒腰（包括斜前方 3/4 视角的大伸懒腰）
+
+**桌面与操作**
+
+- 键鼠成套搭配：苹果妙控极简、经典奶油复古、薄荷打字机、冰蓝电竞霓虹、胡桃原木暖棕
+- 原生 VSync 高刷动画，高刷新率屏幕上更丝滑
+- 右键小猫打开「小猫大小」，可在 1% 到 200% 之间缩放；长按可拖动位置
+
+## 与上游的关系
+
+- 本项目基于上游的 MIT 授权代码，感谢原作者 liangcyprus855-ship-it 打下的底子（原始黑猫、桌子和基础互动都来自上游）。
+- 自 v1.6 起，本 fork 独立开发、独立发布，不再与上游同步代码；上游的后续更新不会自动进入这里。
+- 手柄模式已通过 [PR #2](https://github.com/liangcyprus855-ship-it/keyboard-cat-desktop/pull/2) 回馈上游，等待上游审阅。
+- macOS 源码（`macos/`）保留上游版本，本 fork 的新功能均为 Windows 版，发布包也只含 Windows。
 
 ## 从源码构建
 
@@ -15,4 +71,4 @@
 | Windows 10 / 11 | .NET Framework 4.8 和 NSIS 3 | `powershell -File .\windows\build.ps1` |
 | macOS | Xcode 命令行工具 | `bash macos/build.sh` |
 
-[Windows 源码](windows/) · [macOS 源码](macos/) · [美术资源导出工具](art-tools/) · [MIT 许可证](LICENSE)
+[Windows 源码](windows/) · [macOS 源码](macos/) · [美术资源导出工具](art-tools/) · [手柄模式说明](docs/GAMEPAD.md) · [MIT 许可证](LICENSE)
