@@ -59,7 +59,7 @@ jobs:
             Start-Sleep -Seconds 3
           }
           $notes = @'
-          ### 键盘小黑猫 __TITLE__
+          ### __TITLE__
 
           > Windows 构建，含 `KeyboardCat.exe`（免安装绿色版）与 `KeyboardCat-__VER__-Windows-Setup.exe`（标准安装包）。
 
