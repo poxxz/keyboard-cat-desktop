@@ -29,10 +29,13 @@ internal static class HolidayManager
         public uint AccentRgb;
     }
 
+    private const string JsDelivrDataUrlFmt = "https://cdn.jsdelivr.net/gh/muhac/chinese-holidays-calendar@main/data/{0}.txt";
     private const string GitHubDataUrlFmt = "https://raw.githubusercontent.com/muhac/chinese-holidays-calendar/main/data/{0}.txt";
     private static readonly ChineseLunisolarCalendar Lunar = new ChineseLunisolarCalendar();
     private static readonly object Sync = new object();
     private static readonly Dictionary<int, List<HolidayEntry>> CacheByYear = new Dictionary<int, List<HolidayEntry>>();
+    private static readonly Dictionary<int, DateTime> LastFetchAttemptUtc = new Dictionary<int, DateTime>();
+    private static DateTime lastPeriodicCheckUtc = DateTime.MinValue;
     private static bool started;
 
     // Embedded baseline from muhac/chinese-holidays-calendar (2025-2027) so offline works 100% out of the box.
@@ -79,16 +82,39 @@ internal static class HolidayManager
     {
         if (started) return;
         started = true;
-        int y = DateTime.Now.Year;
-        EnsureYearLoaded(y);
-        EnsureYearLoaded(y + 1);
+        DateTime now = DateTime.Now;
+        EnsureYearLoaded(now.Year);
+        EnsureYearLoaded(now.Year + 1);
+        ScheduleBackgroundRefresh(now, 8000);
+    }
+
+    // Called periodically on date rollover / daily tick so long-running sessions proactively pull
+    // next year's calendar during Oct–Dec (long before Dec 31 / Jan 1!) without waiting for Jan 1.
+    public static void CheckPeriodicRefresh(DateTime nowLocal)
+    {
+        DateTime nowUtc = DateTime.UtcNow;
+        if ((nowUtc - lastPeriodicCheckUtc).TotalHours < 12.0) return;
+        lastPeriodicCheckUtc = nowUtc;
+        EnsureYearLoaded(nowLocal.Year);
+        EnsureYearLoaded(nowLocal.Year + 1);
+        ScheduleBackgroundRefresh(nowLocal, 0);
+    }
+
+    private static void ScheduleBackgroundRefresh(DateTime nowLocal, int delayMs)
+    {
+        int y = nowLocal.Year;
+        int m = nowLocal.Month;
+        int d = nowLocal.Day;
         ThreadPool.QueueUserWorkItem(delegate
         {
             try
             {
-                Thread.Sleep(8000);
-                RefreshYearIfStale(y);
-                RefreshYearIfStale(y + 1);
+                if (delayMs > 0) Thread.Sleep(delayMs);
+                RefreshYearIfStale(y, false);
+                // From Oct 15 through Dec 31, aggressively pre-fetch next year's schedule
+                // (State Council publishes next year's holidays in Oct/Nov/Dec).
+                bool preNewYearWindow = (m == 10 && d >= 15) || m >= 11;
+                RefreshYearIfStale(y + 1, preNewYearWindow);
             }
             catch (Exception) { }
         });
@@ -356,32 +382,59 @@ internal static class HolidayManager
         }
     }
 
-    private static void RefreshYearIfStale(int year)
+    private static void RefreshYearIfStale(int year, bool preNewYearWindow)
     {
         try
         {
             string path = Path.Combine(CacheDir, year.ToString(CultureInfo.InvariantCulture) + ".txt");
-            if (File.Exists(path) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(path)).TotalDays < 30.0)
+            bool cached = File.Exists(path);
+            double maxAgeDays = preNewYearWindow ? 7.0 : 30.0;
+            if (cached && (DateTime.UtcNow - File.GetLastWriteTimeUtc(path)).TotalDays < maxAgeDays)
                 return;
 
-            string url = string.Format(CultureInfo.InvariantCulture, GitHubDataUrlFmt, year);
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
-            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "KeycatDesktop/" + UpdateManager.CurrentVersionText;
-            req.Timeout = 8000;
-            req.ReadWriteTimeout = 8000;
-            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            lock (Sync)
             {
-                if (resp.StatusCode != HttpStatusCode.OK) return;
-                string body;
-                using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                    body = sr.ReadToEnd();
-                List<HolidayEntry> parsed = ParseCalendarText(body);
-                if (parsed.Count > 0)
+                DateTime prev;
+                if (LastFetchAttemptUtc.TryGetValue(year, out prev))
                 {
-                    File.WriteAllText(path, body, Encoding.UTF8);
-                    lock (Sync) { CacheByYear[year] = parsed; }
+                    double minRetryHours = preNewYearWindow ? 12.0 : 24.0;
+                    if ((DateTime.UtcNow - prev).TotalHours < minRetryHours) return;
                 }
+                LastFetchAttemptUtc[year] = DateTime.UtcNow;
+            }
+
+            string[] urls = new string[]
+            {
+                string.Format(CultureInfo.InvariantCulture, JsDelivrDataUrlFmt, year),
+                string.Format(CultureInfo.InvariantCulture, GitHubDataUrlFmt, year)
+            };
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
+
+            for (int u = 0; u < urls.Length; ++u)
+            {
+                try
+                {
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(urls[u]);
+                    req.UserAgent = "KeycatDesktop/" + UpdateManager.CurrentVersionText;
+                    req.Timeout = 8000;
+                    req.ReadWriteTimeout = 8000;
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    {
+                        if (resp.StatusCode != HttpStatusCode.OK) continue;
+                        string body;
+                        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                            body = sr.ReadToEnd();
+                        List<HolidayEntry> parsed = ParseCalendarText(body);
+                        if (parsed.Count > 0)
+                        {
+                            File.WriteAllText(path, body, Encoding.UTF8);
+                            lock (Sync) { CacheByYear[year] = parsed; }
+                            DebugLog.Write("HOL", "Refreshed " + year + " holiday calendar (" + parsed.Count + " entries) from " + (u == 0 ? "jsDelivr" : "GitHub"));
+                            return;
+                        }
+                    }
+                }
+                catch (Exception) { }
             }
         }
         catch (Exception) { }

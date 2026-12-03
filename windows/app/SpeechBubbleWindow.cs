@@ -32,7 +32,8 @@ internal sealed class SpeechBubbleWindow : Window
     private static readonly Brush TrackBg = BrushOf(0xEFE7D8);
     private static readonly Brush TrackBorder = BrushOf(0xDFD3BE);
 
-    private readonly Border badgeBox;
+    private readonly Grid badgeBox;
+    private readonly Rectangle badgeBgRect;
     private readonly Grid badgeIconHost;
     private readonly TextBlock messageText;
     private readonly TextBlock subtitleText;
@@ -116,20 +117,35 @@ internal sealed class SpeechBubbleWindow : Window
         StackPanel inner = new StackPanel();
 
         DockPanel topRow = new DockPanel { LastChildFill = true };
+        badgeBgRect = new Rectangle
+        {
+            Width = 25.5,
+            Height = 25.5,
+            RadiusX = 7.5,
+            RadiusY = 7.5,
+            StrokeThickness = 1.2,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            SnapsToDevicePixels = false
+        };
         badgeIconHost = new Grid
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch
+            Width = 25.5,
+            Height = 25.5,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
         };
-        badgeBox = new Border
+        badgeBox = new Grid
         {
-            Width = 26,
-            Height = 26,
-            CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(0, 1, 9, 0),
+            Width = 28,
+            Height = 28,
+            Margin = new Thickness(-1, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Top,
-            Child = badgeIconHost
+            UseLayoutRounding = false,
+            SnapsToDevicePixels = false
         };
+        badgeBox.Children.Add(badgeBgRect);
+        badgeBox.Children.Add(badgeIconHost);
         DockPanel.SetDock(badgeBox, Dock.Left);
         topRow.Children.Add(badgeBox);
 
@@ -582,9 +598,8 @@ internal sealed class SpeechBubbleWindow : Window
 
         if (solidPill)
         {
-            badgeBox.Background = new SolidColorBrush(c);
-            badgeBox.BorderBrush = new SolidColorBrush(Color.FromArgb(140, (byte)(c.R * 0.72), (byte)(c.G * 0.72), (byte)(c.B * 0.72)));
-            badgeBox.BorderThickness = new Thickness(1);
+            badgeBgRect.Fill = new SolidColorBrush(c);
+            badgeBgRect.Stroke = new SolidColorBrush(Color.FromArgb(140, (byte)(c.R * 0.72), (byte)(c.G * 0.72), (byte)(c.B * 0.72)));
             badgeIconHost.Children.Clear();
             string glyph = kind == BubbleBadgeKind.HolidayRest ? "假"
                 : kind == BubbleBadgeKind.HolidayWork ? "班"
@@ -605,9 +620,8 @@ internal sealed class SpeechBubbleWindow : Window
             return;
         }
 
-        badgeBox.Background = new SolidColorBrush(Color.FromArgb(38, c.R, c.G, c.B));
-        badgeBox.BorderBrush = new SolidColorBrush(Color.FromArgb(90, c.R, c.G, c.B));
-        badgeBox.BorderThickness = new Thickness(1);
+        badgeBgRect.Fill = new SolidColorBrush(Color.FromArgb(38, c.R, c.G, c.B));
+        badgeBgRect.Stroke = new SolidColorBrush(Color.FromArgb(95, c.R, c.G, c.B));
         badgeIconHost.Children.Clear();
 
         Brush fg = new SolidColorBrush(c);

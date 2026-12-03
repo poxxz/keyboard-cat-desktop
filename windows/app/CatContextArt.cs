@@ -99,6 +99,14 @@ public static partial class CatArt
     private static readonly Geometry DoubaoScarfGeo = Shape("M -6.8,6.6 Q 0,9.4 6.8,6.6 L 5.4,10.8 Q 0,12.2 -5.4,10.8 Z");
     private static readonly Brush CopilotBlue = Wash(new byte[] { 46, 168, 230 }, new byte[] { 110, 86, 207 }, new Point(0, 0), new Point(1, 1));
     private static readonly Brush CopilotMint = Ink(132, 242, 214);
+    private static readonly Brush WorkBuddyGrad = Wash(new byte[] { 14, 200, 169 }, new byte[] { 1, 200, 134 }, new Point(0.5, 0), new Point(0.5, 1));
+    private static readonly Brush WorkBuddyAura = BuildRadial(Color.FromArgb(148, 14, 200, 169), Color.FromArgb(0, 14, 200, 169));
+    private static readonly Brush WorkBuddyDot = Ink(12, 190, 150);
+    private static readonly Brush WorkBuddyVisor = Wash(new byte[] { 16, 206, 170 }, new byte[] { 2, 186, 128 }, new Point(0.2, 0), new Point(0.8, 1));
+    private static readonly Geometry WorkBuddyHeadGeo = Shape(
+        "M -7.6,-2.4 L -8.6,-7.8 C -8.7,-8.6 -8.0,-9.0 -7.2,-8.6 L -2.6,-6.2 " +
+        "Q 0.4,-7.0 3.4,-6.0 L 7.6,-8.6 C 8.4,-9.0 9.1,-8.4 8.9,-7.6 L 7.8,-2.2 " +
+        "C 9.4,-0.2 9.4,3.8 7.0,6.2 C 4.4,8.6 -4.4,8.6 -7.0,6.2 C -9.4,3.8 -9.4,-0.2 -7.6,-2.4 Z");
     private static readonly Brush BadgeWhite = Ink(255, 255, 255);
     private static readonly Pen BadgeWhitePen = Stroke(BadgeWhite, 1.85);
     private static readonly Pen BadgeThinWhitePen = Stroke(BadgeWhite, 1.35);
@@ -516,7 +524,9 @@ public static partial class CatArt
         if (mood.MusicHeadphones > 0.04) DrawHeadphones(dc, t, mood.MusicHeadphones, mood.AudioBeat);
         if (mood.MeetingMode > 0.04) DrawMeetingHeadset(dc, t, mood.MeetingMode);
         if (mood.GamingMode > 0.04) DrawGamingVisor(dc, t, mood.GamingMode, hasGlasses);
-        if (mood.ClaudeMode > 0.04 || mood.AiMode > 0.04) DrawAiSparkAndSpecs(dc, t, mood.ClaudeMode, mood.AiMode, mood.AiTool, hasGlasses);
+        if (mood.ClaudeMode > 0.04 || mood.AiMode > 0.04 || mood.WorkBuddyMode > 0.04)
+            DrawAiSparkAndSpecs(dc, t, mood.ClaudeMode, Math.Max(mood.AiMode, mood.WorkBuddyMode),
+                mood.WorkBuddyMode > 0.04 ? AiToolKind.WorkBuddy : mood.AiTool, hasGlasses);
         else if (mood.CodingMode > 0.04) DrawCodingBadgeAndSpecs(dc, t, mood.CodingMode, mood.CodingEditor, hasGlasses);
         else if (mood.OfficeMode > 0.04) DrawOfficeBadgeAndOutfit(dc, t, mood.OfficeMode, mood.OfficeApp, hasGlasses, hasNeckAcc);
         bool hatBlocked = hasHeadAcc || mood.MusicHeadphones > 0.25 || mood.MeetingMode > 0.25 || mood.GamingMode > 0.25;
@@ -946,9 +956,10 @@ public static partial class CatArt
             case AiToolKind.Gemini:      aura = AgyAura;      dot = GeminiGrad; break;
             case AiToolKind.DeepSeek:    aura = DeepSeekAura; dot = DeepSeekBlue; break;
             case AiToolKind.Kimi:        aura = KimiAura;     dot = KimiCyan; break;
-            case AiToolKind.Doubao:      aura = DoubaoAura;   dot = DoubaoScarf; break;
-            case AiToolKind.Copilot:     aura = QoderAura;    dot = CopilotBlue; break;
-            default:                     aura = AiAura;       dot = AiViolet; break;
+            case AiToolKind.Doubao:      aura = DoubaoAura;    dot = DoubaoScarf; break;
+            case AiToolKind.Copilot:     aura = QoderAura;     dot = CopilotBlue; break;
+            case AiToolKind.WorkBuddy:   aura = WorkBuddyAura; dot = WorkBuddyDot; break;
+            default:                     aura = AiAura;        dot = AiViolet; break;
         }
     }
 
@@ -1105,6 +1116,22 @@ public static partial class CatArt
                 dc.DrawRoundedRectangle(CursorDark, BadgeThinWhitePen, new Rect(-8.4, -3.8, 16.8, 8.2), 4.0, 4.0);
                 dc.DrawRoundedRectangle(CopilotMint, null, new Rect(-5.8, -1.6, 4.2, 3.8), 1.6, 1.6);
                 dc.DrawRoundedRectangle(CopilotMint, null, new Rect(1.6, -1.6, 4.2, 3.8), 1.6, 1.6);
+                dc.Pop();
+                break;
+            }
+            case AiToolKind.WorkBuddy:
+            {
+                // Official Tencent WorkBuddy badge: emerald-to-mint rounded square + tilted white buddy head + emerald visor + twin pill eyes
+                dc.PushTransform(new RotateTransform(gentleRock * 0.5));
+                dc.DrawRoundedRectangle(WorkBuddyGrad, BadgeRimPen, new Rect(-11.8, -11.8, 23.6, 23.6), 6.2, 6.2);
+                dc.PushTransform(new TranslateTransform(0.4, 1.0));
+                dc.PushTransform(new RotateTransform(-16.0));
+                dc.DrawGeometry(BadgeWhite, null, WorkBuddyHeadGeo);
+                dc.DrawRoundedRectangle(WorkBuddyVisor, null, new Rect(-5.8, -1.6, 11.6, 7.2), 3.4, 3.4);
+                dc.DrawRoundedRectangle(BadgeWhite, null, new Rect(-3.6, 0.3, 2.0, 3.5), 1.0, 1.0);
+                dc.DrawRoundedRectangle(BadgeWhite, null, new Rect(1.6, 0.3, 2.0, 3.5), 1.0, 1.0);
+                dc.Pop();
+                dc.Pop();
                 dc.Pop();
                 break;
             }

@@ -212,7 +212,7 @@ public static partial class CatArt
 
     internal static bool HasRightBadge(CatMood mood)
     {
-        return mood.ClaudeMode > 0.04 || mood.AiMode > 0.04 || mood.CodingMode > 0.04 || mood.OfficeMode > 0.04;
+        return mood.ClaudeMode > 0.04 || mood.AiMode > 0.04 || mood.WorkBuddyMode > 0.04 || mood.CodingMode > 0.04 || mood.OfficeMode > 0.04;
     }
 
     // Breathing-light pulsing anger mark (💢) with radial red aura in head-local space.

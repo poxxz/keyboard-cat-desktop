@@ -322,9 +322,10 @@ internal sealed class DebugWindow : Window
         sp.Children.Add(syncPropCheck);
 
         // AI tools
-        sp.Children.Add(MakeSubLabel("13 款 AI 工具"));
+        sp.Children.Add(MakeSubLabel("14 款 AI 工具"));
         WrapPanel aiWrap = new WrapPanel { Margin = new Thickness(0, 2, 0, 5) };
         AddAiChip(aiWrap, "Claude", AiToolKind.Claude, AppContextKind.Claude);
+        AddAiChip(aiWrap, "WorkBuddy", AiToolKind.WorkBuddy, AppContextKind.WorkBuddy);
         AddAiChip(aiWrap, "Antigravity", AiToolKind.Antigravity, AppContextKind.AiAssistant);
         AddAiChip(aiWrap, "Codex", AiToolKind.Codex, AppContextKind.AiAssistant);
         AddAiChip(aiWrap, "Cursor", AiToolKind.Cursor, AppContextKind.AiAssistant);

@@ -707,6 +707,7 @@ internal sealed class PetWindow : Window
 
         DateTime nowLocal = DateTime.Now;
         RefreshTodayHolidayOutfit(nowLocal);
+        HolidayManager.CheckPeriodicRefresh(nowLocal);
 
         if (!IsVisible) return;
 
@@ -1139,13 +1140,13 @@ internal sealed class PetWindow : Window
         }
         else if (kind == AppContextKind.WorkBuddy)
         {
-            badge = BubbleBadgeKind.Coffee;
-            color = 0xD96A4C;
+            badge = BubbleBadgeKind.Spark;
+            color = 0x0EB893;
             string[] lines = new string[]
             {
-                name + " 打工搭子已就位，热咖啡给你备好啦~",
-                "打工猫上线监工！记得随时保存进度呀喵~",
-                "端着咖啡陪你冲，摸鱼一分钟也算生产力喵！"
+                name + " AI 办公搭子已就位，热咖啡给你备好啦~",
+                "WorkBuddy 智能体开干！小猫戴好眼镜陪你稳稳交付喵~",
+                "端着咖啡陪你冲，复杂任务交给 WorkBuddy 一起搞定喵！"
             };
             msg = lines[uiRandom.Next(lines.Length)];
         }
