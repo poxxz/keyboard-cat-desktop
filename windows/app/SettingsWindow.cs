@@ -1216,7 +1216,7 @@ internal sealed partial class SettingsWindow : Window
                 UpdateSegmentGroup(gpModeSegs, mode);
             }));
 
-        UniformGrid gpGrid = new UniformGrid { Columns = 2, Margin = new Thickness(-3, 8, -3, 0) };
+        UniformGrid gpGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 8, 0, 0) };
         var gpDefs = new[]
         {
             new { Style = GamepadStyle.Xbox, Name = "Xbox 手柄" },
@@ -1330,10 +1330,12 @@ internal sealed partial class SettingsWindow : Window
 
         // Quick window actions
         StackPanel actSec = new StackPanel();
-        actSec.Children.Add(MakeSectionHeader("窗口操作", "Ctrl+Alt+H 一键老板键隐藏 / 呼出 · 长按 0.2 秒拖动位置"));
-        Grid btnGrid = new Grid { Margin = new Thickness(-3, 0, -3, 0) };
+        actSec.Children.Add(MakeSectionHeader("窗口操作", "Ctrl+Alt+H 一键隐藏 / 呼出 · 长按 0.2 秒拖动"));
+        Grid btnGrid = new Grid();
         btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
         btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
         btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         TextBlock dummy1, dummy2;
         Border bDock = MakeActionButton("回到屏幕右下角", false, delegate { if (cb.DockToCorner != null) cb.DockToCorner(); }, out dummy1);
@@ -1344,8 +1346,8 @@ internal sealed partial class SettingsWindow : Window
         }, out hideBtnText);
         Border bExit = MakeActionButton("退出小猫", true, delegate { if (cb.ExitApp != null) cb.ExitApp(); }, out dummy2);
         Grid.SetColumn(bDock, 0);
-        Grid.SetColumn(bHide, 1);
-        Grid.SetColumn(bExit, 2);
+        Grid.SetColumn(bHide, 2);
+        Grid.SetColumn(bExit, 4);
         btnGrid.Children.Add(bDock);
         btnGrid.Children.Add(bHide);
         btnGrid.Children.Add(bExit);
@@ -1597,7 +1599,7 @@ internal sealed partial class SettingsWindow : Window
         {
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(6, 8, 6, 8),
-            Margin = new Thickness(3, 1, 3, 2),
+            Margin = new Thickness(0, 1, 0, 2),
             Background = normalBg,
             BorderBrush = danger ? BrushOf(0xF0CEC3) : BrushOf(0xE2D8C3),
             BorderThickness = new Thickness(1),

@@ -392,7 +392,7 @@ internal sealed class WhatsNewWindow : Window
         };
         sp.Children.Add(stageHostStep1);
 
-        UniformGrid demoBtns = new UniformGrid { Columns = 4, Margin = new Thickness(-4, 0, -4, 0) };
+        UniformGrid demoBtns = new UniformGrid { Columns = 4, Margin = new Thickness(0) };
         demoBtns.Children.Add(MakeSoftDemoButton("体验 3/4 伸懒腰", delegate
         {
             PreviewScene.StartStretchShowcase(previewClock.Elapsed.TotalSeconds);
@@ -474,7 +474,7 @@ internal sealed class WhatsNewWindow : Window
             Margin = new Thickness(0, 0, 0, 7)
         });
 
-        UniformGrid catGrid = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 0, -4, 12) };
+        UniformGrid catGrid = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, 0, 12) };
         var cats = new[]
         {
             new { Style = CatStyle.Wednesday, Name = "星期三黑猫" },
@@ -509,7 +509,7 @@ internal sealed class WhatsNewWindow : Window
             Margin = new Thickness(0, 0, 0, 7)
         });
 
-        UniformGrid deskGrid = new UniformGrid { Columns = 2, Margin = new Thickness(-4, 0, -4, 0) };
+        UniformGrid deskGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0) };
         var desks = new[]
         {
             new { Name = "苹果妙控极简", Kb = KeyboardStyle.Apple, Ms = MouseStyle.Apple },

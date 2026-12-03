@@ -29,29 +29,29 @@ internal sealed partial class SettingsWindow
         contextMasterToggle = new CreamToggle(delegate(bool on) { if (cb.SetContextInteraction != null) cb.SetContextInteraction(on); });
         stack.Children.Add(MakeSectionCard(MakeToggleRow(
             "桌面实时场景互动",
-            "本地实时感知听歌、看视频、AI/设计/CAD/游戏与健康提醒（纯本地运行，不上传任何隐私）",
+            "纯本地识别，不上传隐私",
             contextMasterToggle)));
 
         // 2. Sub-toggles card (Music / Video / Apps)
         StackPanel subToggles = new StackPanel();
         musicToggle = new CreamToggle(delegate(bool on) { if (cb.SetMusicInteraction != null) cb.SetMusicInteraction(on); });
         subToggles.Children.Add(MakeToggleRow(
-            "听音乐联动（自动识别耳机 / 外放）",
-            "耳机输出戴上奶油耳机随节奏摇摆，外放音箱改为桌边复古小音箱微震飘音符",
+            "听音乐联动",
+            "耳机戴耳机，外放摆音箱",
             musicToggle));
         subToggles.Children.Add(new Border { Height = 1, Background = DividerBrush, Margin = new Thickness(0, 8, 0, 8) });
 
         videoToggle = new CreamToggle(delegate(bool on) { if (cb.SetVideoInteraction != null) cb.SetVideoInteraction(on); });
         subToggles.Children.Add(MakeToggleRow(
-            "看视频吃爆米花（同步联动耳机 / 外放音箱）",
-            "手离开键鼠 2 秒后捧出爆米花桶；耳机播放同步戴耳机，外放播放同步摆出复古音箱",
+            "看视频吃爆米花",
+            "离手捧爆米花，联动耳机 / 音箱",
             videoToggle));
         subToggles.Children.Add(new Border { Height = 1, Background = DividerBrush, Margin = new Thickness(0, 8, 0, 8) });
 
         appInteractToggle = new CreamToggle(delegate(bool on) { if (cb.SetAppInteraction != null) cb.SetAppInteraction(on); });
         subToggles.Children.Add(MakeToggleRow(
-            "AI、设计工程与全屏游戏联动",
-            "Claude/Antigravity/Cursor/Gemini/DeepSeek 等各自专属角标与提示语、PS/CAD 联动与游戏",
+            "AI / 设计 / 游戏联动",
+            "13 款 AI 专属角标，PS / CAD / 游戏反应",
             appInteractToggle));
         stack.Children.Add(MakeSectionCard(subToggles));
 
@@ -59,8 +59,8 @@ internal sealed partial class SettingsWindow
         StackPanel mealSec = new StackPanel();
         mealToggle = new CreamToggle(delegate(bool on) { if (cb.SetMealReminder != null) cb.SetMealReminder(on); });
         mealSec.Children.Add(MakeToggleRow(
-            "临近饭点提醒吃饭",
-            "支持分钟级微调与手动输入（如 11:48），到点举小鱼干饭碗提醒，20 秒未点自动淡出",
+            "饭点提醒",
+            "到点举小鱼干饭碗，支持手输时间",
             mealToggle));
 
         Grid timeGrid = new Grid { Margin = new Thickness(0, 9, 0, 0) };
@@ -68,14 +68,14 @@ internal sealed partial class SettingsWindow
         timeGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
         timeGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        Border lunchBox = MakeTimeInputBox("午饭提醒", out lunchTimeBox,
+        Border lunchBox = MakeTimeInputBox("午饭", out lunchTimeBox,
             delegate { StepMealTime(true, -1); },
             delegate { StepMealTime(true, 1); },
             SaveMealSettings);
         Grid.SetColumn(lunchBox, 0);
         timeGrid.Children.Add(lunchBox);
 
-        Border dinnerBox = MakeTimeInputBox("晚饭提醒", out dinnerTimeBox,
+        Border dinnerBox = MakeTimeInputBox("晚饭", out dinnerTimeBox,
             delegate { StepMealTime(false, -1); },
             delegate { StepMealTime(false, 1); },
             SaveMealSettings);
@@ -87,7 +87,7 @@ internal sealed partial class SettingsWindow
         DockPanel customRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 8, 0, 0) };
         TextBlock customLbl = new TextBlock
         {
-            Text = "专属文案",
+            Text = "提示语",
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = TextSecondary,
@@ -113,7 +113,7 @@ internal sealed partial class SettingsWindow
             Padding = new Thickness(7, 4, 7, 4),
             MaxLength = 48,
             VerticalContentAlignment = VerticalAlignment.Center,
-            ToolTip = "留空则默认提醒「到饭点啦，记得吃饭喵~」等暖心文案"
+            ToolTip = "留空使用默认提醒文案"
         };
         customMealTextBox.KeyDown += delegate(object s, KeyEventArgs e)
         {
@@ -125,7 +125,7 @@ internal sealed partial class SettingsWindow
         DockPanel mealFoot = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 4, 0, 0) };
         TextBlock mealHint = new TextBlock
         {
-            Text = "留空默认提醒「到饭点啦，记得吃饭喵~」；修改时间后点「保存」生效",
+            Text = "留空用默认文案 · 改完点「保存」",
             FontSize = 10.5,
             Foreground = TextSecondary,
             VerticalAlignment = VerticalAlignment.Center
@@ -149,7 +149,7 @@ internal sealed partial class SettingsWindow
 
         // 4. Continuous usage hydration / stretch break reminder (presets + manual minute input + Save)
         StackPanel breakSec = new StackPanel();
-        breakSec.Children.Add(MakeSectionHeader("久坐喝水 / 放松休息提醒", "连续使用电脑达设定时长时轮换举水杯喝水或伸懒腰；离开 5 分钟自动清零"));
+        breakSec.Children.Add(MakeSectionHeader("久坐喝水 / 休息提醒", "离开 5 分钟自动清零"));
         breakSec.Children.Add(MakeSegmentBar(
             breakSegs,
             new[] { "30 分钟", "45 分钟", "60 分钟", "90 分钟", "关闭" },
@@ -167,7 +167,7 @@ internal sealed partial class SettingsWindow
         StackPanel breakLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         breakLeft.Children.Add(new TextBlock
         {
-            Text = "手动设置",
+            Text = "自定义",
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = TextSecondary,
@@ -189,7 +189,7 @@ internal sealed partial class SettingsWindow
             MaxLength = 3,
             TextAlignment = TextAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            ToolTip = "输入 1~180 分钟，输入 0 表示关闭"
+            ToolTip = "1~180 分钟，0 为关闭"
         };
         breakCustomBox.KeyDown += delegate(object s, KeyEventArgs e)
         {
@@ -198,7 +198,7 @@ internal sealed partial class SettingsWindow
         breakLeft.Children.Add(breakCustomBox);
         breakLeft.Children.Add(new TextBlock
         {
-            Text = "分钟（1~180，0 为关闭）",
+            Text = "分钟（0 关闭）",
             FontSize = 11,
             Foreground = TextSecondary,
             VerticalAlignment = VerticalAlignment.Center,
@@ -238,7 +238,7 @@ internal sealed partial class SettingsWindow
         };
         prevSec.Children.Add(liveContextStatusText);
 
-        UniformGrid prevGrid = new UniformGrid { Columns = 5, Margin = new Thickness(-2, 0, -2, 0) };
+        UniformGrid prevGrid = new UniformGrid { Columns = 5, Margin = new Thickness(0) };
         var previews = new[]
         {
             new { Label = "试看饭点", Kind = ContextPreviewKind.Meal },
