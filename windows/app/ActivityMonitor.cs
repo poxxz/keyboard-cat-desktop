@@ -806,8 +806,29 @@ internal static class ActivityMonitor
         snap.IsUsingHeadphones = isHeadphones;
         snap.AudioLevel = smoothedAudioLevel;
         snap.StatusText = BuildStatusText(snap);
+
+        if (DebugLog.Enabled)
+        {
+            string titleClip = fgTitle.Length > 60 ? fgTitle.Substring(0, 60) + "…" : fgTitle;
+            string sig = fgProc + "|" + titleClip + "|" + fgFullscreen + "|" + ctx + "|" + aiTool + "|" + codingEditor + "|" + officeApp + "|" + effectiveMusic + "|" + effectiveVideoAudio + "|" + isHeadphones;
+            if (!string.Equals(sig, lastDebugSig, StringComparison.Ordinal))
+            {
+                lastDebugSig = sig;
+                DebugLog.Write("CTX",
+                    "proc=" + (string.IsNullOrEmpty(fgProc) ? "<none>" : fgProc)
+                    + " fs=" + (fgFullscreen ? "1" : "0")
+                    + " ctx=" + ctx
+                    + (aiTool != AiToolKind.None ? " ai=" + aiTool : "")
+                    + (codingEditor != CodingEditorKind.None ? " code=" + codingEditor : "")
+                    + (officeApp != OfficeAppKind.None ? " office=" + officeApp : "")
+                    + " audio=" + (effectiveMusic ? "music" : (effectiveVideoAudio ? "video" : "none"))
+                    + "(" + (isHeadphones ? "hp" : "spk") + ")"
+                    + " title=\"" + titleClip + "\"");
+            }
+        }
         return snap;
     }
+    private static string lastDebugSig = "";
 
     private static string BuildStatusText(ActivitySnapshot s)
     {

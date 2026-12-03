@@ -83,10 +83,13 @@ internal sealed class PetWindow : Window
     private SettingsWindow settingsWindow;
     private SpeechBubbleWindow bubbleWindow;
     private WhatsNewWindow whatsNewWindow;
+    private DebugWindow debugWindow;
     private UpdateManager.CheckResult pendingUpdate;
     private Action pendingHotfixOnExit;
     private bool bubbleUpdateBusy;
     private string lastHolidayOutfitDate = "";
+    private HolidayOutfitKind? debugHolidayOverride;
+    private DispatcherTimer debugSimTimer;
     private IntPtr hwnd, inputBuffer;
     private Drawing.Rectangle cursorMonitor;
     private bool listening, menuOpen, disposed, renderSubscribed;
@@ -252,6 +255,15 @@ internal sealed class PetWindow : Window
 
     private void RefreshTodayHolidayOutfit(DateTime nowLocal)
     {
+        if (debugHolidayOverride.HasValue)
+        {
+            if (cat.ActiveHolidayOutfit != debugHolidayOverride.Value)
+            {
+                cat.ActiveHolidayOutfit = debugHolidayOverride.Value;
+                cat.InvalidateVisual();
+            }
+            return;
+        }
         string today = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (lastHolidayOutfitDate == today) return;
         lastHolidayOutfitDate = today;
@@ -856,6 +868,7 @@ internal sealed class PetWindow : Window
     private void ShowHolidayNoticeBubble(HolidayManager.ReminderNotice notice, double durationSeconds)
     {
         if (notice == null || disposed) return;
+        DebugLog.Write("HOL", "Bubble [" + notice.Badge + "] " + notice.Title + (string.IsNullOrEmpty(notice.Subtitle) ? "" : (" | " + notice.Subtitle)));
         SpeechBubbleWindow b = EnsureBubble();
         b.ShowBubble(
             notice.Badge, notice.AccentRgb,
@@ -1284,6 +1297,7 @@ internal sealed class PetWindow : Window
             msg = lines[uiRandom.Next(lines.Length)];
         }
 
+        DebugLog.Write("BBL", "ContextToast kind=" + kind + " app=" + name + " -> " + msg);
         SpeechBubbleWindow b = EnsureBubble();
         b.ShowBubble(badge, color, msg, 4.5, null, null, null, null, null);
         PositionBubbleNearCat();
@@ -1636,7 +1650,8 @@ internal sealed class PetWindow : Window
                     if (settingsWindow != null) settingsWindow.UpdateLiveContextStatus(FormatLiveContextStatus());
                 },
                 GetLiveContextStatus = delegate { return FormatLiveContextStatus(); },
-                TriggerContextPreview = delegate(ContextPreviewKind kind) { HandleContextPreview(kind); }
+                TriggerContextPreview = delegate(ContextPreviewKind kind) { HandleContextPreview(kind); },
+                OpenDebugConsole = ShowDebugConsole
             });
             if (pendingUpdate != null) settingsWindow.NotifyUpdateAvailable(pendingUpdate);
             settingsWindow.SizeChanged += delegate
@@ -1865,11 +1880,180 @@ internal sealed class PetWindow : Window
         menu.Items.Add(Item("退出小黑猫", false, Close));
         e.Cancel = false;
     }
+    private void StopDebugSimTimer()
+    {
+        if (debugSimTimer != null)
+        {
+            debugSimTimer.Stop();
+            debugSimTimer = null;
+        }
+    }
+    private void ShowDebugConsole()
+    {
+        if (disposed) return;
+        Reveal();
+        if (debugWindow != null && debugWindow.IsVisible)
+        {
+            debugWindow.Activate();
+            return;
+        }
+        DebugWindow.Callbacks dcb = new DebugWindow.Callbacks
+        {
+            SetHolidayOverride = delegate(HolidayOutfitKind? kind)
+            {
+                debugHolidayOverride = kind;
+                lastHolidayOutfitDate = "";
+                RefreshTodayHolidayOutfit(DateTime.Now);
+            },
+            PreviewFestivalGreeting = delegate(HolidayOutfitKind kind, bool altVariant)
+            {
+                StopDebugSimTimer();
+                HolidayManager.ReminderNotice n = HolidayManager.BuildFestivalGreeting(kind, altVariant);
+                if (n != null) ShowHolidayNoticeBubble(n, 16.0);
+            },
+            PreviewContextToast = delegate(AppContextKind ctx, AiToolKind ai, CodingEditorKind code, OfficeAppKind off, string label, bool syncProp)
+            {
+                StopDebugSimTimer();
+                if (syncProp) cat.SetDebugContext(ctx, ai, code, off);
+                ShowAppContextToast(ctx, ai, label, code, off);
+            },
+            PreviewSaveNudge = delegate(AppContextKind ctx, string label)
+            {
+                StopDebugSimTimer();
+                ShowDesignCadSaveNudge(ctx, label);
+            },
+            PreviewMeal = delegate(bool isDinner)
+            {
+                StopDebugSimTimer();
+                ShowMealReminder(isDinner, true);
+            },
+            PreviewBreak = delegate(bool drinkWater)
+            {
+                StopDebugSimTimer();
+                ShowBreakReminder(drinkWater, true);
+            },
+            PreviewHolidayEve = delegate(HolidayManager.HolidayEntry entry)
+            {
+                StopDebugSimTimer();
+                HolidayManager.ReminderNotice n = HolidayManager.BuildHolidayEveNotice(entry);
+                if (n != null) ShowHolidayNoticeBubble(n, 18.0);
+            },
+            PreviewWorkdayEve = delegate(HolidayManager.HolidayEntry entry, DateTime workday)
+            {
+                StopDebugSimTimer();
+                HolidayManager.ReminderNotice n = HolidayManager.BuildWorkdayEveNotice(entry, workday);
+                if (n != null) ShowHolidayNoticeBubble(n, 18.0);
+            },
+            SimulateUpdateBubble = delegate
+            {
+                StopDebugSimTimer();
+                SpeechBubbleWindow b = EnsureBubble();
+                b.ShowBubble(
+                    BubbleBadgeKind.Update, 0xE69219u,
+                    "发现新版本 v1.9.7 啦~（调试模拟）",
+                    "已从 Gitee 就绪，点「立即更新」体验原地进度条动画喵",
+                    22.0,
+                    "立即更新", StartSimulatedUpdateProgress,
+                    "稍后提醒", null, null, true);
+                PositionBubbleNearCat();
+            },
+            SimulateHotfixBubble = delegate
+            {
+                StopDebugSimTimer();
+                SpeechBubbleWindow b = EnsureBubble();
+                b.ShowBubble(
+                    BubbleBadgeKind.Hotfix, 0x16A34Au,
+                    "已在后台静默热更至 v1.9.6 (demo123)",
+                    "模拟演示：无需重下安装包，点任意按钮安全关闭不重启喵~",
+                    20.0,
+                    "立即生效", delegate { cat.CelebrateReminderAccepted(Now); },
+                    "下次再说", null, null, false);
+                PositionBubbleNearCat();
+            },
+            SetEmotionScenario = delegate(bool anger, bool sweat, bool pwd,
+                AppContextKind ctx, AiToolKind ai, CodingEditorKind code,
+                bool hp, bool spk, bool pop)
+            {
+                cat.SetDebugEmotions(anger, sweat, pwd);
+                cat.SetDebugContext(ctx, ai, code, OfficeAppKind.None, hp, spk, pop);
+            },
+            ClearAllOverrides = delegate
+            {
+                StopDebugSimTimer();
+                debugHolidayOverride = null;
+                lastHolidayOutfitDate = "";
+                cat.ClearDebugOverrides();
+                RefreshTodayHolidayOutfit(DateTime.Now);
+                if (bubbleWindow != null && bubbleWindow.IsVisible && !bubbleUpdateBusy)
+                    bubbleWindow.DismissNow(false);
+            }
+        };
+        DebugWindow dw = new DebugWindow(dcb);
+        debugWindow = dw;
+        dw.Closed += delegate { if (debugWindow == dw) debugWindow = null; };
+        Forms.Screen screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
+        Rect safe = SettingsSafeArea(screen, dw);
+        double w = dw.Width;
+        double h = Math.Min(dw.Height, safe.Height);
+        dw.Height = h;
+        double x = (settingsWindow != null && settingsWindow.IsVisible && Preferences.Finite(settingsWindow.Left))
+            ? (settingsWindow.Left - w - 10 >= safe.Left ? settingsWindow.Left - w - 10 : settingsWindow.Left + settingsWindow.ActualWidth + 10)
+            : (safe.Left + 24);
+        double y = safe.Top + Math.Max(0, (safe.Height - h) * 0.5);
+        dw.Left = Math.Max(safe.Left, Math.Min(safe.Right - w, x));
+        dw.Top = Math.Max(safe.Top, Math.Min(safe.Bottom - h, y));
+        dw.Show();
+        dw.Activate();
+    }
+    private void StartSimulatedUpdateProgress()
+    {
+        if (disposed) return;
+        StopDebugSimTimer();
+        SpeechBubbleWindow b = EnsureBubble();
+        int pct = 0;
+        b.ShowProgress(BubbleBadgeKind.Update, 0xE69219u, "正在更新至 v1.9.7（模拟）", 0, "正在连接 Gitee 更新源…");
+        PositionBubbleNearCat();
+        debugSimTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(95) };
+        debugSimTimer.Tick += delegate
+        {
+            if (disposed || bubbleWindow == null || !bubbleWindow.IsInProgress)
+            {
+                StopDebugSimTimer();
+                return;
+            }
+            pct = Math.Min(100, pct + 4);
+            string status = pct < 25 ? "正在从 Gitee 拉取更新包…"
+                : pct < 85 ? "正在高速下载更新包…"
+                : pct < 100 ? "正在校验数字完整性…"
+                : "模拟演示完成！即将自动关闭气泡~";
+            bubbleWindow.UpdateProgress(pct, status);
+            if (pct >= 100)
+            {
+                StopDebugSimTimer();
+                DispatcherTimer endDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1100) };
+                endDelay.Tick += delegate
+                {
+                    endDelay.Stop();
+                    if (!disposed && bubbleWindow != null && !bubbleUpdateBusy)
+                        bubbleWindow.DismissNow(false);
+                };
+                endDelay.Start();
+            }
+        };
+        debugSimTimer.Start();
+    }
     private void CleanUp()
     {
         disposed = true;
+        StopDebugSimTimer();
         if (renderSubscribed) { CompositionTarget.Rendering -= OnRendering; renderSubscribed = false; }
         watchdogTimer.Stop(); Save();
+        if (debugWindow != null)
+        {
+            DebugWindow dw = debugWindow;
+            debugWindow = null;
+            try { dw.Close(); } catch (Exception) { }
+        }
         if (whatsNewWindow != null)
         {
             WhatsNewWindow wn = whatsNewWindow;

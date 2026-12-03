@@ -209,8 +209,67 @@ internal sealed class CatScene : FrameworkElement
     private Point lastPadKey = new Point(214, 200);
     private double lastPadActivity = -10, lastModeSwitch = -10;
     private bool showingGamepad;
+    private bool debugForceAnger, debugForceSweat, debugForcePassword;
+    private bool debugContextActive;
+    private AppContextKind debugContextKind = AppContextKind.None;
+    private AiToolKind debugAiTool = AiToolKind.None;
+    private CodingEditorKind debugCodingEditor = CodingEditorKind.None;
+    private OfficeAppKind debugOfficeApp = OfficeAppKind.None;
+    private bool debugForceHeadphones, debugForceSpeaker, debugForcePopcorn;
 
-    private bool InPasswordMode { get { return PasswordModeEnabled && passwordFocused; } }
+    private bool InPasswordMode { get { return debugForcePassword || (PasswordModeEnabled && passwordFocused); } }
+
+    public void SetDebugContext(AppContextKind ctx, AiToolKind ai = AiToolKind.None,
+                                CodingEditorKind coding = CodingEditorKind.None,
+                                OfficeAppKind office = OfficeAppKind.None,
+                                bool headphones = false, bool speaker = false, bool popcorn = false)
+    {
+        debugContextActive = ctx != AppContextKind.None || headphones || speaker || popcorn;
+        debugContextKind = ctx;
+        debugAiTool = ai;
+        debugCodingEditor = coding;
+        debugOfficeApp = office;
+        debugForceHeadphones = headphones;
+        debugForceSpeaker = speaker;
+        debugForcePopcorn = popcorn;
+        previewKind = ContextPreviewKind.None;
+        idleAction = IdleAction.None;
+        microIdleActive = false;
+        InvalidateVisual();
+    }
+
+    public void SetDebugEmotions(bool forceAnger, bool forceSweat, bool forcePassword)
+    {
+        debugForceAnger = forceAnger;
+        debugForceSweat = forceSweat;
+        debugForcePassword = forcePassword;
+        if (forcePassword)
+        {
+            caps.Clear();
+            strikes.Clear();
+            highlights.Clear();
+            idleAction = IdleAction.None;
+        }
+        InvalidateVisual();
+    }
+
+    public void ClearDebugOverrides()
+    {
+        debugContextActive = false;
+        debugContextKind = AppContextKind.None;
+        debugAiTool = AiToolKind.None;
+        debugCodingEditor = CodingEditorKind.None;
+        debugOfficeApp = OfficeAppKind.None;
+        debugForceHeadphones = false;
+        debugForceSpeaker = false;
+        debugForcePopcorn = false;
+        debugForceAnger = false;
+        debugForceSweat = false;
+        debugForcePassword = false;
+        previewKind = ContextPreviewKind.None;
+        ClearReminderPose();
+        InvalidateVisual();
+    }
 
     public void ClearLabels() { caps.Clear(); InvalidateVisual(); }
 
@@ -686,8 +745,8 @@ internal sealed class CatScene : FrameworkElement
             fastCoolDelay += dt;
             if (fastCoolDelay > 0.75) fastDuration = Math.Max(0, fastDuration - dt * 1.8);
         }
-        double targetSweat = (fastDuration >= 1.6 && fastDuration < 4.5) ? 1.0 : 0.0;
-        double targetAnger = fastDuration >= 4.5 ? 1.0 : 0.0;
+        double targetSweat = debugForceSweat ? 1.0 : ((fastDuration >= 1.6 && fastDuration < 4.5) ? 1.0 : 0.0);
+        double targetAnger = debugForceAnger ? 1.0 : (fastDuration >= 4.5 ? 1.0 : 0.0);
         if (fastDuration >= 4.5 && !inBurstEpisode)
         {
             inBurstEpisode = true;
@@ -1266,7 +1325,29 @@ internal sealed class CatScene : FrameworkElement
 
         if (!suppress)
         {
-            if (activePreview && previewKind != ContextPreviewKind.RandomIdle && previewKind != ContextPreviewKind.Meal && previewKind != ContextPreviewKind.Hydrate)
+            if (debugContextActive)
+            {
+                wantHeadphones = debugForceHeadphones;
+                wantSpeaker = debugForceSpeaker;
+                wantPopcorn = debugForcePopcorn;
+                if (wantHeadphones || wantSpeaker) targetBeat = 0.65;
+                wantClaude = debugContextKind == AppContextKind.Claude;
+                wantWorkBuddy = debugContextKind == AppContextKind.WorkBuddy;
+                wantAi = debugContextKind == AppContextKind.AiAssistant;
+                wantCoding = debugContextKind == AppContextKind.Coding;
+                wantMeeting = debugContextKind == AppContextKind.Meeting;
+                wantGaming = debugContextKind == AppContextKind.Gaming;
+                wantDesign = debugContextKind == AppContextKind.CreativeDesign;
+                wantCad = debugContextKind == AppContextKind.EngineeringCad;
+                wantOffice = debugContextKind == AppContextKind.Office;
+                if (wantClaude || wantAi)
+                    activeAiTool = debugAiTool != AiToolKind.None ? debugAiTool : (wantClaude ? AiToolKind.Claude : AiToolKind.None);
+                if (wantCoding)
+                    activeCodingEditor = debugCodingEditor != CodingEditorKind.None ? debugCodingEditor : CodingEditorKind.VsCode;
+                if (wantOffice)
+                    activeOfficeApp = debugOfficeApp != OfficeAppKind.None ? debugOfficeApp : OfficeAppKind.Word;
+            }
+            else if (activePreview && previewKind != ContextPreviewKind.RandomIdle && previewKind != ContextPreviewKind.Meal && previewKind != ContextPreviewKind.Hydrate)
             {
                 if (previewKind == ContextPreviewKind.Headphones) { wantHeadphones = true; targetBeat = 0.72; }
                 else if (previewKind == ContextPreviewKind.Speaker) { wantSpeaker = true; targetBeat = 0.72; }

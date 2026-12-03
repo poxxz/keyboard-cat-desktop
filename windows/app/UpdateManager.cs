@@ -48,7 +48,7 @@ internal static class UpdateManager
             get
             {
                 if (!string.IsNullOrEmpty(RemoteCommitSha) && HasValidCommitSha(RemoteCommitSha))
-                    return LatestVersion + "+" + RemoteCommitSha;
+                    return LatestVersion + " (" + RemoteCommitSha + ")";
                 return LatestVersion;
             }
         }
@@ -81,7 +81,7 @@ internal static class UpdateManager
         get
         {
             string sha = CurrentCommitSha;
-            return HasValidCommitSha(sha) ? (CurrentVersionText + "+" + sha) : CurrentVersionText;
+            return HasValidCommitSha(sha) ? (CurrentVersionText + " (" + sha + ")") : CurrentVersionText;
         }
     }
 
@@ -155,17 +155,22 @@ internal static class UpdateManager
     internal static CheckResult CheckLatest()
     {
         Version current = GetCurrentVersion();
+        DebugLog.Write("UPD", "Checking updates: current=v" + CurrentDisplayVersion);
         CheckResult gitee = CheckGitee(current);
         if (string.IsNullOrEmpty(gitee.Error))
         {
+            DebugLog.Write("UPD", "Gitee ok: tag=" + gitee.TagName + " latest=" + gitee.LatestDisplayVersion + " hasUpdate=" + gitee.HasUpdate + " hotfix=" + gitee.IsHotfix);
             return gitee;
         }
+        DebugLog.Write("UPD", "Gitee failed: " + gitee.Error + " -> falling back to GitHub");
 
         CheckResult github = CheckGitHub(current);
         if (string.IsNullOrEmpty(github.Error))
         {
+            DebugLog.Write("UPD", "GitHub ok: tag=" + github.TagName + " latest=" + github.LatestDisplayVersion + " hasUpdate=" + github.HasUpdate + " hotfix=" + github.IsHotfix);
             return github;
         }
+        DebugLog.Write("UPD", "GitHub failed: " + github.Error);
 
         return new CheckResult
         {
@@ -262,7 +267,7 @@ internal static class UpdateManager
         res.LatestVersion = FormatVersion(latest);
 
         string body = MatchJsonString(json, "body") ?? "";
-        Match buildMatch = Regex.Match(body, @"<!--\s*build:[^\s+]+\+([0-9a-fA-F]{7})\s*-->");
+        Match buildMatch = Regex.Match(body, @"<!--\s*build:[^\s+(]+(?:\+|\s*\()([0-9a-fA-F]{7})\)?\s*-->");
         if (buildMatch.Success)
             res.RemoteCommitSha = buildMatch.Groups[1].Value.ToLowerInvariant();
         bool hotfixFlagged = Regex.IsMatch(body, @"<!--\s*hotfix\s*:\s*true\s*-->", RegexOptions.IgnoreCase);

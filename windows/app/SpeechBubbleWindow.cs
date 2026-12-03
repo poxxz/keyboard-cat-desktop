@@ -46,7 +46,7 @@ internal sealed class SpeechBubbleWindow : Window
     private readonly TextBlock primaryBtnText;
     private readonly Border secondaryBtn;
     private readonly TextBlock secondaryBtnText;
-    private readonly Polygon bottomPointer;
+    private readonly Grid bottomPointer;
     private readonly DispatcherTimer animTimer = new DispatcherTimer(DispatcherPriority.Render);
 
     private HwndSource hwndSource;
@@ -298,17 +298,38 @@ internal sealed class SpeechBubbleWindow : Window
         };
 
         cardHost.Children.Add(card);
+        Panel.SetZIndex(cardHost, 1);
         stack.Children.Add(cardHost);
 
-        bottomPointer = new Polygon
+        // Seamless organic rounded speech-bubble tail:
+        // Fill mask overlaps card's 1.3px bottom border to erase the seam completely,
+        // and the open stroke curve continues smoothly from the bottom border edge.
+        bottomPointer = new Grid
         {
-            Points = new PointCollection(new Point[] { new Point(0, 0), new Point(12, 0), new Point(6, 7) }),
-            Fill = CardBg,
-            Stroke = CardBorder,
-            StrokeThickness = 1.2,
+            Width = 24,
+            Height = 10,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, -1.5, 0, 0)
+            Margin = new Thickness(0, -2.3, 0, 0),
+            IsHitTestVisible = false
         };
+        Panel.SetZIndex(bottomPointer, 10);
+        bottomPointer.Children.Add(new Path
+        {
+            Data = Geometry.Parse("M 0,0 L 24,0 L 24,1.65 C 18.2,1.65 15.6,4.2 13.5,7.4 Q 12,9.5 10.5,7.4 C 8.4,4.2 5.8,1.65 0,1.65 Z"),
+            Fill = CardBg,
+            Stroke = null,
+            SnapsToDevicePixels = false
+        });
+        bottomPointer.Children.Add(new Path
+        {
+            Data = Geometry.Parse("M 0.5,1.65 C 5.8,1.65 8.4,4.2 10.5,7.4 Q 12,9.5 13.5,7.4 C 15.6,4.2 18.2,1.65 23.5,1.65"),
+            Fill = null,
+            Stroke = CardBorder,
+            StrokeThickness = 1.3,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            SnapsToDevicePixels = false
+        });
         stack.Children.Add(bottomPointer);
 
         outer.Children.Add(stack);

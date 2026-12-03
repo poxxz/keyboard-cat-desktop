@@ -69,6 +69,7 @@ internal sealed partial class SettingsWindow : Window
         public Action<int> SetBreakReminderMinutes;
         public Func<string> GetLiveContextStatus;
         public Action<ContextPreviewKind> TriggerContextPreview;
+        public Action OpenDebugConsole;
     }
 
     private sealed class SelectableCard
@@ -1436,14 +1437,30 @@ internal sealed partial class SettingsWindow : Window
 
         StackPanel about = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         StackPanel verLine = new StackPanel { Orientation = Orientation.Horizontal };
-        verLine.Children.Add(new TextBlock
+        TextBlock verText = new TextBlock
         {
             Text = "键盘小黑猫 v" + UpdateManager.CurrentDisplayVersion,
             FontSize = 12.5,
             FontWeight = FontWeights.Bold,
             Foreground = BrushOf(0x4B3B2B),
-            VerticalAlignment = VerticalAlignment.Center
-        });
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Brushes.Transparent
+        };
+        int verTapCount = 0;
+        DateTime verLastTapUtc = DateTime.MinValue;
+        verText.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            DateTime nowTap = DateTime.UtcNow;
+            if ((nowTap - verLastTapUtc).TotalSeconds > 2.2) verTapCount = 0;
+            verLastTapUtc = nowTap;
+            verTapCount++;
+            if (verTapCount >= 5)
+            {
+                verTapCount = 0;
+                if (cb.OpenDebugConsole != null) cb.OpenDebugConsole();
+            }
+        };
+        verLine.Children.Add(verText);
         verLine.Children.Add(new Border
         {
             Background = BrushOf(0xEDE4D1),

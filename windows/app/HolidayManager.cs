@@ -149,9 +149,19 @@ internal static class HolidayManager
         string key = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + kind.ToString();
         if (string.Equals(lastGreetKey, key, StringComparison.Ordinal)) return null;
 
+        bool altVariant = (kind == HolidayOutfitKind.SpringFestival && IsLunarDay(today.Date.AddDays(1), 1, 1))
+            || (kind == HolidayOutfitKind.Christmas && today.Month == 12 && today.Day == 24)
+            || (kind == HolidayOutfitKind.Valentines && (today.Month != 2 || today.Day != 14));
+        ReminderNotice n = BuildFestivalGreeting(kind, altVariant);
+        if (n != null) n.Key = key;
+        return n;
+    }
+
+    internal static ReminderNotice BuildFestivalGreeting(HolidayOutfitKind kind, bool altVariant)
+    {
+        if (kind == HolidayOutfitKind.None) return null;
         ReminderNotice n = new ReminderNotice
         {
-            Key = key,
             Badge = BubbleBadgeKind.HolidayGreet,
             AccentRgb = 0xD93829u
         };
@@ -159,8 +169,7 @@ internal static class HolidayManager
         switch (kind)
         {
             case HolidayOutfitKind.SpringFestival:
-                bool isEve = IsLunarDay(today.Date.AddDays(1), 1, 1);
-                n.Title = isEve ? "除夕快乐！小猫换上醒狮红围巾陪你守岁啦~" : "新春快乐！小猫戴着醒狮帽来给你拜年啦~";
+                n.Title = altVariant ? "除夕快乐！小猫换上醒狮红围巾陪你守岁啦~" : "新春快乐！小猫戴着醒狮帽来给你拜年啦~";
                 n.Subtitle = "祝你新岁平安喜乐、代码无 Bug、财源滚滚喵！";
                 n.ButtonText = "新年快乐！";
                 n.AccentRgb = 0xD93829u;
@@ -178,8 +187,7 @@ internal static class HolidayManager
                 n.AccentRgb = 0x7E49B8u;
                 break;
             case HolidayOutfitKind.Christmas:
-                bool isXmasEve = today.Month == 12 && today.Day == 24;
-                n.Title = isXmasEve ? "平安夜快乐！小猫挂好铃铛陪你等雪啦~" : "圣诞快乐！叮叮当，圣诞小猫来送祝福啦~";
+                n.Title = altVariant ? "平安夜快乐！小猫挂好铃铛陪你等雪啦~" : "圣诞快乐！叮叮当，圣诞小猫来送祝福啦~";
                 n.Subtitle = "愿你的冬天温暖又闪亮，想要的礼物都如愿喵！";
                 n.ButtonText = "圣诞快乐！";
                 n.AccentRgb = 0xCC3636u;
@@ -197,8 +205,7 @@ internal static class HolidayManager
                 n.AccentRgb = 0x2F8A4Cu;
                 break;
             case HolidayOutfitKind.Valentines:
-                bool isQixi = today.Month != 2 || today.Day != 14;
-                n.Title = isQixi ? "七夕快乐！小猫捧着小红玫瑰来比心啦~" : "情人节快乐！小猫把小红玫瑰送给你喵~";
+                n.Title = altVariant ? "七夕快乐！小猫捧着小红玫瑰来比心啦~" : "情人节快乐！小猫把小红玫瑰送给你喵~";
                 n.Subtitle = "愿你每天都被温柔与偏爱包围，甜甜蜜蜜每一天！";
                 n.ButtonText = "收下玫瑰~";
                 n.AccentRgb = 0xE04E78u;
@@ -215,6 +222,63 @@ internal static class HolidayManager
         return n;
     }
 
+    internal static List<HolidayEntry> GetAllKnownHolidayEntries()
+    {
+        List<HolidayEntry> all = new List<HolidayEntry>();
+        int[] years = new int[] { 2025, 2026, 2027 };
+        for (int i = 0; i < years.Length; ++i)
+            all.AddRange(GetEntriesForYear(years[i]));
+        return all;
+    }
+
+    internal static ReminderNotice BuildHolidayEveNotice(HolidayEntry h)
+    {
+        if (h == null) return null;
+        string span = h.StartDate == h.EndDate
+            ? FormatMonthDay(h.StartDate)
+            : FormatMonthDay(h.StartDate) + " ~ " + FormatMonthDay(h.EndDate);
+        string title = "明天起" + h.Name + "放假：" + span + "（共 " + h.Days + " 天）";
+        string sub;
+        if (h.Workdays.Count > 0)
+        {
+            StringBuilder sb = new StringBuilder("调休上班：");
+            for (int w = 0; w < h.Workdays.Count; ++w)
+            {
+                if (w > 0) sb.Append("、");
+                sb.Append(FormatMonthDay(h.Workdays[w]));
+                sb.Append("（").Append(ChineseWeekday(h.Workdays[w].DayOfWeek)).Append("）");
+            }
+            sub = sb.ToString();
+        }
+        else
+        {
+            sub = "本次放假无需调休，安心计划假期喵~";
+        }
+        return new ReminderNotice
+        {
+            Key = h.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + h.Name,
+            Title = title,
+            Subtitle = sub,
+            ButtonText = "知道啦喵~",
+            Badge = BubbleBadgeKind.HolidayRest,
+            AccentRgb = 0xD63E34u
+        };
+    }
+
+    internal static ReminderNotice BuildWorkdayEveNotice(HolidayEntry h, DateTime workday)
+    {
+        if (h == null) return null;
+        return new ReminderNotice
+        {
+            Key = workday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Title = "明天（" + ChineseWeekday(workday.DayOfWeek) + "）为" + h.Name + "调休上班日",
+            Subtitle = "别忘了定好闹钟、早点休息，明天继续陪你喵~",
+            ButtonText = "定好啦",
+            Badge = BubbleBadgeKind.HolidayWork,
+            AccentRgb = 0x2563EBu
+        };
+    }
+
     // --- Day-before-holiday reminder (shows holiday span + makeup workdays) ---
     public static ReminderNotice CheckHolidayEveReminder(DateTime nowLocal, string lastHolidayKey)
     {
@@ -227,37 +291,7 @@ internal static class HolidayManager
 
             string key = h.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + h.Name;
             if (string.Equals(lastHolidayKey, key, StringComparison.Ordinal)) return null;
-
-            string span = h.StartDate == h.EndDate
-                ? FormatMonthDay(h.StartDate)
-                : FormatMonthDay(h.StartDate) + " ~ " + FormatMonthDay(h.EndDate);
-            string title = "明天起" + h.Name + "放假：" + span + "（共 " + h.Days + " 天）";
-            string sub;
-            if (h.Workdays.Count > 0)
-            {
-                StringBuilder sb = new StringBuilder("调休上班：");
-                for (int w = 0; w < h.Workdays.Count; ++w)
-                {
-                    if (w > 0) sb.Append("、");
-                    sb.Append(FormatMonthDay(h.Workdays[w]));
-                    sb.Append("（").Append(ChineseWeekday(h.Workdays[w].DayOfWeek)).Append("）");
-                }
-                sub = sb.ToString();
-            }
-            else
-            {
-                sub = "本次放假无需调休，安心计划假期喵~";
-            }
-
-            return new ReminderNotice
-            {
-                Key = key,
-                Title = title,
-                Subtitle = sub,
-                ButtonText = "知道啦喵~",
-                Badge = BubbleBadgeKind.HolidayRest,
-                AccentRgb = 0xD63E34u
-            };
+            return BuildHolidayEveNotice(h);
         }
         return null;
     }
@@ -268,7 +302,6 @@ internal static class HolidayManager
         if (nowLocal.Hour < 17 || (nowLocal.Hour == 17 && nowLocal.Minute < 30)) return null;
         DateTime tomorrow = nowLocal.Date.AddDays(1);
         List<HolidayEntry> list = GetEntriesForYear(tomorrow.Year);
-        // Also check previous/next year in case Dec 31 or Jan 1 crosses year boundary
         List<HolidayEntry> combined = new List<HolidayEntry>(list);
         if (tomorrow.Month == 12) combined.AddRange(GetEntriesForYear(tomorrow.Year + 1));
         else if (tomorrow.Month == 1) combined.AddRange(GetEntriesForYear(tomorrow.Year - 1));
@@ -281,16 +314,7 @@ internal static class HolidayManager
                 if (h.Workdays[w].Date != tomorrow) continue;
                 string key = tomorrow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 if (string.Equals(lastWorkdayKey, key, StringComparison.Ordinal)) return null;
-
-                return new ReminderNotice
-                {
-                    Key = key,
-                    Title = "明天（" + ChineseWeekday(tomorrow.DayOfWeek) + "）为" + h.Name + "调休上班日",
-                    Subtitle = "别忘了定好闹钟、早点休息，明天继续陪你喵~",
-                    ButtonText = "定好啦",
-                    Badge = BubbleBadgeKind.HolidayWork,
-                    AccentRgb = 0x2563EBu
-                };
+                return BuildWorkdayEveNotice(h, tomorrow);
             }
         }
         return null;
