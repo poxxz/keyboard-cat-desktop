@@ -1997,6 +1997,7 @@
         function strike(vk, t) {
           var key = findKey(vk);
           if (!key) return;
+          exitScene();
           var target = [key.center[0], key.center[1] + FORWARD];
           S.lastKey = t; S.strikes[vk] = t;
           if (target[0] < 218 || (vk === 32 && S.rightAt > S.leftAt)) { S.leftAt = t; S.leftKey = target; }
@@ -2411,9 +2412,11 @@
         document.addEventListener("keydown", function (e) {
           if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
           var vk = null;
-          if (e.key === " ") {
+          if (e.key === " " || e.key === "Spacebar") {
             var tg = e.target;
-            if (tg && (tg.tagName === "BUTTON" || tg.tagName === "A")) return;
+            if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.tagName === "SELECT" || tg.isContentEditable)) return;
+            /* 空格和其它键一样触发敲键：阻止页面滚动，也阻止焦点按钮在 keyup 时被空格误触发 */
+            e.preventDefault();
             vk = 32;
           } else if (e.key === "Enter") vk = 13;
           else if (e.key === "Backspace") vk = 8;
@@ -2432,6 +2435,7 @@
           btn.addEventListener("click", function () {
             var k = btn.getAttribute("data-press");
             strike(k === "space" ? 32 : k.toUpperCase().charCodeAt(0), curT);
+            btn.blur(); /* 点完不保留焦点，免得后续空格被按钮吃掉 */
             if (REDUCED) { drawStatic(); window.setTimeout(drawStatic, 650); }
           });
         });
@@ -2441,15 +2445,27 @@
           S.petRubHold = 0.48;
           S.lastPet = curT;
           say("你摸了摸它的头");
+          petBtn.blur();
           if (REDUCED) { S.happy = 1; drawStatic(); }
         });
         var sceneNames = { idle: "待机", music: "听歌", video: "看视频", ai: "AI 工具", design: "做设计", cad: "工程 CAD", code: "写代码" };
+        /* 专属场景下开始打字：先退出专属场景回到默认（同步按钮状态与播报），再由 strike 执行这次敲键；
+           摸头等不经 strike 的互动不走这里，专属状态下行为不变 */
+        function exitScene() {
+          if (S.scene === "idle") return;
+          S.scene = "idle";
+          setAll("[data-scene]", function (b) {
+            b.setAttribute("aria-pressed", b.getAttribute("data-scene") === "idle" ? "true" : "false");
+          });
+          say("场景：" + sceneNames[S.scene]);
+        }
         setAll("[data-scene]", function (btn) {
           btn.addEventListener("click", function () {
             setAll("[data-scene]", function (b) { b.setAttribute("aria-pressed", "false"); });
             btn.setAttribute("aria-pressed", "true");
             S.scene = btn.getAttribute("data-scene");
             say("场景：" + sceneNames[S.scene]);
+            btn.blur();
             if (REDUCED) drawStatic();
           });
         });
@@ -2459,6 +2475,7 @@
             btn.setAttribute("aria-pressed", "true");
             applyStyle(btn.getAttribute("data-cat"));
             currentAlt = STYLES[styleKey].altEye || null;
+            btn.blur();
             if (REDUCED) drawStatic();
           });
         });
