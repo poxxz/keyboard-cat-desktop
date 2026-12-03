@@ -585,16 +585,6 @@
         text-anchor: middle;
         dominant-baseline: central;
       }
-      .mote-label {
-        fill: #728EE2;
-        font-family: Consolas, "Segoe UI", monospace;
-        font-weight: 700;
-        text-anchor: middle;
-        dominant-baseline: central;
-        stroke: rgba(255, 253, 248, 0.7);
-        stroke-width: 2.2;
-        paint-order: stroke;
-      }
       .visually-hidden {
         position: absolute;
         inline-size: 1px;
@@ -614,6 +604,65 @@
       }
       @media (max-width: 860px) {
         .play-grid { grid-template-columns: 1fr; gap: 28px; }
+      }
+
+      /* ============ 移动端折叠吸顶窗 ============
+         窄屏下舞台滚离视口时，同一个舞台节点搬进这个小窗：卡片规范与全站一致
+         （奶油底 var(--bg) 不透明、圆角 20px、边框、三层阴影 token）。
+         top 由 JS 按顶栏实测高度写入，恒在顶栏下方 8px，不与导航重叠。 */
+      .stage-dock {
+        position: fixed;
+        inset-inline: 20px;
+        top: 72px;
+        z-index: 40;
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+      }
+      .stage-dock-inner { padding: 10px 12px; }
+      .stage-dock.on { visibility: visible; }
+      /* 场景等比缩小：SVG 按高度定尺寸，宽度随比例居中 */
+      .stage-dock .stage-svg {
+        inline-size: auto;
+        block-size: 104px;
+        margin-inline: auto;
+      }
+      /* 折叠窗内的状态播报行：只留一行，超长省略，与舞台的播报文本实时同步 */
+      .dock-status {
+        margin-block-start: 4px;
+        font-size: var(--fs-caption);
+        line-height: 1.4;
+        color: var(--text-secondary);
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* 舞台原位等高占位：保持文档高度与滚动位置不变，只留一行提示 */
+      .stage-slot {
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding-inline: 16px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .stage-dock {
+          transition-property: height, visibility;
+          transition-duration: 200ms, 0s;
+          transition-timing-function: ease-out, linear;
+          transition-delay: 0s, 200ms;
+        }
+        .stage-dock.on { transition-delay: 0s, 0s; }
+      }
+      @media (max-width: 420px) {
+        .stage-dock { inset-inline: 16px; }
+      }
+      @media (min-width: 861px) {
+        .stage-dock { display: none; }
       }
 
       /* ============ 常见问题（折叠条） ============ */
@@ -719,6 +768,13 @@
         </nav>
       </div>
     </header>
+
+    <!-- 移动端折叠吸顶窗：窄屏滚动时舞台节点搬进这里（桌面端永不启用） -->
+    <div class="stage-dock" id="stage-dock" aria-hidden="true">
+      <div class="stage-dock-inner" id="stage-dock-inner">
+        <p class="dock-status" id="dock-status" aria-hidden="true"></p>
+      </div>
+    </div>
 
     <main id="main">
       <!-- Hero -->
@@ -828,6 +884,10 @@
                     <radialGradient id="auraGrad">
                       <stop offset="0" stop-color="#E48660" stop-opacity="0.55"/>
                       <stop offset="1" stop-color="#E48660" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="vscodeAuraGrad">
+                      <stop offset="0" stop-color="#007ACC" stop-opacity="0.58"/>
+                      <stop offset="1" stop-color="#007ACC" stop-opacity="0"/>
                     </radialGradient>
                     <linearGradient id="beretGrad" x1="0.22" y1="0.1" x2="0.84" y2="0.95">
                       <stop offset="0" stop-color="#DE6C60"/>
@@ -1102,6 +1162,28 @@
                           <circle id="ai-dot-1" cx="49.2" cy="-19.7" r="1.8" fill="#D97757"/>
                           <circle id="ai-dot-2" cx="54.4" cy="-21.9" r="1.8" fill="#D97757"/>
                         </g>
+                        <g id="prop-code" opacity="0">
+                          <g opacity="0.88">
+                            <ellipse cx="-19.2" cy="-15.5" rx="14" ry="13.2" fill="rgba(255,250,238,0.2)" stroke="#7A5C40" stroke-width="1.45"/>
+                            <ellipse cx="19.2" cy="-15.5" rx="14" ry="13.2" fill="rgba(255,250,238,0.2)" stroke="#7A5C40" stroke-width="1.45"/>
+                            <path d="M -5.2,-15.8 L 5.2,-15.8" stroke="#7A5C40" stroke-width="1.45"/>
+                            <path d="M -25.5,-21 L -21.5,-23.5 M 13,-21 L 17,-23.5" stroke="rgba(255,255,255,0.75)" stroke-width="1.15" stroke-linecap="round"/>
+                          </g>
+                          <g id="code-badge-pos">
+                            <g id="code-badge-scale">
+                              <g id="code-badge-rot">
+                                <circle cx="0" cy="0" r="19" fill="url(#vscodeAuraGrad)"/>
+                                <circle cx="0" cy="0" r="12.2" fill="#F6FAFF" stroke="#007ACC" stroke-opacity="0.647" stroke-width="1.1"/>
+                                <path d="M -6.6,-3.2 L -4.8,-4.6 L 5.6,4.0 L 3.0,7.2 Z" fill="#0065A9"/>
+                                <path d="M -6.6,3.2 L 3.0,-7.2 L 5.6,-4.0 L -4.8,4.6 Z" fill="#007ACC"/>
+                                <path d="M 2.6,-7.4 L 6.4,-5.6 L 6.4,5.6 L 2.6,7.4 Z" fill="#1F9CF0"/>
+                              </g>
+                            </g>
+                          </g>
+                          <circle id="code-dot-0" cx="44" cy="-17.5" r="1.8" fill="#007ACC"/>
+                          <circle id="code-dot-1" cx="49.2" cy="-19.7" r="1.8" fill="#007ACC"/>
+                          <circle id="code-dot-2" cx="54.4" cy="-21.9" r="1.8" fill="#007ACC"/>
+                        </g>
                         <g id="prop-beret" opacity="0">
                           <path d="M 3,-70 C 4,-77 9,-81 13,-78 C 11,-75 8,-73 7,-69 Z" fill="url(#beretGrad)" stroke="#6A2A2A" stroke-width="1.25"/>
                           <path d="M -28,-44 C -36,-54 -22,-69 4,-71 C 28,-73 42,-61 36,-49 C 31,-41 18,-41 2,-41 C -14,-41 -23,-40 -28,-44 Z" fill="url(#beretGrad)" stroke="#6A2A2A" stroke-width="1.25"/>
@@ -1122,10 +1204,6 @@
                     <g id="pop-carry" opacity="0"></g>
                     <ellipse id="crumb-1" rx="2.1" ry="2" fill="url(#kernelButterGrad)" opacity="0"/>
                     <ellipse id="crumb-2" rx="1.8" ry="1.8" fill="url(#kernelLightGrad)" opacity="0"/>
-                  </g>
-                  <g id="motes" opacity="0">
-                    <text id="mote-1" class="mote-label" font-size="11.5" x="126" y="176">{ }</text>
-                    <text id="mote-2" class="mote-label" font-size="10.5" x="304" y="176">&lt;/&gt;</text>
                   </g>
                   <g id="particles"></g>
                   <g id="caps"></g>
@@ -2231,16 +2309,15 @@
             c2.setAttribute("cx", fmt(224 + mp * 10)); c2.setAttribute("cy", fmt(106 + mp * 9));
             c1.setAttribute("opacity", fmt(crumbOp)); c2.setAttribute("opacity", fmt(crumbOp));
           } else { $("crumb-1").setAttribute("opacity", 0); $("crumb-2").setAttribute("opacity", 0); }
-          var motes = $("motes");
-          motes.setAttribute("opacity", fmt(S.amt.code));
+          var code = $("prop-code");
+          code.setAttribute("opacity", fmt(S.amt.code));
           if (S.amt.code > 0.02) {
-            [[$("mote-1"), 0, 126], [$("mote-2"), 0.52, 304]].forEach(function (md) {
-              var p = (t * 0.34 + md[1]) % 1;
-              var a = Smooth(p / 0.18) * (1 - Smooth((p - 0.74) / 0.26));
-              md[0].setAttribute("opacity", fmt(Math.max(0, a)));
-              md[0].setAttribute("x", fmt(md[2] + Math.sin(p * Math.PI * 2) * 4));
-              md[0].setAttribute("y", fmt(176 - p * 36));
-            });
+            $("code-badge-pos").setAttribute("transform", "translate(50," + fmt(-35 + Math.sin(t * 2.6) * 2.2) + ")");
+            $("code-badge-scale").setAttribute("transform", "scale(" + fmt(0.95 + 0.06 * Math.sin(t * 3.2)) + ")");
+            $("code-badge-rot").setAttribute("transform", "rotate(" + fmt(Math.sin(t * 2.0) * 4.5) + ")");
+            for (var ci2 = 0; ci2 < 3; ci2++) {
+              $("code-dot-" + ci2).setAttribute("opacity", fmt((0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 4.8 - ci2 * 1.1))) * 0.85));
+            }
           }
           /* 键帽点亮（DeskArt 高亮：1 − Smooth(age/0.43)） */
           for (var vk in S.strikes) {
@@ -2395,6 +2472,101 @@
             if (panel) panel.classList.toggle("open", !open);
           });
         });
+
+        /* ---- 移动端折叠吸顶：窄屏下舞台开始离开视口时，把同一个舞台节点收进顶栏下方的小窗，
+                原位置留等高占位（文档高度与滚动位置不变）；滚回互动区顶部或滚出互动区自动恢复。
+                桌面端（>860px，与单列断点一致）不启用。 ---- */
+        var dockEl = $("stage-dock"), dockInner = $("stage-dock-inner");
+        var headerEl = document.querySelector(".site-header");
+        var playSide = document.querySelector(".play-side");
+        var frameEl = stageWrap.parentNode;
+        var slotEl = document.createElement("div");
+        slotEl.className = "stage-slot";
+        slotEl.setAttribute("aria-hidden", "true");
+        var slotCap = document.createElement("span");
+        slotCap.className = "caption secondary";
+        slotCap.textContent = "小猫在顶部小窗里，滚回这里恢复大舞台";
+        slotEl.appendChild(slotCap);
+        var dockState = "off", dockTimer = 0;
+        var mobileMQ = window.matchMedia("(max-width: 860px)");
+        /* 折叠窗里保留一行状态播报：与舞台内的播报文本（say() 写入）实时同步 */
+        var dockStatusEl = $("dock-status");
+        function syncDockStatus() { dockStatusEl.textContent = statusEl.textContent; }
+        if (window.MutationObserver) {
+          new MutationObserver(syncDockStatus).observe(statusEl, { childList: true, characterData: true, subtree: true });
+        }
+        syncDockStatus();
+        function dockTargetH() { return dockInner.offsetHeight + 2; } /* +2：小窗上下边框 */
+        function dockOn() {
+          if (dockState !== "off") return;
+          window.clearTimeout(dockTimer);
+          slotEl.style.height = stageWrap.offsetHeight + "px";
+          frameEl.insertBefore(slotEl, stageWrap);
+          dockInner.insertBefore(stageWrap, dockStatusEl); /* 舞台在上、状态行在下 */
+          dockEl.style.top = (headerEl.getBoundingClientRect().bottom + 8) + "px";
+          dockEl.removeAttribute("aria-hidden");
+          dockState = "on";
+          if (REDUCED) {
+            dockEl.classList.add("on");
+            dockEl.style.height = "auto";
+            return;
+          }
+          dockEl.style.height = "0px";
+          dockEl.classList.add("on");
+          void dockEl.offsetHeight; /* 先落一帧 0 高，再过渡到目标高度 */
+          dockEl.style.height = dockTargetH() + "px";
+          dockTimer = window.setTimeout(function () {
+            if (dockState === "on") dockEl.style.height = "auto";
+          }, 230);
+        }
+        function dockOff(instant) {
+          if (dockState !== "on") return;
+          window.clearTimeout(dockTimer);
+          dockState = "closing";
+          var finish = function () {
+            frameEl.insertBefore(stageWrap, slotEl);
+            if (slotEl.parentNode) slotEl.parentNode.removeChild(slotEl);
+            dockEl.classList.remove("on");
+            dockEl.style.height = "0px";
+            dockEl.setAttribute("aria-hidden", "true");
+            dockState = "off";
+          };
+          if (instant || REDUCED) { finish(); return; }
+          dockEl.style.height = dockTargetH() + "px";
+          void dockEl.offsetHeight;
+          dockEl.style.height = "0px";
+          dockTimer = window.setTimeout(finish, 210);
+        }
+        function dockEval() {
+          if (!mobileMQ.matches) { dockOff(true); return; }
+          var anchor = dockState === "on" ? slotEl : stageWrap;
+          var r = anchor.getBoundingClientRect();
+          var hb = headerEl.getBoundingClientRect().bottom;
+          var sideB = playSide.getBoundingClientRect().bottom;
+          var dockH = dockState === "on" ? dockEl.offsetHeight : 150;
+          var pastEnd = sideB <= hb + dockH + 32; /* 已滚过互动区：小窗不再跟随 */
+          if (dockState === "off") {
+            if (!pastEnd && r.top < hb - r.height * 0.35) dockOn();
+          } else if (dockState === "on") {
+            dockEl.style.top = (hb + 8) + "px"; /* 顶栏高度变化（导航换行）时跟着让位 */
+            if (pastEnd || r.top > hb - r.height * 0.15) dockOff(false);
+          }
+        }
+        var dockTicking = false;
+        window.addEventListener("scroll", function () {
+          if (dockTicking) return;
+          dockTicking = true;
+          window.requestAnimationFrame(function () { dockTicking = false; dockEval(); });
+        }, { passive: true });
+        window.addEventListener("resize", function () {
+          if (dockState === "on") {
+            /* 占位高度按舞台框当前宽度重算（框内宽 − 内边距 24 − 边框 2，SVG 高 = 宽 × 2/3） */
+            slotEl.style.height = Math.round((frameEl.clientWidth - 26) * 2 / 3) + "px";
+          }
+          dockEval();
+        });
+        if (mobileMQ.addEventListener) mobileMQ.addEventListener("change", dockEval);
+        dockEval();
 
         /* ---- 启动 ---- */
         applyStyle("wednesday");
