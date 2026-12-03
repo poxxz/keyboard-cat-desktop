@@ -2,7 +2,7 @@
 
 一只住在桌面上的小猫：你打字它跟着敲键盘，你点鼠标它跟着点，接上手柄它抱着手柄玩；你听歌、看视频、开会、写代码、赶图，它还会看懂你在干嘛，换上对应的小道具陪你。默认猫咪是金眼黑猫「星期三」。
 
-本仓库 fork 自 [liangcyprus855-ship-it/keyboard-cat-desktop](https://github.com/liangcyprus855-ship-it/keyboard-cat-desktop)，现已独立发展和发布：新增的猫咪样式、手柄模式、皮肤工坊、场景互动和国内下载通道都在这里，上游没有这些内容。当前版本 **v1.9.3**，完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+本仓库 fork 自 [liangcyprus855-ship-it/keyboard-cat-desktop](https://github.com/liangcyprus855-ship-it/keyboard-cat-desktop)，现已独立发展和发布：新增的猫咪样式、手柄模式、皮肤工坊、场景互动和国内下载通道都在这里，上游没有这些内容。当前版本 **v1.9.5**，完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 下载
 
