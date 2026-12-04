@@ -176,7 +176,7 @@ internal sealed partial class SettingsWindow : Window
     private Slider scaleSlider;
     private TextBox scaleValueBox;
     private CreamToggle passwordToggle, labelsToggle, startupToggle, autoCheckToggle, autoHideFullscreenToggle, onTopToggle, clickThroughToggle;
-    private TextBlock hideBtnText, dailyStatsText;
+    private TextBlock hideBtnText, sideHideBtnText, dailyStatsText;
     private Ellipse updateNavDot;
     private TextBlock updateStatusText;
     private Border updateBtn;
@@ -615,6 +615,11 @@ internal sealed partial class SettingsWindow : Window
         };
         foot.Children.Add(statsPill);
         foot.Children.Add(MakeSideButton("回到右下角", false, delegate { if (cb.DockToCorner != null) cb.DockToCorner(); }));
+        foot.Children.Add(MakeSideButton("隐藏小猫", false, delegate
+        {
+            if (cb.TogglePetVisible != null) cb.TogglePetVisible();
+            SyncFromState();
+        }, out sideHideBtnText));
         foot.Children.Add(MakeSideButton("退出小猫", true, delegate { if (cb.ExitApp != null) cb.ExitApp(); }));
         footWrap.Child = foot;
         DockPanel.SetDock(footWrap, Dock.Bottom);
@@ -632,6 +637,20 @@ internal sealed partial class SettingsWindow : Window
 
     private Border MakeSideButton(string text, bool quiet, Action click)
     {
+        TextBlock ignored;
+        return MakeSideButton(text, quiet, click, out ignored);
+    }
+
+    private Border MakeSideButton(string text, bool quiet, Action click, out TextBlock label)
+    {
+        label = new TextBlock
+        {
+            Text = text,
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = quiet ? BrushOf(0x8B6958) : BrushOf(0x5C4D3E),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
         Border b = new Border
         {
             CornerRadius = new CornerRadius(8),
@@ -641,14 +660,7 @@ internal sealed partial class SettingsWindow : Window
             BorderBrush = quiet ? Brushes.Transparent : BrushOf(0xE2D9C6),
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
-            Child = new TextBlock
-            {
-                Text = text,
-                FontSize = 11.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = quiet ? BrushOf(0x8B6958) : BrushOf(0x5C4D3E),
-                HorizontalAlignment = HorizontalAlignment.Center
-            }
+            Child = label
         };
         b.MouseEnter += delegate { b.Background = quiet ? BrushOf(0xEBE2D1) : BrushOf(0xFFF5DB); };
         b.MouseLeave += delegate { b.Background = quiet ? Brushes.Transparent : BrushOf(0xFFFDF6); };
@@ -1778,8 +1790,12 @@ internal sealed partial class SettingsWindow : Window
                 UpdateDailyStats(st.Key, st.Value);
             }
             startupToggle.SetValue(StartupManager.IsEnabled());
-            if (cb.GetPetVisible != null && hideBtnText != null)
-                hideBtnText.Text = cb.GetPetVisible() ? "暂时隐藏小猫" : "显示小猫";
+            if (cb.GetPetVisible != null)
+            {
+                bool vis = cb.GetPetVisible();
+                if (hideBtnText != null) hideBtnText.Text = vis ? "暂时隐藏小猫" : "显示小猫";
+                if (sideHideBtnText != null) sideHideBtnText.Text = vis ? "隐藏小猫" : "显示小猫";
+            }
             SyncContextTabFromState();
         }
         finally
