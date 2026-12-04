@@ -515,6 +515,94 @@ public static partial class CatArt
         return new Point(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
     }
 
+    // Shared frozen geometries for 3/4 arched-back stretch markings (zero per-frame geometry parsing).
+    private static readonly Geometry StretchBackStripe1 = Shape("M 183,152 Q 204,158 214,178");
+    private static readonly Geometry StretchBackStripe2 = Shape("M 203,122 Q 226,130 235,154");
+    private static readonly Geometry StretchBackStripe3 = Shape("M 224,96 Q 248,106 257,134");
+    private static readonly Geometry StretchBackStripe4 = Shape("M 245,80 Q 266,92 271,116");
+    private static readonly Geometry StretchHindStripe1 = Shape("M 239,174 Q 254,178 263,184");
+    private static readonly Geometry StretchHindStripe2 = Shape("M 238,198 Q 252,202 260,206");
+
+    internal static void DrawStretchTabbyMarkings(DrawingContext dc, Geometry stretchBody, Pen spineWide, Pen spineThin, Brush creamBrush, double stretch)
+    {
+        double alpha = Smooth(Limit((stretch - 0.14) / 0.36, 0, 1));
+        if (alpha <= 0.01) return;
+        dc.PushClip(stretchBody);
+        dc.PushOpacity(alpha);
+        dc.DrawGeometry(null, spineThin, StretchBackStripe1);
+        dc.DrawGeometry(null, spineWide, StretchBackStripe2);
+        dc.DrawGeometry(null, spineWide, StretchBackStripe3);
+        dc.DrawGeometry(null, spineThin, StretchBackStripe4);
+        dc.DrawGeometry(null, spineThin, StretchHindStripe1);
+        dc.DrawGeometry(null, spineThin, StretchHindStripe2);
+        if (creamBrush != null)
+        {
+            dc.PushTransform(new RotateTransform(-18, 196, 198));
+            dc.DrawEllipse(creamBrush, null, new Point(196, 198), 26, 12);
+            dc.Pop();
+        }
+        dc.Pop();
+        dc.Pop();
+    }
+
+    internal static void DrawStretchCalicoMarkings(DrawingContext dc, Geometry stretchBody, Brush warmPatch, Brush darkPatch, double stretch)
+    {
+        double alpha = Smooth(Limit((stretch - 0.10) / 0.35, 0, 1));
+        if (alpha <= 0.01) return;
+        dc.PushClip(stretchBody);
+        dc.PushOpacity(alpha);
+        if (warmPatch != null)
+        {
+            dc.DrawEllipse(warmPatch, null, new Point(244, 108), 26, 22);
+            dc.DrawEllipse(warmPatch, null, new Point(256, 174), 17, 22);
+        }
+        if (darkPatch != null)
+        {
+            dc.DrawEllipse(darkPatch, null, new Point(214, 146), 23, 18);
+            dc.DrawEllipse(darkPatch, null, new Point(248, 212), 15, 13);
+        }
+        dc.Pop();
+        dc.Pop();
+    }
+
+    internal static void DrawStretchSiameseMarkings(DrawingContext dc, Geometry stretchBody, Brush backWash, Brush darkPaw, double stretch)
+    {
+        double alpha = Smooth(Limit((stretch - 0.12) / 0.36, 0, 1));
+        if (alpha <= 0.01) return;
+        dc.PushClip(stretchBody);
+        dc.PushOpacity(alpha);
+        if (backWash != null) dc.DrawEllipse(backWash, null, new Point(246, 106), 34, 26);
+        if (darkPaw != null) dc.DrawEllipse(darkPaw, null, new Point(248, 226), 16, 14);
+        dc.Pop();
+        dc.Pop();
+    }
+
+    internal static void DrawStretchTailBands(DrawingContext dc, Geometry stretchTail, Brush bandBrush, Brush tipBrush, double wave, double tip, double stretch, double quiver)
+    {
+        double s = Smooth(Limit(stretch, 0, 1));
+        double q = quiver * s;
+        dc.PushClip(stretchTail);
+        // Smoothly interpolate ring centers from sitting tail to raised stretch tail so rings never jump or vanish.
+        Point p1 = LerpPt(275, 208 + wave * 0.7, 272, 86 + q + wave * 0.6, s);
+        Point p2 = LerpPt(289.5, 203 + wave * 1.7, 284, 70 + q + wave * 1.4, s);
+        Point p3 = LerpPt(304, 183 + wave * 2.5, 297, 56 + q + tip * 2.4, s);
+        Point p4 = LerpPt(322, 174 + tip * 5.0, 310, 50 + q + tip * 3.6, s);
+        double a1 = -7 + 34 * s;
+        double a2 = (-43 + wave * 3) * (1 - s) + (32 + wave * 2) * s;
+        double a3 = (-48 + tip * 4) * (1 - s) + (36 + tip * 3) * s;
+        if (bandBrush != null)
+        {
+            dc.PushTransform(new RotateTransform(a1, p1.X, p1.Y)); dc.DrawEllipse(bandBrush, null, p1, 4.4, 13.5); dc.Pop();
+            dc.PushTransform(new RotateTransform(a2, p2.X, p2.Y)); dc.DrawEllipse(bandBrush, null, p2, 4.4, 13.5); dc.Pop();
+            dc.PushTransform(new RotateTransform(a3, p3.X, p3.Y)); dc.DrawEllipse(bandBrush, null, p3, 4.4, 13.5); dc.Pop();
+        }
+        if (tipBrush != null)
+        {
+            dc.DrawEllipse(tipBrush, null, p4, 10.5, 10.5);
+        }
+        dc.Pop();
+    }
+
     // --- Unified head-space overlay entry point (shared by all 4 cat renderers) ---
 
     internal static void DrawContextHeadOverlays(DrawingContext dc, double t, CatMood mood, bool hasGlasses, bool hasNeckAcc, bool hasHeadAcc = false)

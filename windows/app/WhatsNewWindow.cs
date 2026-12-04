@@ -501,8 +501,8 @@ internal sealed class WhatsNewWindow : Window
             new { Style = CatStyle.Wednesday, Name = "星期三黑猫" },
             new { Style = CatStyle.Ginger, Name = "奶油橘猫" },
             new { Style = CatStyle.JapaneseBobtail, Name = "日系短尾" },
-            new { Style = CatStyle.PhotoTabby, Name = "毛绒虎斑" },
-            new { Style = CatStyle.Siamese, Name = "优雅暹罗" },
+            new { Style = CatStyle.PhotoTabby, Name = "银虎斑缅因" },
+            new { Style = CatStyle.AmericanShorthair, Name = "美短" },
             new { Style = CatStyle.SilverShaded, Name = "银渐层" }
         };
         for (int i = 0; i < cats.Length; ++i)

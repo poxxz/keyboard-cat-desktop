@@ -813,10 +813,11 @@ internal sealed partial class SettingsWindow : Window
             new { Style = CatStyle.Wednesday, Name = "星期三" },
             new { Style = CatStyle.Ginger, Name = "奶油橘猫" },
             new { Style = CatStyle.JapaneseBobtail, Name = "短尾三花" },
-            new { Style = CatStyle.PhotoTabby, Name = "长毛虎斑" },
-            new { Style = CatStyle.Coffee, Name = "咖啡" },
+            new { Style = CatStyle.PhotoTabby, Name = "银虎斑缅因" },
+            new { Style = CatStyle.Coffee, Name = "简州猫" },
             new { Style = CatStyle.SilverShaded, Name = "银渐层" },
-            new { Style = CatStyle.Siamese, Name = "暹罗猫" }
+            new { Style = CatStyle.Siamese, Name = "暹罗猫" },
+            new { Style = CatStyle.AmericanShorthair, Name = "美短" }
         };
         for (int i = 0; i < catDefs.Length; ++i)
         {

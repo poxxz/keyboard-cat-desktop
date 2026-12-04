@@ -37,6 +37,9 @@ internal sealed class CompiledSkin
     public readonly Pen AccGlowPen;
     public readonly Pen AccHaloPen;
     public readonly Pen FoldCreasePen;
+    public readonly Pen StretchStripeWide;
+    public readonly Pen StretchStripeThin;
+    public readonly Brush SiameseStretchWash;
     public readonly Color FurLightColor;
     public readonly Color FurDarkColor;
     public readonly Color AccentColor;
@@ -86,6 +89,7 @@ internal sealed class CompiledSkin
         SiameseEarWash = BuildSiameseEar(accent);
         SiameseMaskWash = BuildRadialFade(accent, 235, 185);
         SiameseMaskLowerWash = BuildRadialFade(accent, 220, 165);
+        SiameseStretchWash = Solid(Color.FromArgb(62, accent.R, accent.G, accent.B));
 
         AccPrimary = RelWash(Adjust(acc, 1.12, 10), Adjust(acc, 0.82, -6), new Point(.2, 0), new Point(.8, 1));
         AccHighlight = Solid(Color.FromArgb(190, 255, 252, 242));
@@ -93,6 +97,8 @@ internal sealed class CompiledSkin
         AccGlowPen = MakePen(Color.FromArgb(95, acc.R, acc.G, acc.B), 5.6);
         AccHaloPen = MakePen(Adjust(acc, 1.08, 12), 2.8);
         FoldCreasePen = MakePen(Adjust(fur, 0.62, -14), 1.45);
+        StretchStripeWide = MakePen(Color.FromArgb(196, accent.R, accent.G, accent.B), 10.0);
+        StretchStripeThin = MakePen(Color.FromArgb(196, accent.R, accent.G, accent.B), 8.2);
 
         Color lidColor = darkFur ? Adjust(leftEye, 0.95, 0) : Adjust(fur, 0.48, -14);
         LidPen = MakePen(lidColor, 2.1);
@@ -448,9 +454,34 @@ internal static class CustomSkinArt
         return p;
     }
 
+    // Preserved legacy fluffy cloud geometries so existing FluffyLong presets (e.g. Ragdoll) stay 100% unchanged.
+    private const double FluffyBodyWidth = 1.07;
+    private const double FluffyBodyHeight = 1.025;
+    private const double FluffyBodyTop = 237 - 119 * FluffyBodyHeight;
+    private static readonly Geometry FluffyHead = Parse(
+        "M -41,-24 C -44,-31 -46,-46 -44,-57 Q -43,-64 -39,-64 C -32,-64 -23,-51 -18,-43 " +
+        "C -6,-46 7,-46 19,-43 C 26,-50 33,-61 40,-65 Q 45,-69 45,-61 Q 45,-45 40,-29 " +
+        "C 45,-23 48,-16 49,-10 Q 53,-3 54,1 C 52,2 51,1 50,.5 Q 54,7 56,12 Q 55,14 52,13 " +
+        "Q 50,17 51,19 Q 49,21 44,20 C 39,24 34,25 28,27 Q 23,32 11,32 Q 3,36 -5,35 " +
+        "Q -16,34 -23,30 Q -34,29 -41,25 Q -46,25 -50,24 Q -48,21 -48,20 Q -54,19 -56,18 " +
+        "Q -53,15 -52,13 Q -57,14 -58,12 C -56,8 -54,6 -53,2 Q -56,3 -57,2 Q -53,-7 -49,-13 Q -47,-19 -41,-24 Z");
+    private static readonly Geometry FluffyBody = Parse(
+        "M -27,-3 C -34,9 -41,21 -46,34 Q -49,39 -50,46 L -48,45 Q -54,59 -55,72 " +
+        "C -56,91 -53,105 -48,113 Q -49,120 -42,122 Q -35,123 -30,117 C -11,121 13,122 32,117 " +
+        "Q 37,123 45,120 Q 50,118 49,112 C 55,103 56,92 55,78 Q 54,62 49,48 L 51,50 Q 48,36 44,29 " +
+        "Q 38,12 27,-3 C 23,-15 13,-18 0,-18 C -13,-18 -23,-15 -27,-3 Z");
+    private static readonly Geometry FluffyTail = Parse(
+        "M -8,-3 C 8,9 27,2 33,-9 C 38,-18 34,-27 40,-38 L 42,-35 Q 47,-53 57,-59 L 56,-54 Q 68,-64 74,-58 Q 81,-52 76,-43 L 79,-44 C 82,-24 67,-4 43,6 C 23,15 6,14 -8,8 Z");
+    private static readonly Geometry FluffyRuff = Parse(
+        "M -42,8 Q -18,-3 0,2 Q 22,-3 41,7 C 43,15 40,23 38,26 " +
+        "Q 39,28 41,28 Q 37,33 28,35 Q 25,41 18,44 Q 20,42 20,40 " +
+        "Q 13,45 8,49 Q 5,51 1,52 Q 1,50 0,49 Q -6,54 -11,51 Q -8,51 -8,48 " +
+        "Q -18,47 -24,42 Q -22,42 -20,40 Q -29,40 -35,35 Q -32,35 -31,33 " +
+        "C -37,33 -42,30 -44,27 Q -40,27 -39,24 Q -44,19 -42,8 Z");
+
     public static PetZone ContainsCat(CompiledSkin skin, Point pointer, double time, double gazeX, double gazeY, Point leftPaw, double sleep, double margin = 0)
     {
-        if (skin != null && skin.Data.BodyBase == SkinBodyBase.FluffyLong)
+        if (skin != null && (skin.Data.BodyBase == SkinBodyBase.FluffyLong || skin.Data.BodyBase == SkinBodyBase.MaineCoon))
             return TabbyArt.ContainsCat(pointer, time, gazeX, gazeY, leftPaw, sleep, margin);
         return CatArt.ContainsCat(CatStyle.Wednesday, pointer, time, gazeX, gazeY, leftPaw, sleep, margin);
     }
@@ -482,6 +513,8 @@ internal static class CustomSkinArt
     {
         if (skin == null) return;
         bool fluffy = skin.Data.BodyBase == SkinBodyBase.FluffyLong;
+        bool maine = skin.Data.BodyBase == SkinBodyBase.MaineCoon;
+        bool longHair = fluffy || maine;
         bool chubby = skin.Data.BodyBase == SkinBodyBase.ChubbyBritish || skin.Data.BodyBase == SkinBodyBase.FoldEar;
         double gx = CatArt.Limit(gazeX, -1, 1);
         double gy = CatArt.Limit(gazeY, -1, 1);
@@ -511,7 +544,7 @@ internal static class CustomSkinArt
         double bodyLean = (lean + nuzzleLean - mood.PushLean) * (1.0 - stretch);
 
         // 1. Tail & optional back wings (AngelWings / DevilWings)
-        DrawTail(dc, skin, fluffy, t, mood, happy, impatient, sleep, crouch, lift);
+        DrawTail(dc, skin, fluffy, maine, t, mood, happy, impatient, sleep, crouch, lift);
         if (skin.Data.Accessory == SkinAccessory.AngelWings || skin.Data.Accessory == SkinAccessory.DevilWings)
         {
             double wingY = 152.0 + 28.0 * sleep + 8.0 * crouch + 4.0 * lift + 12.0 * stretch + 8.0 * loaf;
@@ -529,22 +562,33 @@ internal static class CustomSkinArt
             dc.PushTransform(new TranslateTransform(214, 235));
             dc.PushTransform(new ScaleTransform(sxScale, syScale));
             dc.PushTransform(new TranslateTransform(-214, -235));
-            CatArt.DrawStretchBackHindLeg(dc, fluffy ? skin.HeadFur : skin.BodyFur, stretch, mood.StretchQuiver);
-            dc.DrawGeometry(fluffy ? skin.HeadFur : skin.BodyFur, null, stretchBody);
-            DrawBodyMarkingsShort(dc, skin, stretchBody);
+            CatArt.DrawStretchBackHindLeg(dc, longHair ? skin.HeadFur : skin.BodyFur, stretch, mood.StretchQuiver);
+            dc.DrawGeometry(longHair ? skin.HeadFur : skin.BodyFur, null, stretchBody);
+            double frontAlpha = 1.0 - CatArt.Smooth(CatArt.Limit(stretch / 0.36, 0, 1));
+            if (frontAlpha > 0.02)
+            {
+                dc.PushOpacity(frontAlpha);
+                DrawBodyMarkingsShort(dc, skin, stretchBody);
+                dc.Pop();
+            }
+            if (stretch > 0.12) DrawStretchBodyMarkingsCustom(dc, skin, stretchBody, stretch);
             dc.Pop();
             dc.Pop();
             dc.Pop();
             dc.Pop();
         }
-        else if (fluffy)
+        else if (longHair)
         {
-            double bodyYShift = (1.0 - syScale) * (235.0 - TabbyArt.BodyTop);
+            double bTop = maine ? TabbyArt.BodyTop : FluffyBodyTop;
+            double bW = maine ? TabbyArt.BodyWidth : FluffyBodyWidth;
+            double bH = maine ? TabbyArt.BodyHeight : FluffyBodyHeight;
+            Geometry bGeo = maine ? TabbyArt.Body : FluffyBody;
+            double bodyYShift = (1.0 - syScale) * (235.0 - bTop);
             dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
-            dc.PushTransform(new TranslateTransform(214, TabbyArt.BodyTop + bodyYShift));
-            dc.PushTransform(new ScaleTransform(TabbyArt.BodyWidth * sxScale, TabbyArt.BodyHeight * syScale));
-            dc.DrawGeometry(skin.HeadFur, null, TabbyArt.Body);
-            DrawBodyMarkingsFluffy(dc, skin);
+            dc.PushTransform(new TranslateTransform(214, bTop + bodyYShift));
+            dc.PushTransform(new ScaleTransform(bW * sxScale, bH * syScale));
+            dc.DrawGeometry(skin.HeadFur, null, bGeo);
+            DrawBodyMarkingsFluffy(dc, skin, bGeo);
             dc.Pop();
             dc.Pop();
             dc.Pop();
@@ -569,7 +613,7 @@ internal static class CustomSkinArt
                 dc.Pop();
             }
         }
-        if (lift > .02) CatArt.DrawScruffNape(dc, fluffy ? skin.HeadFur : skin.BodyFur, lift);
+        if (lift > .02) CatArt.DrawScruffNape(dc, longHair ? skin.HeadFur : skin.BodyFur, lift);
 
         // 3. Optional mid-layer (gamepad or hugged keyboard & mouse during drag)
         if (between != null) between(dc);
@@ -587,19 +631,23 @@ internal static class CustomSkinArt
         if (loaf > 0.18)
         {
             dc.PushOpacity(CatArt.Smooth((loaf - 0.18) / 0.45));
-            dc.DrawEllipse(fluffy ? skin.HeadFur : skin.BodyFur, null, new Point(214, 212), 48.0 * baseWidthFactor, 22.0);
+            dc.DrawEllipse(longHair ? skin.HeadFur : skin.BodyFur, null, new Point(214, 212), 48.0 * baseWidthFactor, 22.0);
             dc.Pop();
         }
 
-        // Fluffy chest ruff sits over upper arms when selected on fluffy base.
-        if (fluffy && stretch < 0.25 && (skin.Data.BellyStyle == SkinBellyStyle.Ruff || skin.Data.BellyStyle == SkinBellyStyle.FullBelly))
+        // Fluffy chest ruff sits over upper arms when selected on FluffyLong or MaineCoon base.
+        if (longHair && stretch < 0.25 && (skin.Data.BellyStyle == SkinBellyStyle.Ruff || skin.Data.BellyStyle == SkinBellyStyle.FullBelly))
         {
-            double bodyYShift = (1.0 - syScale) * (235.0 - TabbyArt.BodyTop);
+            double bTop = maine ? TabbyArt.BodyTop : FluffyBodyTop;
+            double bW = maine ? TabbyArt.BodyWidth : FluffyBodyWidth;
+            double bH = maine ? TabbyArt.BodyHeight : FluffyBodyHeight;
+            Geometry rGeo = maine ? TabbyArt.Ruff : FluffyRuff;
+            double bodyYShift = (1.0 - syScale) * (235.0 - bTop);
             dc.PushOpacity(1.0 - CatArt.Smooth(stretch / 0.25));
             dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
-            dc.PushTransform(new TranslateTransform(214, TabbyArt.BodyTop + bodyYShift));
-            dc.PushTransform(new ScaleTransform(TabbyArt.BodyWidth * sxScale * (1.0 - 0.22 * sleep), TabbyArt.BodyHeight * syScale));
-            dc.DrawGeometry(skin.BellyBrush, null, TabbyArt.Ruff);
+            dc.PushTransform(new TranslateTransform(214, bTop + bodyYShift));
+            dc.PushTransform(new ScaleTransform(bW * sxScale * (1.0 - 0.22 * sleep), bH * syScale));
+            dc.DrawGeometry(skin.BellyBrush, null, rGeo);
             dc.Pop();
             dc.Pop();
             dc.Pop();
@@ -616,12 +664,13 @@ internal static class CustomSkinArt
         double musicBobRot = Math.Sin(t * 3.6) * (2.4 + 3.0 * mood.AudioBeat) * musicActive;
         double munchY = Math.Sin(t * 14.0) * 1.3 * mood.PopcornMunch * (1 - sleep) * (1 - lift);
         double stretchS = CatArt.Smooth(stretch);
-        double hx = 214 - (fluffy ? 33.5 : 36.8) * lean * (1 - stretchS) - 26.0 * stretchS + mood.PushLean * 26.0
+        double hx = 214 - (longHair ? 33.5 : 36.8) * lean * (1 - stretchS) - 26.0 * stretchS + mood.PushLean * 26.0
             + gx * 3.2 * (1 - sleep) - 2.0 * sleep + nuzzleX + shakeX - 9.5 * lift + groomSide * 4.2 * groom;
-        double hyNorm = (fluffy ? TabbyArt.BodyTop - 2 : 86) + breath + gy * 2.0 + lean * 1.4 + 12.0 * crouch + nuzzleY + 5.0 * lift
+        double headRestY = maine ? (TabbyArt.BodyTop - 13) : (fluffy ? (FluffyBodyTop - 2) : 86);
+        double hyNorm = headRestY + breath + gy * 2.0 + lean * 1.4 + 12.0 * crouch + nuzzleY + 5.0 * lift
             + (6.5 + 3.2 * groomLick) * groom - Math.Max(mood.EarTwitchL, mood.EarTwitchR) * 1.6
             - 5.5 * yawn + 18.0 * loaf + 90.0 * stretchS + Math.Sin(mood.KneadPhase) * 2.2 * knead + musicBobY + munchY;
-        double hy = hyNorm + ((fluffy ? 186 : 180) + breath - hyNorm) * sleep;
+        double hy = hyNorm + ((maine ? 182 : (fluffy ? 186 : 180)) + breath - hyNorm) * sleep;
         double hrot = (gx * 2.8 - lean * 2.4 + mood.PetNuzzleX * 5.2 * happy + Math.Sin(t * 5.2) * 2.2 * happy + Math.Sin(t * 22.0) * 2.8 * impatient
             + groomSide * (8.5 + 3.5 * groomLick) * groom + (mood.EarTwitchR - mood.EarTwitchL) * 3.8
             + mood.HeadTiltDeg + musicBobRot + Math.Sin(mood.KneadPhase) * 3.6 * knead - 6.5 * yawn - 5.0 * stretchS + mood.PushLean * 12.0) * (1 - sleep) * (1 - lift)
@@ -629,7 +678,7 @@ internal static class CustomSkinArt
         double browAnger = Math.Max(mood.Anger, impatient * 0.92) * (1 - lift);
         double eyeBoost = Math.Max(crouch, Math.Max(lift * 0.55, mood.GamingMode * 0.42));
         double happyEyes = Math.Max(happy, Math.Max(yawn * 0.92, Math.Max(knead * 0.85, Math.Max(stretch * 0.85, mood.CelebrateHeart))));
-        double headScaleX = fluffy ? 1.04 : (chubby ? 1.04 : 1.0);
+        double headScaleX = maine ? 1.0 : (fluffy ? 1.04 : (chubby ? 1.04 : 1.0));
         bool isFold = skin.Data.BodyBase == SkinBodyBase.FoldEar;
         bool hasGlasses = skin.Data.Accessory == SkinAccessory.Glasses;
         bool hasNeckAcc = skin.Data.Accessory == SkinAccessory.CollarBell || skin.Data.Accessory == SkinAccessory.BowTie;
@@ -678,7 +727,7 @@ internal static class CustomSkinArt
         }
     }
 
-    private static void DrawTail(DrawingContext dc, CompiledSkin skin, bool fluffy, double t, CatMood mood,
+    private static void DrawTail(DrawingContext dc, CompiledSkin skin, bool fluffy, bool maine, double t, CatMood mood,
                                  double happy, double impatient, double sleep, double crouch, double lift)
     {
         // Cute short pom-pom bobtail works on every body base.
@@ -704,6 +753,43 @@ internal static class CustomSkinArt
             return;
         }
 
+        if (maine && stretch <= 0.02)
+        {
+            double tailSpeed = 1.8 + mood.Anger * 2.8 + impatient * 3.4 + crouch * 2.2 - sleep * 1.1 + happy * 0.45 + mood.GamingMode * 1.8 + music * 0.85;
+            double tailAmp = 2.6 + mood.Anger * 2.4 + impatient * 3.0 + crouch * 2.6 + happy * 1.1 + mood.GamingMode * 1.8 + music * 1.1;
+            double thick = skin.Data.TailStyle == SkinTailStyle.ThickPlush ? 1.08 : 0.96;
+            dc.PushTransform(new TranslateTransform(252, 202 + 12 * sleep + 8 * lift));
+            dc.PushTransform(new RotateTransform(14 * sleep + 12 * lift + Math.Sin(t * tailSpeed) * tailAmp));
+            dc.PushTransform(new ScaleTransform(thick, thick));
+            dc.DrawGeometry(skin.TailFur, null, TabbyArt.Tail);
+            if (skin.Data.TailStyle == SkinTailStyle.TabbyRings)
+            {
+                dc.PushClip(TabbyArt.Tail);
+                dc.PushOpacity(0.62);
+                dc.DrawEllipse(skin.AccentBrush, null, new Point(38, -22), 12, 24);
+                dc.DrawEllipse(skin.AccentBrush, null, new Point(64, -50), 14, 26);
+                dc.DrawEllipse(skin.AccentBrush, null, new Point(90, -72), 15, 24);
+                dc.Pop();
+                dc.Pop();
+            }
+            else if (skin.Data.TailStyle == SkinTailStyle.LightTip)
+            {
+                dc.PushClip(TabbyArt.Tail);
+                dc.DrawEllipse(skin.BellyBrush, null, new Point(92, -74), 22, 24);
+                dc.Pop();
+            }
+            else if (skin.Data.TailStyle == SkinTailStyle.DarkTip)
+            {
+                dc.PushClip(TabbyArt.Tail);
+                dc.DrawEllipse(skin.AccentBrush, null, new Point(92, -74), 24, 26);
+                dc.Pop();
+            }
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+            return;
+        }
+
         if (fluffy && stretch <= 0.02)
         {
             double tailSpeed = 1.8 + mood.Anger * 2.8 + impatient * 3.4 + crouch * 2.2 - sleep * 1.1 + happy * 0.45 + mood.GamingMode * 1.8 + music * 0.85;
@@ -712,10 +798,10 @@ internal static class CustomSkinArt
             dc.PushTransform(new TranslateTransform(187, 184 + 14 * sleep + 8 * lift));
             dc.PushTransform(new RotateTransform(186 - 10 * lift + Math.Sin(t * tailSpeed) * tailAmp));
             dc.PushTransform(new ScaleTransform(thick, 1.22));
-            dc.DrawGeometry(skin.TailFur, null, TabbyArt.Tail);
+            dc.DrawGeometry(skin.TailFur, null, FluffyTail);
             if (skin.Data.TailStyle == SkinTailStyle.TabbyRings)
             {
-                dc.PushClip(TabbyArt.Tail);
+                dc.PushClip(FluffyTail);
                 dc.PushOpacity(0.58);
                 dc.DrawEllipse(skin.AccentBrush, null, new Point(26, -8), 14, 18);
                 dc.DrawEllipse(skin.AccentBrush, null, new Point(54, -36), 16, 18);
@@ -724,13 +810,13 @@ internal static class CustomSkinArt
             }
             else if (skin.Data.TailStyle == SkinTailStyle.LightTip)
             {
-                dc.PushClip(TabbyArt.Tail);
+                dc.PushClip(FluffyTail);
                 dc.DrawEllipse(skin.BellyBrush, null, new Point(66, -48), 18, 20);
                 dc.Pop();
             }
             else if (skin.Data.TailStyle == SkinTailStyle.DarkTip)
             {
-                dc.PushClip(TabbyArt.Tail);
+                dc.PushClip(FluffyTail);
                 dc.DrawEllipse(skin.AccentBrush, null, new Point(66, -48), 20, 22);
                 dc.Pop();
             }
@@ -752,14 +838,21 @@ internal static class CustomSkinArt
                 : CatArt.BuildTailGeometry(wave, tip, droop));
         dc.DrawGeometry(skin.TailFur, null, tail);
 
-        if (skin.Data.TailStyle == SkinTailStyle.TabbyRings && stretch <= 0.15)
+        if (skin.Data.TailStyle == SkinTailStyle.TabbyRings)
         {
-            dc.PushClip(tail);
-            TailMark(dc, TailBand, skin.AccentSoftBrush, 275, 208 + wave * .7 + droop * .15, -7);
-            TailMark(dc, TailBand, skin.AccentSoftBrush, 289.5, 203 + wave * 1.7 + droop * .45, -43 + wave * 3);
-            TailMark(dc, TailBand, skin.AccentSoftBrush, 304, 183 + wave * 2.5 + droop * .75, -48 + tip * 4);
-            TailMark(dc, TailBand, skin.AccentSoftBrush, 320, 174 + tip * 5 + droop * .95, -13 + tip * 8);
-            dc.Pop();
+            if (stretch > 0.02)
+            {
+                CatArt.DrawStretchTailBands(dc, tail, skin.AccentSoftBrush, skin.AccentSoftBrush, wave, tip, stretch, mood.StretchQuiver);
+            }
+            else
+            {
+                dc.PushClip(tail);
+                TailMark(dc, TailBand, skin.AccentSoftBrush, 275, 208 + wave * .7 + droop * .15, -7);
+                TailMark(dc, TailBand, skin.AccentSoftBrush, 289.5, 203 + wave * 1.7 + droop * .45, -43 + wave * 3);
+                TailMark(dc, TailBand, skin.AccentSoftBrush, 304, 183 + wave * 2.5 + droop * .75, -48 + tip * 4);
+                TailMark(dc, TailBand, skin.AccentSoftBrush, 320, 174 + tip * 5 + droop * .95, -13 + tip * 8);
+                dc.Pop();
+            }
         }
         else if (skin.Data.TailStyle == SkinTailStyle.LightTip)
         {
@@ -896,9 +989,46 @@ internal static class CustomSkinArt
         dc.Pop();
     }
 
-    private static void DrawBodyMarkingsFluffy(DrawingContext dc, CompiledSkin skin)
+    private static void DrawStretchBodyMarkingsCustom(DrawingContext dc, CompiledSkin skin, Geometry stretchBody, double stretch)
     {
-        dc.PushClip(TabbyArt.Body);
+        SkinBodyPattern bp = skin.Data.BodyPattern;
+        SkinFacePattern fp = skin.Data.FacePattern;
+        Brush cream = skin.Data.BellyStyle != SkinBellyStyle.None ? skin.BellyBrush : null;
+        if (bp == SkinBodyPattern.FlankStripes || bp == SkinBodyPattern.ClassicSwirl
+            || bp == SkinBodyPattern.Mackerel || bp == SkinBodyPattern.Spotted)
+        {
+            CatArt.DrawStretchTabbyMarkings(dc, stretchBody, skin.StretchStripeWide, skin.StretchStripeThin, cream, stretch);
+        }
+        else if (bp == SkinBodyPattern.Patches || bp == SkinBodyPattern.CowMottled
+            || bp == SkinBodyPattern.TortieMottle || bp == SkinBodyPattern.BackSaddle || bp == SkinBodyPattern.ShoulderCape)
+        {
+            Brush darkPatch = (fp == SkinFacePattern.Calico || bp == SkinBodyPattern.Patches || bp == SkinBodyPattern.TortieMottle)
+                ? skin.CalicoDarkBrush : skin.AccentBrush;
+            CatArt.DrawStretchCalicoMarkings(dc, stretchBody, skin.AccentBrush, darkPatch, stretch);
+        }
+        else if (fp == SkinFacePattern.SiamesePoint || fp == SkinFacePattern.RagdollMask)
+        {
+            CatArt.DrawStretchSiameseMarkings(dc, stretchBody, skin.SiameseStretchWash, skin.AccentSoftBrush, stretch);
+        }
+        else if (cream != null)
+        {
+            double alpha = CatArt.Smooth(CatArt.Limit((stretch - 0.14) / 0.36, 0, 1));
+            if (alpha > 0.01)
+            {
+                dc.PushClip(stretchBody);
+                dc.PushOpacity(alpha);
+                dc.PushTransform(new RotateTransform(-18, 196, 198));
+                dc.DrawEllipse(cream, null, new Point(196, 198), 28, 13);
+                dc.Pop();
+                dc.Pop();
+                dc.Pop();
+            }
+        }
+    }
+
+    private static void DrawBodyMarkingsFluffy(DrawingContext dc, CompiledSkin skin, Geometry clipBody)
+    {
+        dc.PushClip(clipBody);
         switch (skin.Data.BodyPattern)
         {
             case SkinBodyPattern.FlankStripes:
@@ -1040,7 +1170,8 @@ internal static class CustomSkinArt
     {
         switch (bodyBase)
         {
-            case SkinBodyBase.FluffyLong: return TabbyArt.Head;
+            case SkinBodyBase.FluffyLong: return FluffyHead;
+            case SkinBodyBase.MaineCoon: return TabbyArt.Head;
             case SkinBodyBase.ChubbyBritish: return BritishHead;
             case SkinBodyBase.FoldEar: return FoldHead;
             default: return CatArt.Head;

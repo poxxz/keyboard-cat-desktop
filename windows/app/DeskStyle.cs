@@ -1,4 +1,4 @@
-public enum CatStyle { Black, Ginger, JapaneseBobtail, PhotoTabby, Wednesday, Coffee, SilverShaded, Siamese }
+public enum CatStyle { Black, Ginger, JapaneseBobtail, PhotoTabby, Wednesday, Coffee, SilverShaded, Siamese, AmericanShorthair }
 public enum KeyboardStyle { Classic, Round, Neon, Wood, Apple }
 public enum MouseStyle { Classic, Pebble, Gaming, Trackball, Apple }
 public enum GamepadStyle { Xbox, PS5 }

@@ -5,7 +5,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Xml.Linq;
 
-public enum SkinBodyBase { ShortHair, ChubbyBritish, FoldEar, FluffyLong }
+public enum SkinBodyBase { ShortHair, ChubbyBritish, FoldEar, FluffyLong, MaineCoon }
 public enum SkinFacePattern { None, AmericanShorthair, RagdollMask, BlueBicolor, CoffeeMask, TabbyM, SiamesePoint, Tuxedo, Calico, CowSpots, Tortie }
 public enum SkinBellyStyle { None, Bib, FullBelly, Ruff, HeartChest, TabbyBelly, TuxedoV, Necktie, StarChest, LowerBelly }
 public enum SkinBodyPattern { None, FlankStripes, ClassicSwirl, Spotted, Patches, BackSaddle, CowMottled, Mackerel, TortieMottle, ShoulderCape }
@@ -240,17 +240,24 @@ internal sealed class CatSkinData
 
             case "wednesday": return FromBuiltIn(CatStyle.Wednesday, "星期三二创");
             case "ginger": return FromBuiltIn(CatStyle.Ginger, "奶油橘二创");
-            case "coffee": return FromBuiltIn(CatStyle.Coffee, "咖啡二创");
+            case "coffee": return FromBuiltIn(CatStyle.Coffee, "简州猫二创");
             case "silver": return FromBuiltIn(CatStyle.SilverShaded, "银渐层二创");
             case "siamese": return FromBuiltIn(CatStyle.Siamese, "暹罗二创");
             case "calico": return FromBuiltIn(CatStyle.JapaneseBobtail, "三花二创");
-            case "tabby": return FromBuiltIn(CatStyle.PhotoTabby, "长毛虎斑二创");
+            case "tabby":
+            case "mainecoon": return FromBuiltIn(CatStyle.PhotoTabby, "银虎斑缅因二创");
             default: return FromBuiltIn(CatStyle.Wednesday, "我的小猫");
         }
     }
 
     public static CatSkinData FromBuiltIn(CatStyle style, string customName)
     {
+        if (style == CatStyle.AmericanShorthair)
+        {
+            CatSkinData am = FromPreset("amshort");
+            am.Name = string.IsNullOrEmpty(customName) ? "美短二创" : customName;
+            return am;
+        }
         CatSkinData d = new CatSkinData
         {
             Id = NewId(),
@@ -322,13 +329,13 @@ internal sealed class CatSkinData
                 d.AccessoryColor = "#E66678";
                 break;
             case CatStyle.PhotoTabby:
-                d.BodyBase = SkinBodyBase.FluffyLong;
-                d.FurColor = "#A88D6D"; d.AccentColor = "#695440"; d.BellyColor = "#F5EEDC";
-                d.PawColor = "#F5EEDC"; d.InnerEarColor = "#E4B8A8"; d.NoseColor = "#C97A7E";
-                d.WhiskerColor = "#F3E8D4"; d.LeftEyeColor = "#A6AD5E"; d.RightEyeColor = "#A6AD5E";
+                d.BodyBase = SkinBodyBase.MaineCoon;
+                d.FurColor = "#B4BAC2"; d.AccentColor = "#4C515A"; d.BellyColor = "#EFF1F4";
+                d.PawColor = "#EFF1F4"; d.InnerEarColor = "#E4A8AA"; d.NoseColor = "#D67A82";
+                d.WhiskerColor = "#F5F7FA"; d.LeftEyeColor = "#72C65A"; d.RightEyeColor = "#72C65A";
                 d.FacePattern = SkinFacePattern.TabbyM; d.BellyStyle = SkinBellyStyle.Ruff;
-                d.BodyPattern = SkinBodyPattern.FlankStripes; d.PawStyle = SkinPawStyle.TabbyBracelets;
-                d.TailStyle = SkinTailStyle.TabbyRings; d.Accessory = SkinAccessory.None;
+                d.BodyPattern = SkinBodyPattern.ClassicSwirl; d.PawStyle = SkinPawStyle.TabbyBracelets;
+                d.TailStyle = SkinTailStyle.TabbyRings; d.DarkEarTips = true; d.Accessory = SkinAccessory.None;
                 break;
         }
         return d;

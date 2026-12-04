@@ -242,11 +242,11 @@ internal sealed partial class SettingsWindow
             new { Key = "ragdoll", Label = "布偶" },
             new { Key = "fold", Label = "折耳" },
             new { Key = "ginger", Label = "橘猫" },
-            new { Key = "coffee", Label = "咖啡" },
+            new { Key = "coffee", Label = "简州猫" },
             new { Key = "silver", Label = "银渐层" },
             new { Key = "siamese", Label = "暹罗" },
             new { Key = "calico", Label = "三花" },
-            new { Key = "tabby", Label = "虎斑" },
+            new { Key = "tabby", Label = "缅因" },
             new { Key = "cow", Label = "奶牛" },
             new { Key = "tuxedo", Label = "警长" }
         };
@@ -375,8 +375,8 @@ internal sealed partial class SettingsWindow
         shapeSec.Children.Add(MakeSubLabel("基础底模"));
         shapeSec.Children.Add(MakePillWrap(
             bodyBasePills,
-            new[] { "短毛圆润", "英短圆脸", "折耳软萌", "长毛蓬松" },
-            new object[] { SkinBodyBase.ShortHair, SkinBodyBase.ChubbyBritish, SkinBodyBase.FoldEar, SkinBodyBase.FluffyLong },
+            new[] { "短毛圆润", "英短圆脸", "折耳软萌", "长毛蓬松", "缅因长毛" },
+            new object[] { SkinBodyBase.ShortHair, SkinBodyBase.ChubbyBritish, SkinBodyBase.FoldEar, SkinBodyBase.FluffyLong, SkinBodyBase.MaineCoon },
             delegate(object v)
             {
                 editingSkin.BodyBase = (SkinBodyBase)v;
@@ -387,7 +387,7 @@ internal sealed partial class SettingsWindow
         shapeSec.Children.Add(MakeSubLabel("脸部花纹"));
         shapeSec.Children.Add(MakePillWrap(
             facePills,
-            new[] { "无", "美短虎斑", "布偶开脸", "蓝白正八", "咖啡面具", "经典虎斑M", "暹罗重点", "燕尾服", "三花斑", "奶牛斑", "玳瑁斑" },
+            new[] { "无", "美短虎斑", "布偶开脸", "蓝白正八", "简州面具", "经典虎斑M", "暹罗重点", "燕尾服", "三花斑", "奶牛斑", "玳瑁斑" },
             new object[]
             {
                 SkinFacePattern.None, SkinFacePattern.AmericanShorthair, SkinFacePattern.RagdollMask,

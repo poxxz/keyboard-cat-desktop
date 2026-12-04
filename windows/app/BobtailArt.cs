@@ -23,6 +23,8 @@ internal static class BobtailArt
     private static readonly Brush Paw = Ink("#F4E8D6");
     private static readonly Pen Toe = Stroke("#EADDCB",.65);
     private static readonly Brush StretchBodyFur = Shade("#FAF1E1","#E5D8C7");
+    private static readonly Brush StretchCalicoOrange = Ink("#DC8034");
+    private static readonly Brush StretchCalicoDark = Ink("#2F2B2C");
     // The face, torso and tail have fixed markings. Freeze those layers once for animation.
     private static readonly DrawingGroup HeadCoat = Coat(Head,"#FAF1E1","#EFE4D3",CalicoFace);
     private static readonly DrawingGroup BodyCoat = Coat(Body,"#FAF1E1","#E5D8C7",CalicoChest);
@@ -324,6 +326,7 @@ internal static class BobtailArt
             Geometry stretchBody = CatArt.BuildStretchTorsoGeometry(stretch, mood.StretchQuiver);
             CatArt.DrawStretchBackHindLeg(dc, StretchBodyFur, stretch, mood.StretchQuiver);
             dc.DrawGeometry(StretchBodyFur, null, stretchBody);
+            CatArt.DrawStretchCalicoMarkings(dc, stretchBody, StretchCalicoOrange, StretchCalicoDark, stretch);
         }
         else
         {

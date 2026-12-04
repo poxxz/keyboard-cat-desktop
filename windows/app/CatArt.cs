@@ -81,6 +81,28 @@ public static partial class CatArt
         return x * x * (3 - 2 * x);
     }
 
+    private static readonly Brush GingerStretchStripe = InkAlpha(186, 94, 30, 188);
+    private static readonly Brush GingerStretchCream = InkAlpha(252, 236, 208, 210);
+    private static readonly Pen GingerStretchWide = Stroke(GingerStretchStripe, 10.0);
+    private static readonly Pen GingerStretchThin = Stroke(GingerStretchStripe, 8.2);
+    private static readonly Brush CoffeeStretchStripe = InkAlpha(92, 62, 42, 190);
+    private static readonly Brush CoffeeStretchCream = InkAlpha(244, 232, 216, 205);
+    private static readonly Pen CoffeeStretchWide = Stroke(CoffeeStretchStripe, 10.0);
+    private static readonly Pen CoffeeStretchThin = Stroke(CoffeeStretchStripe, 8.2);
+    private static readonly Brush SilverStretchStripe = InkAlpha(118, 126, 138, 152);
+    private static readonly Brush SilverStretchCream = InkAlpha(248, 249, 251, 210);
+    private static readonly Pen SilverStretchWide = Stroke(SilverStretchStripe, 9.5);
+    private static readonly Pen SilverStretchThin = Stroke(SilverStretchStripe, 7.8);
+    private static readonly Brush SiameseStretchWash = InkAlpha(78, 58, 46, 58);
+    private static readonly Brush SiameseStretchPaw = InkAlpha(64, 46, 36, 205);
+
+    private static SolidColorBrush InkAlpha(byte r, byte g, byte b, byte a)
+    {
+        SolidColorBrush brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
     private static void Tail(DrawingContext dc, double t, bool ginger)
     {
         TailMood(dc, t, ginger, default(CatMood));
@@ -100,7 +122,13 @@ public static partial class CatArt
             ? BuildStretchTailGeometry(wave, tip, mood.Stretch, mood.StretchQuiver)
             : BuildTailGeometry(wave, tip, droop);
         dc.DrawGeometry(ginger ? Ginger.TailFur : Fur, null, tail);
-        if (ginger) Ginger.DrawTailBands(dc, tail, wave, tip);
+        if (ginger)
+        {
+            if (mood.Stretch > 0.02)
+                DrawStretchTailBands(dc, tail, GingerStretchStripe, GingerStretchCream, wave, tip, mood.Stretch, mood.StretchQuiver);
+            else
+                Ginger.DrawTailBands(dc, tail, wave, tip);
+        }
     }
 
     internal static StreamGeometry BuildTailGeometry(double wave, double tip, double droop)
@@ -290,6 +318,11 @@ public static partial class CatArt
             BobtailArt.Draw(dc,t,gazeX,gazeY,blink,leftPaw,rightPaw,leftActivity,rightActivity,between,pawRaised,mood);
             return;
         }
+        if (style == CatStyle.AmericanShorthair)
+        {
+            AmericanShorthairArt.Draw(dc,t,gazeX,gazeY,blink,leftPaw,rightPaw,leftActivity,rightActivity,between,pawRaised,mood);
+            return;
+        }
         bool ginger = style == CatStyle.Ginger;
         bool coffee = style == CatStyle.Coffee;
         bool silver = style == CatStyle.SilverShaded;
@@ -332,10 +365,23 @@ public static partial class CatArt
         // Forelegs overlap one solid torso at every reach, including two-key chords.
         if (stretch > 0.10) DrawStretchBackHindLeg(dc, bodyBrush, stretch, mood.StretchQuiver);
         dc.DrawGeometry(bodyBrush, null, activeBody);
-        if (ginger) Ginger.DrawBodyMarkings(dc, activeBody);
-        else if (coffee) Coffee.DrawBodyMarkings(dc, activeBody);
-        else if (silver) SilverShaded.DrawBodyMarkings(dc, activeBody);
-        else if (siamese) Siamese.DrawBodyMarkings(dc, activeBody);
+        double frontMarkAlpha = stretch > 0.02 ? 1.0 - Smooth(Limit(stretch / 0.36, 0, 1)) : 1.0;
+        if (frontMarkAlpha > 0.02)
+        {
+            if (frontMarkAlpha < 0.99) dc.PushOpacity(frontMarkAlpha);
+            if (ginger) Ginger.DrawBodyMarkings(dc, activeBody);
+            else if (coffee) Coffee.DrawBodyMarkings(dc, activeBody);
+            else if (silver) SilverShaded.DrawBodyMarkings(dc, activeBody);
+            else if (siamese) Siamese.DrawBodyMarkings(dc, activeBody);
+            if (frontMarkAlpha < 0.99) dc.Pop();
+        }
+        if (stretch > 0.12)
+        {
+            if (ginger) DrawStretchTabbyMarkings(dc, activeBody, GingerStretchWide, GingerStretchThin, GingerStretchCream, stretch);
+            else if (coffee) DrawStretchTabbyMarkings(dc, activeBody, CoffeeStretchWide, CoffeeStretchThin, CoffeeStretchCream, stretch);
+            else if (silver) DrawStretchTabbyMarkings(dc, activeBody, SilverStretchWide, SilverStretchThin, SilverStretchCream, stretch);
+            else if (siamese) DrawStretchSiameseMarkings(dc, activeBody, SiameseStretchWash, SiameseStretchPaw, stretch);
+        }
         dc.Pop();
         dc.Pop();
         dc.Pop();
@@ -444,6 +490,7 @@ public static partial class CatArt
     {
         if (style == CatStyle.PhotoTabby) TabbyArt.DrawPortrait(dc);
         else if (style == CatStyle.JapaneseBobtail) BobtailArt.DrawPortrait(dc);
+        else if (style == CatStyle.AmericanShorthair) AmericanShorthairArt.DrawPortrait(dc);
         else if (style == CatStyle.Coffee || style == CatStyle.Wednesday || style == CatStyle.SilverShaded || style == CatStyle.Siamese) DrawHeadStyled(dc, style, 0, 0, 0);
         else DrawHead(dc, style == CatStyle.Ginger, 0, 0, 0);
     }
@@ -463,6 +510,8 @@ public static partial class CatArt
                 return TabbyArt.ContainsCat(pointer, time, gazeX, gazeY, leftPaw, sleep, margin);
             case CatStyle.JapaneseBobtail:
                 return BobtailArt.ContainsCat(pointer, time, gazeX, gazeY, leftPaw, sleep, margin);
+            case CatStyle.AmericanShorthair:
+                return AmericanShorthairArt.ContainsCat(pointer, time, gazeX, gazeY, leftPaw, sleep, margin);
             default:
                 double s = Limit(sleep, 0, 1);
                 double pad = Math.Max(0, margin);
@@ -517,12 +566,18 @@ public static partial class CatArt
         if (style == CatStyle.Coffee)
         {
             dc.DrawGeometry(Coffee.TailFur, null, tail);
-            Coffee.DrawTailBands(dc, tail, wave, tip);
+            if (mood.Stretch > 0.02)
+                DrawStretchTailBands(dc, tail, CoffeeStretchStripe, CoffeeStretchStripe, wave, tip, mood.Stretch, mood.StretchQuiver);
+            else
+                Coffee.DrawTailBands(dc, tail, wave, tip);
         }
         else if (style == CatStyle.SilverShaded)
         {
             dc.DrawGeometry(SilverShaded.TailFur, null, tail);
-            SilverShaded.DrawTailBands(dc, tail, wave, tip);
+            if (mood.Stretch > 0.02)
+                DrawStretchTailBands(dc, tail, SilverStretchStripe, SilverStretchStripe, wave, tip, mood.Stretch, mood.StretchQuiver);
+            else
+                SilverShaded.DrawTailBands(dc, tail, wave, tip);
         }
         else if (style == CatStyle.Siamese) dc.DrawGeometry(Siamese.TailFur, null, tail);
         else dc.DrawGeometry(Fur, null, tail);
