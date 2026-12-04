@@ -15,8 +15,9 @@ using System.Windows.Threading;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
-[assembly: AssemblyTitle("键盘小黑猫")]
-[assembly: AssemblyDescription("会跟着键盘和鼠标一起动的小黑猫桌宠")]
+[assembly: AssemblyTitle("星期三的键盘")]
+[assembly: AssemblyProduct("星期三的键盘 (Catnesday)")]
+[assembly: AssemblyDescription("星期三的键盘 · 陪你敲完这一周")]
 [assembly: AssemblyVersion("1.9.6.0")]
 internal static class Program
 {
@@ -127,7 +128,7 @@ internal sealed class PetWindow : Window
 
     public PetWindow()
     {
-        Title = "键盘小黑猫";
+        Title = "星期三的键盘";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
@@ -169,7 +170,7 @@ internal sealed class PetWindow : Window
         ApplySize();
         icon = Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
         tray.Icon = icon;
-        tray.Text = "键盘小黑猫 · 点击打开设置";
+        tray.Text = "星期三的键盘 · 点击打开设置";
         tray.ContextMenuStrip = menu;
         tray.MouseClick += delegate(object sender, Forms.MouseEventArgs e)
         {
@@ -1941,7 +1942,7 @@ internal sealed class PetWindow : Window
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Item("回到屏幕右下角", false, delegate { DockToCorner(); Reveal(); Save(); }));
         menu.Items.Add(Item(IsVisible ? "暂时隐藏 (Ctrl+Alt+H)" : "显示小猫 (Ctrl+Alt+H)", false, ToggleUserVisibility));
-        menu.Items.Add(Item("退出小黑猫", false, Close));
+        menu.Items.Add(Item("退出星期三的键盘", false, Close));
         e.Cancel = false;
     }
     private void StopDebugSimTimer()

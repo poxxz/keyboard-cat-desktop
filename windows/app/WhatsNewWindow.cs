@@ -89,7 +89,7 @@ internal sealed class WhatsNewWindow : Window
     public WhatsNewWindow(Callbacks callbacks)
     {
         cb = callbacks ?? new Callbacks();
-        Title = "键盘小黑猫 v" + UpdateManager.CurrentVersionText + " 使用引导";
+        Title = "星期三的键盘 v" + UpdateManager.CurrentVersionText + " 使用引导";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
@@ -302,15 +302,15 @@ internal sealed class WhatsNewWindow : Window
         StackPanel titleWrap = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titleWrap.Children.Add(new TextBlock
         {
-            Text = "KEYCAT STUDIO · v" + UpdateManager.CurrentVersionText,
+            Text = "CATNESDAY · v" + UpdateManager.CurrentVersionText,
             FontSize = 10,
             FontWeight = FontWeights.Bold,
             Foreground = BrandOrange
         });
         titleWrap.Children.Add(new TextBlock
         {
-            Text = "欢迎领养你的桌面小黑猫",
-            FontSize = 16,
+            Text = "欢迎来到星期三的键盘 · 陪你敲完这一周",
+            FontSize = 15.5,
             FontWeight = FontWeights.Bold,
             Foreground = TextPrimary,
             Margin = new Thickness(0, 1, 0, 0)

@@ -39,9 +39,9 @@ jobs:
           $baseTag = if ($version.FilePrivatePart -gt 0) { "v$baseVer-v$($version.FilePrivatePart)" } else { "v$baseVer" }
           $tag = if ($isOfficial) { $baseTag } else { "$baseTag-test" }
           $title = if ($isOfficial) {
-            if ($version.FilePrivatePart -gt 0) { "键盘小黑猫 v$baseVer v$($version.FilePrivatePart)" } else { "键盘小黑猫 v$baseVer" }
+            if ($version.FilePrivatePart -gt 0) { "星期三的键盘 v$baseVer v$($version.FilePrivatePart)" } else { "星期三的键盘 v$baseVer" }
           } else {
-            "键盘小黑猫 v$baseVer 测试包"
+            "星期三的键盘 v$baseVer 测试包"
           }
           $installer = (Get-ChildItem windows/build -Filter '*Windows安装包.exe').FullName
           if (-not $installer) { throw 'Installer not found in windows/build.' }
@@ -62,9 +62,11 @@ jobs:
           $notes = @'
           ### __TITLE__
 
+          > **陪你敲完这一周 · Every day is Cat's Day.** · 官网：[cat.poxxzz.xyz](https://cat.poxxzz.xyz)
           > Windows 构建（`v__VER__ (__SHA__)`），含 `KeyboardCat.exe`（免安装绿色版 / 热更主程序）与 `KeyboardCat-__VER__-Windows-Setup.exe`（标准安装包）。
 
           #### 新功能
+          - **品牌展示升级为「星期三的键盘 / Catnesday」**：应用窗口、托盘、设置页（含副标语与官网入口）、引导页及安装向导快捷方式全面换新；底层仓库、发布资产名、数据/皮肤目录与开机自启保持不变，老用户升级零影响。
           - **启动更新气泡与原地进度条**：启动检测到新版本时，小猫直接弹出奶油风气泡提醒；点击「立即更新」气泡原地切换为下载进度条（`0% → 100%`），下载完成后自动安装并重启。
           - **热更新通道与构建提交代号**：版本号升级为 `vX.Y.Z (<7位提交代号>)`，除启动检测外每天下午自动补检一次（同版本仅提醒一次）；修复性热更后台拉取轻量单文件主程序，支持「立即生效」、退出生效，或电脑空闲满 10 分钟无感自动替换重启（适配长期不关机用户）；同时支持远程热配置扩展应用识别规则。
           - **Office / WPS / XMind / 邮箱办公互动**：支持 Word、Excel、PowerPoint、WPS、XMind、Outlook / 网易邮箱大师 / Foxmail / Thunderbird / 网页邮箱及在线文档；小猫自动戴上金丝眼镜、系领带、摆出 2.5D 文件夹并展示专属品牌角标，附带定制气泡文案与 25 分钟文档 `Ctrl+S` 保存提醒。
@@ -136,7 +138,7 @@ jobs:
           $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exeZh)
           $baseVer = "$($version.FileMajorPart).$($version.FileMinorPart).$($version.FileBuildPart)"
           $tag = if ($version.FilePrivatePart -gt 0) { "v$baseVer-v$($version.FilePrivatePart)" } else { "v$baseVer" }
-          $title = if ($version.FilePrivatePart -gt 0) { "键盘小黑猫 v$baseVer v$($version.FilePrivatePart)" } else { "键盘小黑猫 v$baseVer" }
+          $title = if ($version.FilePrivatePart -gt 0) { "星期三的键盘 v$baseVer v$($version.FilePrivatePart)" } else { "星期三的键盘 v$baseVer" }
           $buildDir = Split-Path $exeZh
           $exe = Join-Path $buildDir 'KeyboardCat.exe'
           $installer = Join-Path $buildDir "KeyboardCat-$baseVer-Windows-Setup.exe"

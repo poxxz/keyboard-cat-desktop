@@ -1,4 +1,4 @@
-﻿Unicode true
+Unicode true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ShowInstDetails show
@@ -8,7 +8,8 @@ ManifestDPIAware true
 !include "LogicLib.nsh"
 !include "Sections.nsh"
 
-!define APP "键盘小黑猫"
+!define APP "星期三的键盘"
+!define LEGACY_APP "键盘小黑猫"
 !define APPFILE "键盘小黑猫.exe"
 !getdllversion "${PAYLOAD}" APP_VERSION_
 !getdllversion /packed "${PAYLOAD}" APP_PACKED_
@@ -24,21 +25,21 @@ Name "${APP}"
 Caption "${APP} ${VERSION} 安装"
 OutFile "${OUTPUT}"
 InstallDir "${DEST}"
-BrandingText "${APP} ${VERSION}"
+BrandingText "${APP} (Catnesday) ${VERSION}"
 VIProductVersion "${VERSION}.${APP_VERSION_4}"
 VIAddVersionKey /LANG=2052 "ProductName" "${APP}"
-VIAddVersionKey /LANG=2052 "FileDescription" "键盘小黑猫 Windows 安装程序"
+VIAddVersionKey /LANG=2052 "FileDescription" "星期三的键盘 (Catnesday) Windows 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "LegalCopyright" "键盘小黑猫"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "星期三的键盘 · Catnesday"
 
 !define MUI_ICON "${CAT_ICON}"
 !define MUI_UNICON "${CAT_ICON}"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${WIZARD}"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${WIZARD}"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "安装键盘小黑猫"
-!define MUI_WELCOMEPAGE_TEXT "小猫会在桌面上跟着你移动鼠标、敲键盘。$\r$\n$\r$\n程序安装在当前用户账户下，安装后可以从开始菜单启动。"
+!define MUI_WELCOMEPAGE_TITLE "安装星期三的键盘"
+!define MUI_WELCOMEPAGE_TEXT "星期三的键盘（Catnesday）—— 陪你敲完这一周。$\r$\n小猫会在桌面上跟着你移动鼠标、敲键盘。$\r$\n$\r$\n程序安装在当前用户账户下，安装后可以从开始菜单启动。"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_COMPONENTSPAGE_TEXT_TOP "选择需要安装的项目，然后单击“安装”。"
 !insertmacro MUI_PAGE_COMPONENTS
@@ -46,7 +47,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "键盘小黑猫"
 !define MUI_FINISHPAGE_TITLE "安装完成"
 !define MUI_FINISHPAGE_TEXT "右键点击小猫或任务栏通知区域的猫脸图标，即可选择猫咪、键盘和鼠标样式。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APPFILE}"
-!define MUI_FINISHPAGE_RUN_TEXT "启动键盘小黑猫"
+!define MUI_FINISHPAGE_RUN_TEXT "启动星期三的键盘"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -83,6 +84,9 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "键盘小黑猫"
   ${If} $0 != 0
     DetailPrint "快捷方式未能更新。可以在安装目录里启动小猫。"
   ${EndIf}
+!macroend
+!macro CleanLegacyLink folder
+  ExecWait '"$PLUGINSDIR\SetupTasks.exe" remove-link "$INSTDIR\${APPFILE}" "${folder}\${LEGACY_APP}.lnk"' $0
 !macroend
 
 
@@ -126,6 +130,7 @@ Section "桌面应用和开始菜单快捷方式" SEC_APP
   WriteRegStr HKCU "${ARP}" "QuietUninstallString" '"$INSTDIR\${UNINSTALL}" /S'
   WriteRegDWORD HKCU "${ARP}" "NoModify" 1
   WriteRegDWORD HKCU "${ARP}" "NoRepair" 1
+  !insertmacro CleanLegacyLink "${MENU}"
   !insertmacro ManageLink create-link "${MENU}"
   ExecWait '"$PLUGINSDIR\SetupTasks.exe" first-run "${PREFS}"' $0
   ${If} $0 != 0
@@ -138,6 +143,7 @@ Section "桌面应用和开始菜单快捷方式" SEC_APP
   done:
 SectionEnd
 Section "桌面快捷方式" SEC_DESKTOP
+  !insertmacro CleanLegacyLink "${DESK}"
   !insertmacro ManageLink create-link "${DESK}"
   WriteRegDWORD HKCU "${ARP}" "DesktopShortcut" 1
 SectionEnd
@@ -145,6 +151,7 @@ Section -Finalize
   ${IfNot} ${SectionIsSelected} ${SEC_DESKTOP}
     ReadRegDWORD $0 HKCU "${ARP}" "DesktopShortcut"
     ${If} $0 == 1
+      !insertmacro CleanLegacyLink "${DESK}"
       !insertmacro ManageLink remove-link "${DESK}"
     ${EndIf}
     WriteRegDWORD HKCU "${ARP}" "DesktopShortcut" 0
@@ -170,6 +177,8 @@ Section "Uninstall"
   ${If} ${Errors}
     !insertmacro QuitWithError "无法删除程序。请退出已安装的小猫，然后重新卸载。"
   ${EndIf}
+  !insertmacro CleanLegacyLink "${MENU}"
+  !insertmacro CleanLegacyLink "${DESK}"
   !insertmacro ManageLink remove-link "${MENU}"
   !insertmacro ManageLink remove-link "${DESK}"
   Delete "$INSTDIR\${UNINSTALL}"

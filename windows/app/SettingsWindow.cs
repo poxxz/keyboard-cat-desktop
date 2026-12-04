@@ -195,7 +195,7 @@ internal sealed partial class SettingsWindow : Window
     public SettingsWindow(Callbacks callbacks)
     {
         cb = callbacks;
-        Title = "键盘小黑猫 · 设置";
+        Title = "星期三的键盘 · 设置";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -410,7 +410,7 @@ internal sealed partial class SettingsWindow : Window
         left.Children.Add(iconBox);
         left.Children.Add(new TextBlock
         {
-            Text = "键盘小黑猫",
+            Text = "星期三的键盘",
             FontSize = 14,
             FontWeight = FontWeights.Bold,
             Foreground = TextPrimary,
@@ -425,7 +425,7 @@ internal sealed partial class SettingsWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = "设置",
+                Text = "Catnesday",
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = BrushOf(0x8A5B14)
@@ -1334,7 +1334,7 @@ internal sealed partial class SettingsWindow : Window
                 startupToggle.SetValue(StartupManager.IsEnabled());
             }
         });
-        sysToggles.Children.Add(MakeToggleRow("开机自动启动", "登录 Windows 时自动运行键盘小黑猫", startupToggle));
+        sysToggles.Children.Add(MakeToggleRow("开机自动启动", "登录 Windows 时自动运行星期三的键盘", startupToggle));
         sysToggles.Children.Add(new Border { Height = 1, Background = DividerBrush, Margin = new Thickness(0, 9, 0, 9) });
 
         autoCheckToggle = new CreamToggle(delegate(bool on) { if (cb.SetAutoCheckUpdate != null) cb.SetAutoCheckUpdate(on); });
@@ -1448,10 +1448,10 @@ internal sealed partial class SettingsWindow : Window
         updateRow.Children.Add(updateActions);
 
         StackPanel about = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        StackPanel verLine = new StackPanel { Orientation = Orientation.Horizontal };
+        WrapPanel verLine = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         TextBlock verText = new TextBlock
         {
-            Text = "键盘小黑猫 v" + UpdateManager.CurrentDisplayVersion,
+            Text = "星期三的键盘 v" + UpdateManager.CurrentDisplayVersion,
             FontSize = 12.5,
             FontWeight = FontWeights.Bold,
             Foreground = BrushOf(0x4B3B2B),
@@ -1473,12 +1473,37 @@ internal sealed partial class SettingsWindow : Window
             }
         };
         verLine.Children.Add(verText);
+
+        Border siteBadge = new Border
+        {
+            Background = BrushOf(0xF5E8C8),
+            BorderBrush = BrushOf(0xE6CF9B),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(6, 1, 6, 1),
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand,
+            ToolTip = "打开官网 cat.poxxzz.xyz",
+            Child = new TextBlock
+            {
+                Text = "官网",
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = BrushOf(0x8A5B14)
+            }
+        };
+        siteBadge.MouseEnter += delegate { siteBadge.Background = BrushOf(0xFFE5A8); };
+        siteBadge.MouseLeave += delegate { siteBadge.Background = BrushOf(0xF5E8C8); };
+        siteBadge.MouseLeftButtonUp += delegate { UpdateManager.OpenReleasePage("https://cat.poxxzz.xyz"); };
+        verLine.Children.Add(siteBadge);
+
         verLine.Children.Add(new Border
         {
             Background = BrushOf(0xEDE4D1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(6, 1, 6, 1),
-            Margin = new Thickness(7, 0, 0, 0),
+            Margin = new Thickness(5, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
@@ -1490,13 +1515,22 @@ internal sealed partial class SettingsWindow : Window
         });
         about.Children.Add(verLine);
 
+        about.Children.Add(new TextBlock
+        {
+            Text = "Catnesday — Every day is Cat's Day. · 陪你敲完这一周",
+            FontSize = 10.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = BrushOf(0x987442),
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+
         updateStatusText = new TextBlock
         {
             Text = "优先从 Gitee 镜像获取最新正式版与热更补丁，升级后自动清理临时文件",
             FontSize = 11,
             Foreground = BrushOf(0x857564),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 3, 0, 0)
+            Margin = new Thickness(0, 2, 0, 0)
         };
         about.Children.Add(updateStatusText);
         updateRow.Children.Add(about);

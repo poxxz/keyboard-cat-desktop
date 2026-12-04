@@ -1,15 +1,19 @@
-# 键盘小黑猫
+# 星期三的键盘（Catnesday）
 
-一只住在桌面上的小猫：你打字它跟着敲键盘，你点鼠标它跟着点，接上手柄它抱着手柄玩；你听歌、看视频、开会、写代码、赶图，它还会看懂你在干嘛，换上对应的小道具陪你。默认猫咪是金眼黑猫「星期三」。
+> **陪你敲完这一周 · Every day is Cat's Day.**
+> 官网：[cat.poxxzz.xyz](https://cat.poxxzz.xyz)
 
-本仓库 fork 自 [liangcyprus855-ship-it/keyboard-cat-desktop](https://github.com/liangcyprus855-ship-it/keyboard-cat-desktop)，现已独立发展和发布：新增的猫咪样式、手柄模式、皮肤工坊、场景互动和国内下载通道都在这里，上游没有这些内容。当前版本 **v1.9.5**，完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+一只住在桌面上的小猫：你打字它跟着敲键盘，你点鼠标它跟着点，接上手柄它抱着手柄玩；你听歌、看视频、开会、写代码、办公、赶图，它还会看懂你在干嘛，换上对应的小道具陪你。默认猫咪是金眼黑猫「星期三」。
+
+本仓库 fork 自 [liangcyprus855-ship-it/keyboard-cat-desktop](https://github.com/liangcyprus855-ship-it/keyboard-cat-desktop)，现已独立发展和发布：新增的猫咪样式、手柄模式、皮肤工坊、场景互动、节假日提醒与国内下载/热更新通道都在这里，上游没有这些内容。当前版本 **v1.9.6**，完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 下载
 
+- **官网**：[cat.poxxzz.xyz](https://cat.poxxzz.xyz)
 - **GitHub**：[本仓库 Releases](https://github.com/poxxz/keyboard-cat-desktop/releases/latest)
 - **Gitee（国内推荐，速度快）**：[镜像仓库 Releases](https://gitee.com/poxxz/keyboard-cat-desktop/releases)
 
-支持 Windows 10 / 11。每个版本同时提供免安装绿色版 `KeyboardCat.exe` 和 NSIS 安装包。装好后应用会自动检查更新，更新源优先走 Gitee、GitHub 兜底，国内网络也能正常升级。首次启动有三步互动引导，敲几下键盘、挑只猫、配一套键鼠就能上手。
+支持 Windows 10 / 11。每个版本同时提供免安装绿色版 `KeyboardCat.exe` 和 NSIS 安装包。装好后应用会自动检查更新（Gitee 优先、GitHub 兜底），支持气泡原地进度条一键升级与轻量热更新。首次启动有三步互动引导，敲几下键盘、挑只猫、配一套键鼠就能上手。
 
 ## 功能
 
@@ -30,7 +34,8 @@
 - 看视频（B 站、爱奇艺、腾讯视频、抖音、直播等）：捧着爆米花一起看，并联动耳机 / 音箱状态
 - 开会（腾讯会议、飞书、钉钉等）：戴耳麦、配 2.5D 线圈本，安静陪伴
 - 全屏游戏：陪战模式
-- 用 AI 工具：Claude、ChatGPT、Gemini、DeepSeek、Kimi、豆包、Cursor、Copilot、Codex、Antigravity、Windsurf、Trae、Qoder 共 13 款，各有专属角标和提示语
+- 用 AI 工具：Claude、WorkBuddy、ChatGPT、Gemini、DeepSeek、Kimi、豆包、Cursor、Copilot、Codex、Antigravity、Windsurf、Trae、Qoder 共 14 款，各有专属角标和提示语
+- 办公与文档（Word、Excel、PowerPoint、WPS、XMind、Outlook / 网易邮箱大师等邮箱与在线文档）：金丝眼镜、条纹领带、2.5D 文件夹、专属角标与 25 分钟文档 `Ctrl+S` 提醒
 - 做设计（Photoshop、Figma、Premiere、剪映等）：戴贝雷帽、拿 2.5D 调色盘
 - 做 CAD / 3D（AutoCAD、SolidWorks、Blender、中望、浩辰等）：戴安全帽、抱 2.5D 蓝图卷，连续工作 25 分钟还会提醒你按 `Ctrl+S`
 - 写代码：戴上专注小眼镜，耳边亮起编辑器专属角标——VS Code、Visual Studio、JetBrains、终端各有一款

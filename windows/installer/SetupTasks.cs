@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -33,7 +33,8 @@ static class SetupTasks
                 uint id;GetWindowThreadProcessId(h,out id);
                 if(id!=(uint)process.Id)return true;
                 var title=new StringBuilder(128);GetWindowText(h,title,title.Capacity);
-                if(title.ToString()!="键盘小黑猫")return true;
+                string t=title.ToString();
+                if(t!="键盘小黑猫" && t!="星期三的键盘")return true;
                 pet=h;return false;
             },IntPtr.Zero);
             if(process.HasExited)continue;
@@ -56,7 +57,7 @@ static class SetupTasks
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             link.TargetPath=target;
             link.WorkingDirectory=Path.GetDirectoryName(target);
-            link.Description="启动键盘小黑猫";
+            link.Description="启动星期三的键盘 · 陪你敲完这一周";
             link.IconLocation=target+",0";
             link.Save();
         }

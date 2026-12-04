@@ -58,7 +58,7 @@ internal sealed class DebugWindow : Window
     public DebugWindow(Callbacks callbacks)
     {
         cb = callbacks ?? new Callbacks();
-        Title = "键盘小黑猫 · 调试台";
+        Title = "星期三的键盘 · 调试台";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;

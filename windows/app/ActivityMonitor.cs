@@ -1017,7 +1017,7 @@ internal static class ActivityMonitor
         if (proc.Contains("claude") || proc.Contains("workbuddy") || proc.Contains("codebuddy")) return false;
         if (!string.IsNullOrEmpty(MatchCreativeDesign(proc, titleLower, isBrowser))) return false;
         if (!string.IsNullOrEmpty(MatchEngineeringCad(proc, titleLower, isBrowser))) return false;
-        if (proc == "keycatdesktop" || proc == "keyboardcat" || proc == "键盘小黑猫") return false;
+        if (proc == "keycatdesktop" || proc == "keyboardcat" || proc == "键盘小黑猫" || proc == "星期三的键盘" || proc == "catnesday") return false;
         return true;
     }
 
