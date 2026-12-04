@@ -85,7 +85,14 @@ internal sealed class PetWindow : Window
     private WhatsNewWindow whatsNewWindow;
     private DebugWindow debugWindow;
     private UpdateManager.CheckResult pendingUpdate;
+    private Action pendingHotfixNow;
     private Action pendingHotfixOnExit;
+    private string stagedHotfixKey = "";
+    private string lastNotifiedUpdateKey = "";
+    private string lastAfternoonCheckDate = "";
+    private DateTime lastUpdateCheckUtc = DateTime.MinValue;
+    private volatile bool updateCheckInFlight;
+    private int afternoonCheckMinuteOffset;
     private bool bubbleUpdateBusy;
     private string lastHolidayOutfitDate = "";
     private HolidayOutfitKind? debugHolidayOverride;
@@ -156,6 +163,7 @@ internal sealed class PetWindow : Window
         HotConfigManager.Start();
         HolidayManager.Start();
         RefreshTodayHolidayOutfit(DateTime.Now);
+        afternoonCheckMinuteOffset = uiRandom.Next(0, 16);
         if (settings.ContextInteraction) ActivityMonitor.Start();
         UpdateManager.CleanupLeftovers();
         ApplySize();
@@ -275,56 +283,77 @@ internal sealed class PetWindow : Window
         }
     }
 
-    private void StartBackgroundUpdateCheck()
+    private void StartBackgroundUpdateCheck(int delayMs = 4500)
     {
+        if (updateCheckInFlight || disposed) return;
+        updateCheckInFlight = true;
+        lastUpdateCheckUtc = DateTime.UtcNow;
         ThreadPool.QueueUserWorkItem(delegate
         {
-            Thread.Sleep(4500);
-            if (disposed) return;
-            UpdateManager.CheckResult res = UpdateManager.CheckLatest();
-            if (disposed || res == null || !string.IsNullOrEmpty(res.Error) || !res.HasUpdate) return;
-
-            if (res.IsHotfix)
+            try
             {
-                Action launchNow, launchOnExit;
-                string hotErr = UpdateManager.DownloadHotfixAndStage(res, null, out launchNow, out launchOnExit);
-                if (string.IsNullOrEmpty(hotErr) && launchNow != null)
-                {
-                    Dispatcher.BeginInvoke(new Action(delegate
-                    {
-                        if (disposed) return;
-                        pendingUpdate = res;
-                        pendingHotfixOnExit = launchOnExit;
-                        if (settingsWindow != null) settingsWindow.NotifyUpdateAvailable(res);
-                        if (IsVisible && !PasswordMonitor.IsPasswordFocused)
-                        {
-                            SpeechBubbleWindow b = EnsureBubble();
-                            b.ShowBubble(
-                                BubbleBadgeKind.Hotfix, 0x16A34Au,
-                                "已在后台静默热更至 v" + res.LatestDisplayVersion,
-                                "无需重下安装包，点「立即生效」秒速重启，或在下次退出后自动生效喵~",
-                                22.0,
-                                "立即生效", delegate
-                                {
-                                    pendingHotfixOnExit = null;
-                                    launchNow();
-                                    Close();
-                                },
-                                "下次再说", null, null, false);
-                            PositionBubbleNearCat();
-                        }
-                    }));
-                    return;
-                }
-            }
-
-            Dispatcher.BeginInvoke(new Action(delegate
-            {
+                if (delayMs > 0) Thread.Sleep(delayMs);
                 if (disposed) return;
-                pendingUpdate = res;
-                if (settingsWindow != null) settingsWindow.NotifyUpdateAvailable(res);
-                ShowStartupUpdateBubble(res);
-            }));
+                UpdateManager.CheckResult res = UpdateManager.CheckLatest();
+                if (disposed || res == null || !string.IsNullOrEmpty(res.Error) || !res.HasUpdate) return;
+
+                string releaseKey = (res.LatestVersion ?? "") + ":" + (res.RemoteCommitSha ?? "");
+
+                if (res.IsHotfix)
+                {
+                    if (string.Equals(stagedHotfixKey, releaseKey, StringComparison.Ordinal))
+                        return;
+                    Action launchNow, launchOnExit;
+                    string hotErr = UpdateManager.DownloadHotfixAndStage(res, null, out launchNow, out launchOnExit);
+                    if (string.IsNullOrEmpty(hotErr) && launchNow != null)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            if (disposed) return;
+                            pendingUpdate = res;
+                            pendingHotfixNow = launchNow;
+                            pendingHotfixOnExit = launchOnExit;
+                            stagedHotfixKey = releaseKey;
+                            if (settingsWindow != null) settingsWindow.NotifyUpdateAvailable(res);
+                            if (string.Equals(lastNotifiedUpdateKey, releaseKey, StringComparison.Ordinal)) return;
+                            lastNotifiedUpdateKey = releaseKey;
+                            if (IsVisible && !PasswordMonitor.IsPasswordFocused)
+                            {
+                                SpeechBubbleWindow b = EnsureBubble();
+                                b.ShowBubble(
+                                    BubbleBadgeKind.Hotfix, 0x16A34Au,
+                                    "已在后台静默热更至 v" + res.LatestDisplayVersion,
+                                    "点「立即生效」秒速重启；或在你离开空闲 / 退出时无感自动生效喵~",
+                                    22.0,
+                                    "立即生效", delegate
+                                    {
+                                        pendingHotfixNow = null;
+                                        pendingHotfixOnExit = null;
+                                        launchNow();
+                                        Close();
+                                    },
+                                    "下次再说", null, null, false);
+                                PositionBubbleNearCat();
+                            }
+                        }));
+                        return;
+                    }
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (disposed) return;
+                    pendingUpdate = res;
+                    if (settingsWindow != null) settingsWindow.NotifyUpdateAvailable(res);
+                    if (string.Equals(lastNotifiedUpdateKey, releaseKey, StringComparison.Ordinal)) return;
+                    lastNotifiedUpdateKey = releaseKey;
+                    ShowStartupUpdateBubble(res);
+                }));
+            }
+            finally
+            {
+                updateCheckInFlight = false;
+            }
         });
     }
 
@@ -404,6 +433,7 @@ internal sealed class PetWindow : Window
                 {
                     restartDelay.Stop();
                     if (disposed) return;
+                    pendingHotfixNow = null;
                     pendingHotfixOnExit = null;
                     launchUpdater();
                     Close();
@@ -706,12 +736,45 @@ internal sealed class PetWindow : Window
         }
 
         DateTime nowLocal = DateTime.Now;
+        string todayStr = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         RefreshTodayHolidayOutfit(nowLocal);
         HolidayManager.CheckPeriodicRefresh(nowLocal);
 
-        if (!IsVisible) return;
+        // Daily afternoon background update catch-up (14:30 + 0~15 min jitter) for long-running / never-reboot PCs.
+        if (settings.AutoCheckUpdate && !updateCheckInFlight && !bubbleUpdateBusy && lastAfternoonCheckDate != todayStr)
+        {
+            DateTime afternoonTarget = new DateTime(nowLocal.Year, nowLocal.Month, nowLocal.Day, 14, 30, 0)
+                .AddMinutes(afternoonCheckMinuteOffset);
+            if (nowLocal >= afternoonTarget)
+            {
+                lastAfternoonCheckDate = todayStr;
+                if ((nowUtc - lastUpdateCheckUtc).TotalHours >= 2.0)
+                {
+                    DebugLog.Write("UPD", "Daily afternoon scheduled update check triggered");
+                    StartBackgroundUpdateCheck(0);
+                }
+            }
+        }
 
-        string todayStr = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        // If a hotfix was already downloaded & staged, silently swap and restart once the user is away/idle >= 10 min
+        // with no dialogs/bubbles open and not in meeting/gaming/password/hidden mode.
+        if (pendingHotfixNow != null && !bubbleUpdateBusy && !userHidden && !quietMode && IsVisible
+            && (now - cat.LastActivityTime) >= 600.0
+            && (settingsWindow == null || !settingsWindow.IsVisible)
+            && (debugWindow == null || !debugWindow.IsVisible)
+            && (whatsNewWindow == null || !whatsNewWindow.IsVisible)
+            && (bubbleWindow == null || !bubbleWindow.IsShowing))
+        {
+            DebugLog.Write("UPD", "User idle >= 10m with staged hotfix -> applying silently");
+            Action applyHotfix = pendingHotfixNow;
+            pendingHotfixNow = null;
+            pendingHotfixOnExit = null;
+            applyHotfix();
+            Close();
+            return;
+        }
+
+        if (!IsVisible) return;
 
         // 2. Mealtime reminder check (lunch & dinner, deferred cleanly during meetings/fullscreen gaming)
         if (settings.ContextInteraction && settings.MealReminder)
