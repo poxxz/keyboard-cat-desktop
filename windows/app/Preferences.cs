@@ -25,6 +25,7 @@ internal sealed class Preferences
     public string LastFestivalGreetKey = "";
     public CatStyle Cat = CatStyle.Wednesday;
     public string CustomSkinId = "";
+    public bool SeenWorkshopV2Notice = false;
     public KeyboardStyle Keyboard = KeyboardStyle.Classic;
     public MouseStyle Mouse = MouseStyle.Classic;
     public GamepadStyle Gamepad = GamepadStyle.Xbox;
@@ -89,6 +90,7 @@ internal sealed class Preferences
                 p.Cat = ReadStyle(root, "catStyle", p.Cat);
                 if (p.Cat == CatStyle.Black) p.Cat = CatStyle.Wednesday;
                 p.CustomSkinId = ((string)root.Attribute("customSkinId") ?? "").Trim();
+                p.SeenWorkshopV2Notice = (bool?)root.Attribute("seenWorkshopV2Notice") ?? false;
                 p.Keyboard = ReadStyle(root, "keyboard", p.Keyboard);
                 p.Mouse = ReadStyle(root, "mouse", p.Mouse);
                 p.Gamepad = ReadStyle(root, "gamepad", p.Gamepad);
@@ -151,6 +153,7 @@ internal sealed class Preferences
                 new XAttribute("lastWorkdayRemindDate", LastWorkdayRemindDate ?? ""),
                 new XAttribute("lastFestivalGreetKey", LastFestivalGreetKey ?? ""),
                 new XAttribute("catStyle", Cat), new XAttribute("customSkinId", CustomSkinId ?? ""),
+                new XAttribute("seenWorkshopV2Notice", SeenWorkshopV2Notice),
                 new XAttribute("keyboard", Keyboard), new XAttribute("mouse", Mouse),
                 new XAttribute("gamepad", Gamepad), new XAttribute("gamepadMode", Mode));
             string tmp = FileName + ".tmp";

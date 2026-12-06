@@ -107,8 +107,13 @@ internal static class GamepadInput
     {
         while (running)
         {
-            for (uint i = 0; i < 4; i++) PollSlot(i);
-            Thread.Sleep(16);
+            bool anyConnected = false;
+            for (uint i = 0; i < 4; i++)
+            {
+                PollSlot(i);
+                if (slots[i].Connected) anyConnected = true;
+            }
+            Thread.Sleep(anyConnected ? 16 : 250);
         }
     }
 

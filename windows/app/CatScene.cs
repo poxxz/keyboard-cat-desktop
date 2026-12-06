@@ -119,6 +119,7 @@ internal sealed class CatScene : FrameworkElement
     private bool inBurstEpisode;
     public CatStyle Cat = CatStyle.Wednesday;
     public CompiledSkin CustomSkin;
+    public CompiledSkinV2 CustomSkinV2;
     public KeyboardStyle Keyboard = KeyboardStyle.Classic;
     public MouseStyle Mouse = MouseStyle.Classic;
     public GamepadStyle Gamepad = GamepadStyle.Xbox;
@@ -144,6 +145,23 @@ internal sealed class CatScene : FrameworkElement
                 (allowPetHand && pointerKnown &&
                  (dragHoldProgress > 0.03 || (petZone != PetZone.None && !InPasswordMode)));
         }
+    }
+
+    // Returns true when active input, petting, dragging, particles, or lively idle animations benefit from 60fps.
+    // Returns false during calm idle sitting/loafing/sleeping so PetWindow can step down to ~28fps and save CPU.
+    public bool NeedsHighFrameRate(double now)
+    {
+        if (dragActive || dragLiftBlend > 0.01 || dragHoldProgress > 0.01) return true;
+        if (petZone != PetZone.None || petParticles.Count > 0 || happyPetBlend > 0.02 || impatientBlend > 0.02) return true;
+        if (caps.Count > 0 || strikes.Count > 0 || leftActivity > 0.02 || rightActivity > 0.02) return true;
+        if (leftDown || rightDown || fastDuration > 0.05 || sweatBlend > 0.02 || angerBlend > 0.02) return true;
+        if (now - lastKey < 1.5 || now - lastMove < 1.2 || now - leftClickAt < 0.8 || now - rightClickAt < 0.8 || now - lastPadActivity < 1.5) return true;
+        if (idleAction == IdleAction.HuntBug || idleAction == IdleAction.Groom || idleAction == IdleAction.PlayYarn
+            || idleAction == IdleAction.PushThing || idleAction == IdleAction.Stretch || idleAction == IdleAction.Knead
+            || idleAction == IdleAction.Yawn || idleAction == IdleAction.EarTwitch) return true;
+        if (previewKind != ContextPreviewKind.None && now < previewUntil) return true;
+        if (IsReminderActive || celebrateBlend > 0.02 || popcornMunchBlend > 0.02 || audioBeatLevel > 0.08) return true;
+        return false;
     }
 
     public void SetDragVisual(bool allowVisualHand, double holdProgress, bool isDragging)
@@ -576,9 +594,11 @@ internal sealed class CatScene : FrameworkElement
 
         double hitMargin = (petZone != PetZone.None && !InPasswordMode && !dragActive) ? PetHysteresisMargin : 0.0;
         PetZone zone = allowPetHand
-            ? (CustomSkin != null
-                ? CustomSkinArt.ContainsCat(CustomSkin, p, time, gazeX, gazeY, left, sleepBlend, hitMargin)
-                : CatArt.ContainsCat(Cat, p, time, gazeX, gazeY, left, sleepBlend, hitMargin))
+            ? (CustomSkinV2 != null
+                ? SkinV2Renderer.ContainsCat(CustomSkinV2, p, time, gazeX, gazeY, left, sleepBlend, hitMargin)
+                : (CustomSkin != null
+                    ? CustomSkinArt.ContainsCat(CustomSkin, p, time, gazeX, gazeY, left, sleepBlend, hitMargin)
+                    : CatArt.ContainsCat(Cat, p, time, gazeX, gazeY, left, sleepBlend, hitMargin)))
             : PetZone.None;
 
         if (zone != PetZone.None && !InPasswordMode && !dragActive)
@@ -1923,7 +1943,9 @@ internal sealed class CatScene : FrameworkElement
 
     private void DrawActiveCat(DrawingContext dc, double pawRaised, Action<DrawingContext> between, CatMood mood)
     {
-        if (CustomSkin != null)
+        if (CustomSkinV2 != null)
+            SkinV2Renderer.Draw(dc, CustomSkinV2, time, gazeX, gazeY, blink, left, right, leftActivity, rightActivity, pawRaised, between, mood);
+        else if (CustomSkin != null)
             CustomSkinArt.Draw(dc, CustomSkin, time, gazeX, gazeY, blink, left, right, leftActivity, rightActivity, pawRaised, between, mood);
         else
             CatArt.DrawStyled(dc, Cat, time, gazeX, gazeY, blink, left, right, leftActivity, rightActivity, pawRaised, between, mood);
