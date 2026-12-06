@@ -147,6 +147,23 @@ internal sealed class CatScene : FrameworkElement
         }
     }
 
+    // Returns true when active input, petting, dragging, particles, or lively idle animations benefit from 60fps.
+    // Returns false during calm idle sitting/loafing/sleeping so PetWindow can step down to ~28fps and save CPU.
+    public bool NeedsHighFrameRate(double now)
+    {
+        if (dragActive || dragLiftBlend > 0.01 || dragHoldProgress > 0.01) return true;
+        if (petZone != PetZone.None || petParticles.Count > 0 || happyPetBlend > 0.02 || impatientBlend > 0.02) return true;
+        if (caps.Count > 0 || strikes.Count > 0 || leftActivity > 0.02 || rightActivity > 0.02) return true;
+        if (leftDown || rightDown || fastDuration > 0.05 || sweatBlend > 0.02 || angerBlend > 0.02) return true;
+        if (now - lastKey < 1.5 || now - lastMove < 1.2 || now - leftClickAt < 0.8 || now - rightClickAt < 0.8 || now - lastPadActivity < 1.5) return true;
+        if (idleAction == IdleAction.HuntBug || idleAction == IdleAction.Groom || idleAction == IdleAction.PlayYarn
+            || idleAction == IdleAction.PushThing || idleAction == IdleAction.Stretch || idleAction == IdleAction.Knead
+            || idleAction == IdleAction.Yawn || idleAction == IdleAction.EarTwitch) return true;
+        if (previewKind != ContextPreviewKind.None && now < previewUntil) return true;
+        if (IsReminderActive || celebrateBlend > 0.02 || popcornMunchBlend > 0.02 || audioBeatLevel > 0.08) return true;
+        return false;
+    }
+
     public void SetDragVisual(bool allowVisualHand, double holdProgress, bool isDragging)
     {
         allowPetHand = allowVisualHand;

@@ -20,7 +20,12 @@ internal sealed partial class WorkshopWindow
     private int selectedPatchIndex = -1;
     private bool draggingPatch;
     private bool pushedPatchDragUndo;
-    private Point patchDragLastLocal;
+    private Vector patchDragCanvasOffset;
+
+    private bool panningStage;
+    private Point panStartStage;
+    private double panOriginX, panOriginY;
+    private TextBlock zoomLabel;
 
     private bool paintingStroke;
     private readonly List<Point> liveStrokePts = new List<Point>();
@@ -51,6 +56,84 @@ internal sealed partial class WorkshopWindow
     private Border patchColorDot, brushColorDot;
     private TextBlock stageHintText;
 
+    private UIElement BuildStageZoomPill()
+    {
+        Border pill = new Border
+        {
+            Background = TopBarBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9), Padding = new Thickness(2),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 38, 9, 0), SnapsToDevicePixels = true
+        };
+        StackPanel row = new StackPanel { Orientation = Orientation.Horizontal };
+
+        row.Children.Add(MakeZoomChip("−", "缩小画布", delegate { StepStageZoom(1.0 / 1.2); }));
+
+        zoomLabel = new TextBlock
+        {
+            Text = "100%", FontSize = 10.2, FontWeight = FontWeights.Bold, Foreground = TextPrimary,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            MinWidth = 36, TextAlignment = TextAlignment.Center
+        };
+        Border resetBtn = new Border
+        {
+            Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(1),
+            CornerRadius = new CornerRadius(6), Background = Brushes.Transparent,
+            Cursor = Cursors.Hand, ToolTip = "点击恢复 100% 视图", SnapsToDevicePixels = true,
+            Child = zoomLabel
+        };
+        resetBtn.MouseEnter += delegate { resetBtn.Background = CreamUi.HoverBg; };
+        resetBtn.MouseLeave += delegate { resetBtn.Background = Brushes.Transparent; };
+        resetBtn.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        resetBtn.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (stageHost != null)
+            {
+                stageHost.ResetView();
+                UpdateZoomLabel();
+                stageHost.InvalidateVisual();
+            }
+        };
+        row.Children.Add(resetBtn);
+
+        row.Children.Add(MakeZoomChip("+", "放大画布", delegate { StepStageZoom(1.2); }));
+
+        pill.Child = row;
+        return pill;
+    }
+
+    private Border MakeZoomChip(string label, string tip, Action onClick)
+    {
+        Border b = new Border
+        {
+            Width = 22, Height = 20, Margin = new Thickness(1),
+            CornerRadius = new CornerRadius(6), Background = CardBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand, ToolTip = tip, SnapsToDevicePixels = true,
+            Child = new TextBlock { Text = label, FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        };
+        b.MouseEnter += delegate { b.Background = CreamUi.HoverBg; };
+        b.MouseLeave += delegate { b.Background = CardBg; };
+        b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (onClick != null) onClick(); };
+        return b;
+    }
+
+    private void StepStageZoom(double factor)
+    {
+        if (stageHost == null) return;
+        Point center = new Point(stageHost.ActualWidth * 0.5, stageHost.ActualHeight * 0.48);
+        stageHost.SetZoomAround(stageHost.Zoom * factor, center);
+        UpdateZoomLabel();
+        stageHost.InvalidateVisual();
+    }
+
+    private void UpdateZoomLabel()
+    {
+        if (zoomLabel != null && stageHost != null)
+            zoomLabel.Text = ((int)Math.Round(stageHost.Zoom * 100.0)).ToString(CultureInfo.InvariantCulture) + "%";
+    }
+
     private UIElement BuildCanvasToolStrip()
     {
         Border pill = new Border
@@ -73,7 +156,7 @@ internal sealed partial class WorkshopWindow
     {
         Border b = new Border
         {
-            Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(1),
+            Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(1.5, 1, 1.5, 1),
             CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent,
             Cursor = Cursors.Hand, SnapsToDevicePixels = true,
             Child = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary }
@@ -104,6 +187,7 @@ internal sealed partial class WorkshopWindow
             stageHost.Cursor = (mode == CanvasToolMode.Brush || mode == CanvasToolMode.Eraser)
                 ? Cursors.Cross : (mode == CanvasToolMode.Patch ? Cursors.Hand : Cursors.Arrow);
         }
+        SyncAnimTimerState();
         SyncAdvancedControls();
         if (stageHost != null) stageHost.InvalidateVisual();
     }
@@ -181,18 +265,18 @@ internal sealed partial class WorkshopWindow
         // --- Card 1: P3 Free Patches (8 stamps + inspector) ---
         StackPanel pBody = new StackPanel();
 
-        // Zone selector row
+        // Zone selector row (all 8 patch stamps work on ANY zone; dragging across body parts also auto-switches!)
         DockPanel pTopRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        pTopRow.Children.Add(new TextBlock { Text = "粘贴分区", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+        pTopRow.Children.Add(new TextBlock { Text = "新增落点", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
         StackPanel pzRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        AddZonePill(pzRow, patchZoneBtns, SkinV2Zone.Head, "头部", delegate(SkinV2Zone z) { activePatchZone = z; SyncAdvancedControls(); });
-        AddZonePill(pzRow, patchZoneBtns, SkinV2Zone.Body, "身体", delegate(SkinV2Zone z) { activePatchZone = z; SyncAdvancedControls(); });
-        AddZonePill(pzRow, patchZoneBtns, SkinV2Zone.Tail, "尾巴", delegate(SkinV2Zone z) { activePatchZone = z; SyncAdvancedControls(); });
+        AddZonePill(pzRow, patchZoneBtns, SkinV2Zone.Head, "头部", OnPickPatchZone);
+        AddZonePill(pzRow, patchZoneBtns, SkinV2Zone.Body, "身体", OnPickPatchZone);
+        AddZonePill(pzRow, patchZoneBtns, SkinV2Zone.Tail, "尾巴", OnPickPatchZone);
         DockPanel.SetDock(pzRow, Dock.Right);
         pTopRow.Children.Add(pzRow);
         pBody.Children.Add(pTopRow);
 
-        // 8 Patch Stamp Buttons (4 x 2)
+        // 8 Patch Stamp Buttons (4 x 2) — unrestricted across Head/Body/Tail!
         UniformGrid stampGrid = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 6) };
         var stamps = new[]
         {
@@ -211,7 +295,7 @@ internal sealed partial class WorkshopWindow
             string nm = stamps[i].N;
             Border sb = new Border
             {
-                Margin = new Thickness(2), Padding = new Thickness(2, 5, 2, 5),
+                Margin = new Thickness(2, 2, 2, 2), Padding = new Thickness(2, 5, 2, 5),
                 CornerRadius = new CornerRadius(7), Background = ItemBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand, SnapsToDevicePixels = true,
                 Child = new TextBlock { Text = nm, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
@@ -266,8 +350,9 @@ internal sealed partial class WorkshopWindow
         });
         insp.Children.Add(pSlGrid);
 
-        DockPanel pActRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
-        chkPatchFlip = new CreamCheckBox("翻转");
+        // Spacious 2-row action bar so borders never crowd or clip at 125%/150% DPI
+        DockPanel pActRow1 = new DockPanel { Margin = new Thickness(0, 5, 0, 4) };
+        chkPatchFlip = new CreamCheckBox("水平翻转") { VerticalAlignment = VerticalAlignment.Center };
         chkPatchFlip.Changed += delegate
         {
             if (syncing) return;
@@ -278,16 +363,19 @@ internal sealed partial class WorkshopWindow
             RecompileAndSync();
         };
         DockPanel.SetDock(chkPatchFlip, Dock.Left);
-        pActRow.Children.Add(chkPatchFlip);
+        pActRow1.Children.Add(chkPatchFlip);
 
-        StackPanel pBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        pBtns.Children.Add(MakeTinyBtn("镜像复制", MirrorDuplicateSelectedPatch));
-        pBtns.Children.Add(MakeTinyBtn("上移", delegate { MoveSelectedPatch(1); }));
-        pBtns.Children.Add(MakeTinyBtn("下移", delegate { MoveSelectedPatch(-1); }));
-        pBtns.Children.Add(MakeTinyBtn("删除", DeleteSelectedPatch));
-        DockPanel.SetDock(pBtns, Dock.Right);
-        pActRow.Children.Add(pBtns);
-        insp.Children.Add(pActRow);
+        Border mirrorDupBtn = MakeTinyBtn("镜像复制", MirrorDuplicateSelectedPatch);
+        mirrorDupBtn.HorizontalAlignment = HorizontalAlignment.Right;
+        DockPanel.SetDock(mirrorDupBtn, Dock.Right);
+        pActRow1.Children.Add(mirrorDupBtn);
+        insp.Children.Add(pActRow1);
+
+        UniformGrid pActRow2 = new UniformGrid { Columns = 3 };
+        pActRow2.Children.Add(MakeTinyBtn("上移一层", delegate { MoveSelectedPatch(1); }));
+        pActRow2.Children.Add(MakeTinyBtn("下移一层", delegate { MoveSelectedPatch(-1); }));
+        pActRow2.Children.Add(MakeTinyBtn("删除贴花", DeleteSelectedPatch));
+        insp.Children.Add(pActRow2);
 
         Border inspWrap = new Border
         {
@@ -298,29 +386,31 @@ internal sealed partial class WorkshopWindow
         patchInspectorBox = inspWrap;
         pBody.Children.Add(inspWrap);
 
-        Border patchCard = MakeCard("自由贴花（画布直接拖拽）", "", pBody);
+        Border patchCard = MakeCard("自由贴花（任意部位拖拽）", "", pBody);
         patchCountText = FindCardSubtitle(patchCard);
         root.Children.Add(patchCard);
 
         // --- Card 2: P4 Freehand Brush & Whole-Stroke Eraser ---
         StackPanel bBody = new StackPanel();
 
-        DockPanel bModeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        StackPanel bmBtns = new StackPanel { Orientation = Orientation.Horizontal };
+        // Row 1: Spacious 2-column mode selector (prevents border clipping on Brush/Eraser chips!)
+        UniformGrid bModeGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 6) };
         brushModePill = MakeToolModeChip("自由画笔", delegate { SetCanvasTool(CanvasToolMode.Brush); });
         eraserModePill = MakeToolModeChip("整笔橡皮", delegate { SetCanvasTool(CanvasToolMode.Eraser); });
-        bmBtns.Children.Add(brushModePill);
-        bmBtns.Children.Add(eraserModePill);
-        DockPanel.SetDock(bmBtns, Dock.Left);
-        bModeRow.Children.Add(bmBtns);
+        bModeGrid.Children.Add(brushModePill);
+        bModeGrid.Children.Add(eraserModePill);
+        bBody.Children.Add(bModeGrid);
 
+        // Row 2: Dedicated drawing zone row with comfortable spacing
+        DockPanel bZoneRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        bZoneRow.Children.Add(new TextBlock { Text = "绘制分区", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
         StackPanel bzRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        AddZonePill(bzRow, brushZoneBtns, SkinV2Zone.Head, "头", delegate(SkinV2Zone z) { activeBrushZone = z; SyncAdvancedControls(); });
-        AddZonePill(bzRow, brushZoneBtns, SkinV2Zone.Body, "身", delegate(SkinV2Zone z) { activeBrushZone = z; SyncAdvancedControls(); });
-        AddZonePill(bzRow, brushZoneBtns, SkinV2Zone.Tail, "尾", delegate(SkinV2Zone z) { activeBrushZone = z; SyncAdvancedControls(); });
+        AddZonePill(bzRow, brushZoneBtns, SkinV2Zone.Head, "头部", delegate(SkinV2Zone z) { activeBrushZone = z; SyncAdvancedControls(); });
+        AddZonePill(bzRow, brushZoneBtns, SkinV2Zone.Body, "身体", delegate(SkinV2Zone z) { activeBrushZone = z; SyncAdvancedControls(); });
+        AddZonePill(bzRow, brushZoneBtns, SkinV2Zone.Tail, "尾巴", delegate(SkinV2Zone z) { activeBrushZone = z; SyncAdvancedControls(); });
         DockPanel.SetDock(bzRow, Dock.Right);
-        bModeRow.Children.Add(bzRow);
-        bBody.Children.Add(bModeRow);
+        bZoneRow.Children.Add(bzRow);
+        bBody.Children.Add(bZoneRow);
 
         DockPanel bColRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         StackPanel bColorPick = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
@@ -354,7 +444,7 @@ internal sealed partial class WorkshopWindow
         slBrushOpacity = AddMiniSlider(bSlGrid, "透明", 0.1, 1.0, brushOpacity, "0%", out valBrushOpacity, delegate(double v) { brushOpacity = v; });
         bBody.Children.Add(bSlGrid);
 
-        StackPanel bClearRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
+        UniformGrid bClearRow = new UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
         bClearRow.Children.Add(MakeTinyBtn("清空当前区", delegate
         {
             if (editing.Strokes == null || editing.Strokes.Count == 0) return;
@@ -374,7 +464,7 @@ internal sealed partial class WorkshopWindow
         bBody.Children.Add(bClearRow);
 
         Border brushCard = MakeCard("自由画笔（自动平滑裁剪）", "", bBody);
-        brushCard.Margin = new Thickness(0);
+        brushCard.Margin = new Thickness(0, 0, 0, 2);
         strokeCountText = FindCardSubtitle(brushCard);
         root.Children.Add(brushCard);
 
@@ -394,10 +484,10 @@ internal sealed partial class WorkshopWindow
     {
         Border b = new Border
         {
-            Margin = new Thickness(2, 0, 0, 0), Padding = new Thickness(7, 2.5, 7, 2.5),
+            Margin = new Thickness(2.5, 1.5, 1, 1.5), Padding = new Thickness(8, 3, 8, 3),
             CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
             Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
-            Child = new TextBlock { Text = label, FontSize = 10.2, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary }
+            Child = new TextBlock { Text = label, FontSize = 10.2, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
         };
         b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
         b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; onPick(z); };
@@ -409,10 +499,10 @@ internal sealed partial class WorkshopWindow
     {
         Border b = new Border
         {
-            Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 3, 8, 3),
+            Margin = new Thickness(2, 1.5, 2, 1.5), Padding = new Thickness(8, 4.5, 8, 4.5),
             CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
             Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
-            Child = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary }
+            Child = new TextBlock { Text = label, FontSize = 10.8, FontWeight = FontWeights.Bold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
         };
         b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
         b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; onClick(); };
@@ -423,10 +513,10 @@ internal sealed partial class WorkshopWindow
     {
         Border b = new Border
         {
-            Margin = new Thickness(3, 0, 0, 0), Padding = new Thickness(6, 2.5, 6, 2.5),
+            Margin = new Thickness(2, 1.5, 2, 1.5), Padding = new Thickness(6, 3.5, 6, 3.5),
             CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
             Background = CardBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
-            Child = new TextBlock { Text = label, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary }
+            Child = new TextBlock { Text = label, FontSize = 10.2, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
         };
         b.MouseEnter += delegate { b.Background = CreamUi.HoverBg; };
         b.MouseLeave += delegate { b.Background = CardBg; };
@@ -463,8 +553,14 @@ internal sealed partial class WorkshopWindow
             tv.Text = sl.Value.ToString(fmt, CultureInfo.InvariantCulture);
             if (sl == slPatchScale || sl == slPatchRot || sl == slPatchOpacity)
             {
-                compiled = new CompiledSkinV2(editing);
-                stageHost.Skin = compiled;
+                SkinV2Patch p = GetSelectedPatch();
+                if (compiled != null && p != null)
+                    compiled.RefreshZoneOverlay(editing, p.Zone);
+                else
+                {
+                    compiled = new CompiledSkinV2(editing);
+                    stageHost.Skin = compiled;
+                }
                 stageHost.InvalidateVisual();
             }
         };
@@ -492,6 +588,37 @@ internal sealed partial class WorkshopWindow
         return editing.Patches[selectedPatchIndex];
     }
 
+    private void OnPickPatchZone(SkinV2Zone z)
+    {
+        activePatchZone = z;
+        SkinV2Patch sel = GetSelectedPatch();
+        if (sel != null && sel.Zone != z && canvasTool == CanvasToolMode.Patch)
+        {
+            PushUndo();
+            SkinV2Zone oldZone = sel.Zone;
+            sel.Zone = z;
+            Point defPos = DefaultPatchLocalForZone(z);
+            sel.X = defPos.X;
+            sel.Y = defPos.Y;
+            if (compiled != null)
+            {
+                compiled.RefreshZoneOverlay(editing, oldZone);
+                compiled.RefreshZoneOverlay(editing, z);
+            }
+            if (stageHost != null) stageHost.InvalidateVisual();
+        }
+        SyncAdvancedControls();
+    }
+
+    private Point DefaultPatchLocalForZone(SkinV2Zone zone)
+    {
+        if (zone == SkinV2Zone.Head) return new Point(0, -6);
+        if (zone == SkinV2Zone.Body) return new Point(0, 0);
+        if (editing != null && editing.TailShape == SkinV2TailShape.BobtailPom) return new Point(12, -2);
+        if (editing != null && editing.TailShape == SkinV2TailShape.Plume) return new Point(46, -28);
+        return new Point(42, -18);
+    }
+
     private void AddNewPatch(SkinV2PatchKind kind)
     {
         if (editing.Patches == null) editing.Patches = new List<SkinV2Patch>();
@@ -501,22 +628,17 @@ internal sealed partial class WorkshopWindow
             return;
         }
         PushUndo();
+        // No per-kind zone restriction: all 8 patch kinds can be freely placed on Head / Body / Tail
+        // and dragged seamlessly across body parts!
         SkinV2Zone zone = activePatchZone;
-        double dx = 0, dy = 0;
-        if (kind == SkinV2PatchKind.TabbyM) { zone = SkinV2Zone.Head; dy = -32; }
-        else if (kind == SkinV2PatchKind.Blush) { zone = SkinV2Zone.Head; dx = -24; dy = 4; }
-        else if (kind == SkinV2PatchKind.Saddle) { zone = SkinV2Zone.Body; dy = -20; }
-        else if (kind == SkinV2PatchKind.TuxedoV) { zone = SkinV2Zone.Body; dy = -26; }
-        else if (kind == SkinV2PatchKind.TailRing) { zone = SkinV2Zone.Tail; dx = 40; dy = -24; }
-        else if (zone == SkinV2Zone.Tail) { dx = 42; dy = -22; }
-        activePatchZone = zone;
+        Point spawn = DefaultPatchLocalForZone(zone);
 
         string col = (kind == SkinV2PatchKind.Blush || kind == SkinV2PatchKind.Heart) ? "#EF8B9C"
             : (kind == SkinV2PatchKind.Star ? "#F4C244" : editing.AccentColor);
         SkinV2Patch p = new SkinV2Patch
         {
             Id = "p_" + Guid.NewGuid().ToString("N").Substring(0, 6),
-            Kind = kind, Zone = zone, X = dx, Y = dy,
+            Kind = kind, Zone = zone, X = spawn.X, Y = spawn.Y,
             Scale = 1.0, Rotation = 0, Opacity = kind == SkinV2PatchKind.Blush ? 0.65 : 0.92,
             Color = col, FlipX = false
         };
@@ -524,7 +646,7 @@ internal sealed partial class WorkshopWindow
         selectedPatchIndex = editing.Patches.Count - 1;
         SetCanvasTool(CanvasToolMode.Patch);
         RecompileAndSync();
-        ShowToast("已添加贴花，可在左侧画布直接拖动位置");
+        ShowToast("已添加贴花，可直接拖到头部 / 身体 / 尾巴任意位置");
     }
 
     private void MirrorDuplicateSelectedPatch()
@@ -567,38 +689,88 @@ internal sealed partial class WorkshopWindow
         RecompileAndSync();
     }
 
-    // --- Interactive Stage Mouse Handlers & Live Overlay ---
+    // --- Interactive Stage Mouse Handlers, Zoom/Pan & Live Overlay ---
     private void WireStageCanvasTools()
     {
         stageHost.DrawOverlay = DrawStageToolOverlay;
+        stageBorder.PreviewMouseWheel += OnStageMouseWheel;
         stageHost.MouseLeftButtonDown += OnStageMouseDown;
         stageHost.MouseMove += OnStageMouseMove;
         stageHost.MouseLeftButtonUp += OnStageMouseUp;
+        stageHost.MouseRightButtonDown += OnStagePanDown;
+        stageHost.MouseRightButtonUp += OnStagePanUp;
+        stageHost.MouseDown += delegate(object s, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Middle) OnStagePanDown(s, e);
+        };
+        stageHost.MouseUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Middle) OnStagePanUp(s, e);
+        };
+    }
+
+    private void OnStageMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (stageHost == null) return;
+        double factor = e.Delta > 0 ? 1.15 : (1.0 / 1.15);
+        Point anchor = e.GetPosition(stageHost);
+        stageHost.SetZoomAround(stageHost.Zoom * factor, anchor);
+        UpdateZoomLabel();
+        stageHost.InvalidateVisual();
+        e.Handled = true;
+    }
+
+    private void OnStagePanDown(object sender, MouseButtonEventArgs e)
+    {
+        if (stageHost == null) return;
+        panningStage = true;
+        panStartStage = e.GetPosition(stageHost);
+        panOriginX = stageHost.PanX;
+        panOriginY = stageHost.PanY;
+        stageHost.CaptureMouse();
+        stageHost.Cursor = Cursors.SizeAll;
+        e.Handled = true;
+    }
+
+    private void OnStagePanUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!panningStage) return;
+        panningStage = false;
+        if (stageHost.IsMouseCaptured) stageHost.ReleaseMouseCapture();
+        stageHost.Cursor = (canvasTool == CanvasToolMode.Brush || canvasTool == CanvasToolMode.Eraser)
+            ? Cursors.Cross : (canvasTool == CanvasToolMode.Patch ? Cursors.Hand : Cursors.Arrow);
+        e.Handled = true;
     }
 
     private void OnStageMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (compiled == null) return;
-        Point canvasPt = stageHost.StageToCanvas(e.GetPosition(stageHost));
+        Point stagePt = e.GetPosition(stageHost);
+        Point canvasPt = stageHost.StageToCanvas(stagePt);
+
+        // In View mode when zoomed in, left-drag conveniently pans the zoomed stage.
+        if (canvasTool == CanvasToolMode.View && stageHost.Zoom > 1.01)
+        {
+            OnStagePanDown(sender, e);
+            return;
+        }
 
         if (canvasTool == CanvasToolMode.Patch)
         {
             int hit = HitTestPatch(canvasPt);
             selectedPatchIndex = hit;
-            SyncAdvancedControls();
             if (hit >= 0)
             {
                 SkinV2Patch p = editing.Patches[hit];
-                Matrix inv = SkinV2Renderer.GetZoneMatrix(compiled, p.Zone);
-                if (inv.HasInverse)
-                {
-                    inv.Invert();
-                    patchDragLastLocal = inv.Transform(canvasPt);
-                    draggingPatch = true;
-                    pushedPatchDragUndo = false;
-                    stageHost.CaptureMouse();
-                }
+                activePatchZone = p.Zone;
+                Matrix m = SkinV2Renderer.GetZoneMatrix(compiled, p.Zone);
+                Point centerCanvas = m.Transform(new Point(p.X, p.Y));
+                patchDragCanvasOffset = centerCanvas - canvasPt;
+                draggingPatch = true;
+                pushedPatchDragUndo = false;
+                stageHost.CaptureMouse();
             }
+            SyncAdvancedControls();
             stageHost.InvalidateVisual();
             e.Handled = true;
         }
@@ -639,6 +811,16 @@ internal sealed partial class WorkshopWindow
     {
         if (compiled == null) return;
         Point pt = e.GetPosition(stageHost);
+
+        if (panningStage)
+        {
+            stageHost.PanX = panOriginX + (pt.X - panStartStage.X);
+            stageHost.PanY = panOriginY + (pt.Y - panStartStage.Y);
+            stageHost.ClampPan();
+            stageHost.InvalidateVisual();
+            return;
+        }
+
         if (canvasTool == CanvasToolMode.View)
         {
             if (stageHost.ActualWidth > 1 && stageHost.ActualHeight > 1)
@@ -654,20 +836,36 @@ internal sealed partial class WorkshopWindow
         {
             SkinV2Patch p = GetSelectedPatch();
             if (p == null) return;
-            Matrix inv = SkinV2Renderer.GetZoneMatrix(compiled, p.Zone);
+            Point desiredCanvas = canvasPt + patchDragCanvasOffset;
+            SkinV2Zone oldZone = p.Zone;
+            SkinV2Zone nextZone = SkinV2Renderer.HitTestBodyZone(compiled, desiredCanvas, oldZone);
+            Matrix inv = SkinV2Renderer.GetZoneMatrix(compiled, nextZone);
             if (!inv.HasInverse) return;
             inv.Invert();
-            Point curLocal = inv.Transform(canvasPt);
-            Vector delta = curLocal - patchDragLastLocal;
-            if (delta.LengthSquared > 0.05)
+            Point nextLocal = inv.Transform(desiredCanvas);
+
+            double dx = nextLocal.X - p.X, dy = nextLocal.Y - p.Y;
+            if (nextZone != oldZone || dx * dx + dy * dy > 0.05)
             {
                 if (!pushedPatchDragUndo) { PushUndo(); pushedPatchDragUndo = true; }
-                p.X += delta.X;
-                p.Y += delta.Y;
+                p.Zone = nextZone;
+                p.X = nextLocal.X;
+                p.Y = nextLocal.Y;
                 p.Clamp();
-                patchDragLastLocal = curLocal;
-                compiled = new CompiledSkinV2(editing);
-                stageHost.Skin = compiled;
+                compiled.RefreshZoneOverlay(editing, oldZone);
+                if (nextZone != oldZone)
+                {
+                    compiled.RefreshZoneOverlay(editing, nextZone);
+                    activePatchZone = nextZone;
+                    if (selectedPatchLabel != null)
+                        selectedPatchLabel.Text = "已选：" + PatchLabel(p.Kind) + "（" + ZoneLabel(p.Zone) + "）";
+                    for (int i = 0; i < patchZoneBtns.Count; ++i)
+                    {
+                        bool on = patchZoneBtns[i].Key == activePatchZone;
+                        patchZoneBtns[i].Value.Background = on ? ActiveBg : ItemBg;
+                        patchZoneBtns[i].Value.BorderBrush = on ? ActiveBorder : CardBorder;
+                    }
+                }
                 stageHost.InvalidateVisual();
             }
         }
@@ -695,6 +893,11 @@ internal sealed partial class WorkshopWindow
 
     private void OnStageMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (panningStage)
+        {
+            OnStagePanUp(sender, e);
+            return;
+        }
         if (stageHost.IsMouseCaptured) stageHost.ReleaseMouseCapture();
         if (draggingPatch)
         {
@@ -879,10 +1082,10 @@ internal sealed partial class WorkshopWindow
         }
         if (stageHintText != null)
         {
-            stageHintText.Text = canvasTool == CanvasToolMode.View ? "移动鼠标测试眼神跟随 · 1:1 实时矢量渲染"
-                : canvasTool == CanvasToolMode.Patch ? "在画布上点击并拖拽贴花调整位置（头/身/尾自动裁剪）"
-                : canvasTool == CanvasToolMode.Brush ? "在猫咪对应部位按住左键绘制，松手自动平滑（自动锁定待机）"
-                : "点击或划过任意笔触即可整笔擦除（支持 Ctrl+Z 撤销）";
+            stageHintText.Text = canvasTool == CanvasToolMode.View ? "移动鼠标测试眼神跟随 · 滚轮缩放 · 右键拖动画布"
+                : canvasTool == CanvasToolMode.Patch ? "拖拽贴花跨头/身/尾自动归属 · 滚轮缩放 · 右键平移"
+                : canvasTool == CanvasToolMode.Brush ? "按住左键绘制，松手自动平滑 · 滚轮缩放 · 右键平移"
+                : "点击或划过笔触整笔擦除 · 滚轮缩放 · 右键平移";
         }
         if (patchCountText != null && editing != null)
             patchCountText.Text = (editing.Patches != null ? editing.Patches.Count : 0) + " / " + CatSkinV2Data.MaxPatches;
@@ -936,15 +1139,20 @@ internal sealed partial class WorkshopWindow
     private void CopyShareCode()
     {
         if (editing == null) return;
+        string code;
         try
         {
-            string code = SkinV2Store.EncodeShareCode(editing);
-            Clipboard.SetText(code);
-            ShowToast("已复制分享短码（" + code.Length + " 字符），直接粘贴发给好友即可");
+            code = SkinV2Store.EncodeShareCode(editing);
         }
-        catch
+        catch (Exception ex)
         {
-            ShowToast("复制短码失败，请重试");
+            ShowToast("生成短码失败：" + ex.Message);
+            return;
         }
+        bool openedFallback;
+        if (CreamUi.TryCopyText(code, this, out openedFallback))
+            ShowToast("已复制分享短码（" + code.Length + " 字符），直接粘贴发给好友即可");
+        else if (openedFallback)
+            ShowToast("系统剪贴板被占用，已在弹窗中为你选中短码");
     }
 }

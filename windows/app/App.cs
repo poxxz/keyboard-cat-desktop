@@ -107,6 +107,8 @@ internal sealed class PetWindow : Window
     private bool holdingForDrag, dragging;
     private double pressStartAt, lastPetMouseOverAt = -10;
     private double lastFsCheck = -10, lastStatsSave = 0;
+    private double lastTickAt = -1.0;
+    private bool forceNextFrame;
     private TimeSpan lastRenderTime = TimeSpan.MinValue;
     private Point pressStartDip;
     private Point? dragStart;
@@ -495,6 +497,7 @@ internal sealed class PetWindow : Window
             if (IsVisible && !menuOpen)
             {
                 WindowsInput.Process(lParam, inputBuffer, cat, clock.Elapsed.TotalSeconds);
+                forceNextFrame = true;
             }
         }
         if (msg == 0x21) { handled = true; return new IntPtr(3); } // MA_NOACTIVATE
@@ -532,6 +535,7 @@ internal sealed class PetWindow : Window
         if (active && !renderSubscribed)
         {
             lastRenderTime = TimeSpan.MinValue;
+            lastTickAt = -1.0;
             CompositionTarget.Rendering += OnRendering;
             renderSubscribed = true;
         }
@@ -559,6 +563,16 @@ internal sealed class PetWindow : Window
             if (args.RenderingTime == lastRenderTime) return;
             lastRenderTime = args.RenderingTime;
         }
+        // Pause layered-window redraws while dragging/resizing Settings or Workshop windows for OS-native smoothness.
+        if (CreamUi.IsAnyChromeWindowMoving) return;
+
+        double now = clock.Elapsed.TotalSeconds;
+        bool needHigh = dragging || holdingForDrag || IsMouseOver || cat.NeedsHighFrameRate(now);
+        double minInterval = needHigh ? (1.0 / 60.0) : (1.0 / 28.0);
+        if (!forceNextFrame && lastTickAt >= 0.0 && (now - lastTickAt) < (minInterval - 0.0015))
+            return;
+        forceNextFrame = false;
+        lastTickAt = now;
         Tick();
     }
 

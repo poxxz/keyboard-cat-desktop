@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -10,6 +11,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Shell;
+using Forms = System.Windows.Forms;
 
 // Shared Cream-themed WPF primitives & native DWM hardware-accelerated WindowChrome helpers.
 internal static class CreamUi
@@ -27,11 +29,44 @@ internal static class CreamUi
 
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private const int DWMWCP_ROUND = 2;
+    private const int WM_ENTERSIZEMOVE = 0x0231;
+    private const int WM_EXITSIZEMOVE = 0x0232;
+    private const uint CF_UNICODETEXT = 13;
+    private const uint GMEM_MOVEABLE = 0x0002;
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool CloseClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool EmptyClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GlobalLock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalUnlock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GlobalFree(IntPtr hMem);
+
     private static Style cachedSliderStyle;
+    private static int activeSizeMoveCount;
+
+    // True while any native-chrome window (Settings, Workshop, Import) is being dragged or resized via OS modal loop.
+    // PetWindow & Workshop stage pause background redraws while true so dragging stays 100% OS-native silky smooth.
+    public static bool IsAnyChromeWindowMoving { get { return activeSizeMoveCount > 0; } }
 
     public static SolidColorBrush B(uint rgb)
     {
@@ -51,7 +86,7 @@ internal static class CreamUi
     }
 
     // Configures a borderless WPF window with native DWM hardware compositing (zero WS_EX_LAYERED drag stutter),
-    // native OS drop shadow, and native Windows 11 rounded corners.
+    // native OS drop shadow, native Windows 11 rounded corners, and WM_ENTERSIZEMOVE/WM_EXITSIZEMOVE tracking.
     public static void AttachNativeChrome(Window win, double captionHeight, bool resizable)
     {
         win.WindowStyle = WindowStyle.None;
@@ -69,6 +104,7 @@ internal static class CreamUi
         };
         WindowChrome.SetWindowChrome(win, chrome);
 
+        bool inSizeMove = false;
         win.SourceInitialized += delegate
         {
             try
@@ -78,10 +114,172 @@ internal static class CreamUi
                 {
                     int pref = DWMWCP_ROUND;
                     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
+                    HwndSource src = HwndSource.FromHwnd(hwnd);
+                    if (src != null)
+                    {
+                        src.AddHook(delegate(IntPtr h, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+                        {
+                            if (msg == WM_ENTERSIZEMOVE)
+                            {
+                                if (!inSizeMove) { inSizeMove = true; activeSizeMoveCount++; }
+                            }
+                            else if (msg == WM_EXITSIZEMOVE)
+                            {
+                                if (inSizeMove) { inSizeMove = false; activeSizeMoveCount = Math.Max(0, activeSizeMoveCount - 1); }
+                            }
+                            return IntPtr.Zero;
+                        });
+                    }
                 }
             }
             catch { }
         };
+        win.Closed += delegate
+        {
+            if (inSizeMove) { inSizeMove = false; activeSizeMoveCount = Math.Max(0, activeSizeMoveCount - 1); }
+        };
+    }
+
+    // Reliable Win32 clipboard copy with retries (avoids WPF OleSetClipboard CLIPBRD_E_CANT_OPEN failures under
+    // Windows Clipboard History / WeChat / Snipaste) + graceful manual copy popup fallback if another app locks it.
+    public static bool TryCopyText(string text, Window owner, out bool openedFallback)
+    {
+        openedFallback = false;
+        if (text == null) text = "";
+        if (TryCopyViaWin32(text)) return true;
+        try
+        {
+            Forms.Clipboard.SetDataObject(text, true, 6, 30);
+            return true;
+        }
+        catch { }
+        try
+        {
+            Clipboard.SetDataObject(text, true);
+            return true;
+        }
+        catch { }
+
+        ShowManualCopyDialog(owner, text);
+        openedFallback = true;
+        return false;
+    }
+
+    private static bool TryCopyViaWin32(string text)
+    {
+        for (int attempt = 0; attempt < 10; ++attempt)
+        {
+            if (OpenClipboard(IntPtr.Zero))
+            {
+                IntPtr hGlobal = IntPtr.Zero;
+                try
+                {
+                    EmptyClipboard();
+                    char[] chars = (text + "\0").ToCharArray();
+                    int bytes = chars.Length * 2;
+                    hGlobal = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes);
+                    if (hGlobal == IntPtr.Zero) return false;
+                    IntPtr ptr = GlobalLock(hGlobal);
+                    if (ptr == IntPtr.Zero)
+                    {
+                        GlobalFree(hGlobal);
+                        hGlobal = IntPtr.Zero;
+                        return false;
+                    }
+                    try
+                    {
+                        Marshal.Copy(chars, 0, ptr, chars.Length);
+                    }
+                    finally
+                    {
+                        GlobalUnlock(hGlobal);
+                    }
+                    if (SetClipboardData(CF_UNICODETEXT, hGlobal) != IntPtr.Zero)
+                    {
+                        hGlobal = IntPtr.Zero; // Ownership transferred to OS clipboard
+                        return true;
+                    }
+                }
+                finally
+                {
+                    if (hGlobal != IntPtr.Zero) GlobalFree(hGlobal);
+                    CloseClipboard();
+                }
+            }
+            Thread.Sleep(25);
+        }
+        return false;
+    }
+
+    private static void ShowManualCopyDialog(Window owner, string text)
+    {
+        Window dlg = new Window
+        {
+            Title = "复制分享短码",
+            Width = 460, Height = 200,
+            WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            Owner = owner,
+            Topmost = true,
+            FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
+            UseLayoutRounding = true,
+            SnapsToDevicePixels = true
+        };
+        AttachNativeChrome(dlg, 36, false);
+
+        DockPanel root = new DockPanel { LastChildFill = true };
+        Border hdr = new Border
+        {
+            Height = 36, Background = B(0xF3ECE0), BorderBrush = BorderNormal, BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(12, 0, 10, 0)
+        };
+        DockPanel hdp = new DockPanel();
+        TextBlock title = new TextBlock { Text = "系统剪贴板正被其他软件占用 · 请按 Ctrl+C 复制", FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(title, Dock.Left);
+        hdp.Children.Add(title);
+        hdr.Child = hdp;
+        DockPanel.SetDock(hdr, Dock.Top);
+        root.Children.Add(hdr);
+
+        StackPanel body = new StackPanel { Margin = new Thickness(12, 10, 12, 10) };
+        TextBox tb = new TextBox
+        {
+            Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+            Height = 88, FontSize = 10.8, Foreground = TextPrimary,
+            Background = CardBg, BorderBrush = BorderNormal, BorderThickness = new Thickness(1),
+            Padding = new Thickness(6), VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        body.Children.Add(tb);
+
+        StackPanel btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        Border retryBtn = new Border
+        {
+            Background = ActiveBg, BorderBrush = BorderActive, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 4.5, 12, 4.5), Margin = new Thickness(0, 0, 6, 0),
+            Cursor = Cursors.Hand, SnapsToDevicePixels = true,
+            Child = new TextBlock { Text = "重试一键复制", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextAmber }
+        };
+        retryBtn.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        retryBtn.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (TryCopyViaWin32(text)) dlg.Close();
+        };
+        Border closeBtn = new Border
+        {
+            Background = CardBg, BorderBrush = BorderNormal, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 4.5, 12, 4.5),
+            Cursor = Cursors.Hand, SnapsToDevicePixels = true,
+            Child = new TextBlock { Text = "关闭", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary }
+        };
+        closeBtn.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        closeBtn.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; dlg.Close(); };
+        btns.Children.Add(retryBtn);
+        btns.Children.Add(closeBtn);
+        body.Children.Add(btns);
+        root.Children.Add(body);
+        dlg.Content = root;
+        dlg.Loaded += delegate { tb.Focus(); tb.SelectAll(); };
+        dlg.ShowDialog();
     }
 
     // Marks an interactive element inside the WindowChrome caption strip so clicks always hit WPF instead of OS drag.

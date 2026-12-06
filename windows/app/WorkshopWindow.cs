@@ -27,16 +27,66 @@ internal sealed partial class WorkshopWindow : Window
         public double Time;
         public double GazeX = 0.12;
         public double GazeY = 0.08;
+        public double Zoom = 1.0;
+        public double PanX;
+        public double PanY;
         public Action<DrawingContext> DrawOverlay;
 
-        public void GetCanvasTransform(out double ox, out double oy, out double scale)
+        public void GetBaseCanvasTransform(out double baseOx, out double baseOy, out double baseScale, out double cx, out double cy)
         {
             double w = ActualWidth;
             double h = ActualHeight;
             double usableH = Math.Max(40.0, h - 54.0);
-            scale = Math.Min((w - 18.0) / 322.0, usableH / 324.0);
-            ox = (w - 322.0 * scale) * 0.5 - 68.0 * scale;
-            oy = 12.0 + (usableH - 324.0 * scale) * 0.5 + 10.0 * scale;
+            baseScale = Math.Min((w - 18.0) / 322.0, usableH / 324.0);
+            baseOx = (w - 322.0 * baseScale) * 0.5 - 68.0 * baseScale;
+            baseOy = 12.0 + (usableH - 324.0 * baseScale) * 0.5 + 10.0 * baseScale;
+            cx = w * 0.5;
+            cy = 12.0 + usableH * 0.5;
+        }
+
+        public void GetCanvasTransform(out double ox, out double oy, out double scale)
+        {
+            double baseOx, baseOy, baseScale, cx, cy;
+            GetBaseCanvasTransform(out baseOx, out baseOy, out baseScale, out cx, out cy);
+            scale = baseScale * Zoom;
+            ox = cx + (baseOx - cx) * Zoom + PanX;
+            oy = cy + (baseOy - cy) * Zoom + PanY;
+        }
+
+        public void ClampPan()
+        {
+            double limX = Math.Max(80.0, ActualWidth * 0.55 * Zoom);
+            double limY = Math.Max(80.0, ActualHeight * 0.55 * Zoom);
+            if (PanX < -limX) PanX = -limX; else if (PanX > limX) PanX = limX;
+            if (PanY < -limY) PanY = -limY; else if (PanY > limY) PanY = limY;
+        }
+
+        public void SetZoomAround(double targetZoom, Point anchorStagePt)
+        {
+            double clamped = targetZoom < 0.65 ? 0.65 : (targetZoom > 3.2 ? 3.2 : targetZoom);
+            Point canvasBefore = StageToCanvas(anchorStagePt);
+            Zoom = clamped;
+            double ox, oy, scale;
+            GetCanvasTransform(out ox, out oy, out scale);
+            // Adjust pan so the exact canvas point stays anchored under the cursor
+            double newStageX = ox + canvasBefore.X * scale;
+            double newStageY = oy + canvasBefore.Y * scale;
+            PanX += anchorStagePt.X - newStageX;
+            PanY += anchorStagePt.Y - newStageY;
+            if (Math.Abs(Zoom - 1.0) < 0.04)
+            {
+                Zoom = 1.0;
+                PanX *= 0.25;
+                PanY *= 0.25;
+            }
+            ClampPan();
+        }
+
+        public void ResetView()
+        {
+            Zoom = 1.0;
+            PanX = 0.0;
+            PanY = 0.0;
         }
 
         public Point StageToCanvas(Point pt)
@@ -52,6 +102,9 @@ internal sealed partial class WorkshopWindow : Window
             double w = ActualWidth;
             double h = ActualHeight;
             if (w <= 2 || h <= 2 || Skin == null) return;
+
+            // Full-stage transparent hit rect so wheel zoom and right-drag pan work anywhere on the stage.
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
 
             double ox, oy, scale;
             GetCanvasTransform(out ox, out oy, out scale);
@@ -123,7 +176,7 @@ internal sealed partial class WorkshopWindow : Window
 
     private readonly Action<CatSkinV2Data> onSavedAndApplied;
     private readonly Action onLibraryChanged;
-    private readonly DispatcherTimer animTimer = new DispatcherTimer(DispatcherPriority.Render);
+    private readonly DispatcherTimer animTimer = new DispatcherTimer(DispatcherPriority.Background);
     private readonly DispatcherTimer toastTimer = new DispatcherTimer();
     private readonly Random rng = new Random();
     private readonly List<CatSkinV2Data> undoStack = new List<CatSkinV2Data>();
@@ -225,6 +278,7 @@ internal sealed partial class WorkshopWindow : Window
             bool max = WindowState == WindowState.Maximized;
             if (outerFrame != null) outerFrame.Padding = max ? new Thickness(7) : new Thickness(0);
             if (maxBtnPath != null) maxBtnPath.Data = Geometry.Parse(max ? "M 2.5,3.5 L 8.5,3.5 L 8.5,9.5 L 2.5,9.5 Z M 4.5,3.5 L 4.5,1.5 L 10.5,1.5 L 10.5,7.5 L 8.5,7.5" : "M 1.5,1.5 L 9.5,1.5 L 9.5,9.5 L 1.5,9.5 Z");
+            SyncAnimTimerState();
         };
         PreviewKeyDown += OnWindowKeyDown;
         Closing += delegate
@@ -241,9 +295,23 @@ internal sealed partial class WorkshopWindow : Window
             if (toastPill != null) toastPill.Visibility = Visibility.Collapsed;
         };
 
-        animTimer.Interval = TimeSpan.FromMilliseconds(16);
+        animTimer.Interval = TimeSpan.FromMilliseconds(33);
         animTimer.Tick += OnAnimTick;
         animTimer.Start();
+    }
+
+    private void SyncAnimTimerState()
+    {
+        bool shouldRun = IsVisible && WindowState != WindowState.Minimized && canvasTool == CanvasToolMode.View;
+        if (shouldRun)
+        {
+            lastTick = DateTime.UtcNow;
+            if (!animTimer.IsEnabled) animTimer.Start();
+        }
+        else if (animTimer.IsEnabled)
+        {
+            animTimer.Stop();
+        }
     }
 
     public void LoadSkin(CatSkinV2Data skin)
@@ -255,6 +323,8 @@ internal sealed partial class WorkshopWindow : Window
         selectedPatchIndex = -1;
         activeTier = editing.Mode == SkinV2Mode.Build ? 2 : 0;
         dirty = false;
+        if (stageHost != null) stageHost.ResetView();
+        UpdateZoomLabel();
         RecompileAndSync();
     }
 
@@ -269,13 +339,15 @@ internal sealed partial class WorkshopWindow : Window
 
     private void OnAnimTick(object sender, EventArgs e)
     {
-        if (!IsVisible || stageHost == null) return;
+        if (!IsVisible || WindowState == WindowState.Minimized || stageHost == null) return;
+        if (CreamUi.IsAnyChromeWindowMoving) return;
+        if (canvasTool != CanvasToolMode.View) { animTimer.Stop(); return; }
         DateTime now = DateTime.UtcNow;
-        double dt = Math.Min(0.05, Math.Max(0.004, (now - lastTick).TotalSeconds));
+        double dt = Math.Min(0.06, Math.Max(0.004, (now - lastTick).TotalSeconds));
         lastTick = now;
         stageHost.Time += dt;
-        stageHost.GazeX += (targetGx - stageHost.GazeX) * 0.18;
-        stageHost.GazeY += (targetGy - stageHost.GazeY) * 0.18;
+        stageHost.GazeX += (targetGx - stageHost.GazeX) * 0.24;
+        stageHost.GazeY += (targetGy - stageHost.GazeY) * 0.24;
         stageHost.InvalidateVisual();
     }
 
@@ -597,11 +669,12 @@ internal sealed partial class WorkshopWindow : Window
         floatTop.Children.Add(rightPills);
         stageGrid.Children.Add(floatTop);
 
+        stageGrid.Children.Add(BuildStageZoomPill());
         stageGrid.Children.Add(BuildCanvasToolStrip());
 
         stageHintText = new TextBlock
         {
-            Text = "移动鼠标测试眼神跟随 · 1:1 实时矢量渲染",
+            Text = "移动鼠标测试眼神跟随 · 滚轮缩放 · 右键拖动画布",
             FontSize = 10.2, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6), IsHitTestVisible = false
         };
@@ -693,7 +766,7 @@ internal sealed partial class WorkshopWindow : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
-        Grid tabHost = new Grid();
+        Grid tabHost = new Grid { Margin = new Thickness(1, 0, 2, 2) };
 
         StackPanel basicBody = new StackPanel();
         basicBody.Children.Add(BuildAccessoriesCard());
@@ -1343,6 +1416,7 @@ internal sealed partial class WorkshopWindow : Window
             {
                 canvasTool = CanvasToolMode.View;
                 stageHost.Cursor = Cursors.Arrow;
+                SyncAnimTimerState();
             }
             RecompileAndSync();
         };
@@ -1527,8 +1601,8 @@ internal sealed partial class WorkshopWindow : Window
             if (!pushedDrag) { PushUndo(); pushedDrag = true; }
             setter(sl.Value);
             tv.Text = sl.Value.ToString(fmt, CultureInfo.InvariantCulture);
-            compiled = new CompiledSkinV2(editing);
-            stageHost.Skin = compiled;
+            if (compiled != null) compiled.SyncAdjustFrom(editing);
+            else { compiled = new CompiledSkinV2(editing); stageHost.Skin = compiled; }
             stageHost.InvalidateVisual();
         };
         sliderMap[key] = sl;

@@ -421,16 +421,21 @@ internal sealed partial class SettingsWindow
     private void CopyShareCodeFromHub(CatSkinV2Data skin)
     {
         if (skin == null) return;
+        string code;
         try
         {
-            string code = SkinV2Store.EncodeShareCode(skin);
-            Clipboard.SetText(code);
-            SetHubStatus("已复制「" + skin.Name + "」的分享短码（" + code.Length + " 字符）");
+            code = SkinV2Store.EncodeShareCode(skin);
         }
-        catch
+        catch (Exception ex)
         {
-            SetHubStatus("复制短码失败，请重试");
+            SetHubStatus("生成短码失败：" + ex.Message);
+            return;
         }
+        bool openedFallback;
+        if (CreamUi.TryCopyText(code, this, out openedFallback))
+            SetHubStatus("已复制「" + skin.Name + "」的分享短码（" + code.Length + " 字符）");
+        else if (openedFallback)
+            SetHubStatus("剪贴板被占用，已在弹窗中为你选中短码");
     }
 
     private void ExportSingleV2FromHub(CatSkinV2Data skin)

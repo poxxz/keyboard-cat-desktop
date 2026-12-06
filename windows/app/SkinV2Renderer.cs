@@ -47,9 +47,9 @@ public sealed class CompiledSkinV2
     public readonly Color FurDarkColor;
     public readonly Color AccentColor;
     public readonly Color PawColor;
-    public readonly DrawingGroup HeadOverlay;
-    public readonly DrawingGroup BodyOverlay;
-    public readonly DrawingGroup TailOverlay;
+    public DrawingGroup HeadOverlay;
+    public DrawingGroup BodyOverlay;
+    public DrawingGroup TailOverlay;
 
     public CompiledSkinV2(CatSkinV2Data data)
     {
@@ -123,6 +123,24 @@ public sealed class CompiledSkinV2
         HeadOverlay = SkinV2Renderer.BuildZoneOverlay(Data, SkinV2Zone.Head);
         BodyOverlay = SkinV2Renderer.BuildZoneOverlay(Data, SkinV2Zone.Body);
         TailOverlay = SkinV2Renderer.BuildZoneOverlay(Data, SkinV2Zone.Tail);
+    }
+
+    // Fast UI-thread overlay rebuild for a single zone (avoids reallocating all brushes/pens during patch dragging).
+    public void RefreshZoneOverlay(CatSkinV2Data latest, SkinV2Zone zone)
+    {
+        if (latest == null) return;
+        DrawingGroup rebuilt = SkinV2Renderer.BuildZoneOverlay(latest, zone);
+        if (zone == SkinV2Zone.Head) HeadOverlay = rebuilt;
+        else if (zone == SkinV2Zone.Body) BodyOverlay = rebuilt;
+        else TailOverlay = rebuilt;
+    }
+
+    // Fast UI-thread slider sync (zero brush/pen/overlay allocations while dragging the 12 adjust sliders).
+    public void SyncAdjustFrom(CatSkinV2Data latest)
+    {
+        if (latest == null || latest.Adjust == null) return;
+        Data.Adjust = latest.Adjust.Clone();
+        Data.Adjust.ClampAll();
     }
 
     private static Color AdjustColor(Color c, double mul, int add)
@@ -1345,6 +1363,76 @@ internal static class SkinV2Renderer
             m.Translate(251.0, 206.0);
         }
         return m;
+    }
+
+    private static readonly Geometry IdleTailHitGeo = CatArt.BuildTailGeometry(0, 0, 0);
+    private static readonly Pen TailHitPen = Stroke(Colors.Black, 12.0);
+
+    // Pixel-exact zone hit test matching the exact Head/Body/Tail clip geometries used by Draw().
+    // Used when dragging a free patch across body parts so it seamlessly switches clip zone without jumping.
+    public static SkinV2Zone HitTestBodyZone(CompiledSkinV2 skin, Point canvasPt, SkinV2Zone fallback)
+    {
+        if (skin == null) return fallback;
+        CatSkinV2Data d = skin.Data;
+
+        // 1. Head first (head overlaps upper chest/neck)
+        Matrix mh = GetZoneMatrix(skin, SkinV2Zone.Head);
+        if (mh.HasInverse)
+        {
+            mh.Invert();
+            Point hp = mh.Transform(canvasPt);
+            Geometry skull = d.HeadShape == SkinV2HeadShape.MaineCoon ? SkullMaineCoon
+                : (d.HeadShape == SkinV2HeadShape.Chubby ? SkullChubby : SkullStandard);
+            if (skull.FillContains(hp)) return SkinV2Zone.Head;
+            // Ear region upper-left/right of skull
+            if (hp.Y >= -74 && hp.Y <= -14 && Math.Abs(hp.X) >= 10 && Math.Abs(hp.X) <= 50)
+                return SkinV2Zone.Head;
+        }
+
+        // 2. Body silhouette
+        Matrix mb = GetZoneMatrix(skin, SkinV2Zone.Body);
+        if (mb.HasInverse)
+        {
+            mb.Invert();
+            Point bp = mb.Transform(canvasPt);
+            bool maine = d.BodyShape == SkinV2BodyShape.MaineCoon;
+            bool fluffy = d.BodyShape == SkinV2BodyShape.FluffyLong;
+            if (maine || fluffy)
+            {
+                Geometry clip = maine ? TabbyArt.Body : FluffyBody;
+                if (clip.FillContains(new Point(bp.X, bp.Y + 62.0))) return SkinV2Zone.Body;
+            }
+            else
+            {
+                if (CatArt.Body.FillContains(new Point(bp.X + 214.0, bp.Y + 175.0))) return SkinV2Zone.Body;
+            }
+        }
+
+        // 3. Tail silhouette (with slight tolerance for thin tails)
+        Matrix mt = GetZoneMatrix(skin, SkinV2Zone.Tail);
+        if (mt.HasInverse)
+        {
+            mt.Invert();
+            Point tp = mt.Transform(canvasPt);
+            if (d.TailShape == SkinV2TailShape.BobtailPom)
+            {
+                if (BobtailPomShape.FillContains(tp) || BobtailPomShape.StrokeContains(TailHitPen, tp))
+                    return SkinV2Zone.Tail;
+            }
+            else if (d.TailShape == SkinV2TailShape.Plume)
+            {
+                if (TabbyArt.Tail.FillContains(tp) || TabbyArt.Tail.StrokeContains(TailHitPen, tp))
+                    return SkinV2Zone.Tail;
+            }
+            else
+            {
+                Point rawT = new Point(tp.X + 251.0, tp.Y + 206.0);
+                if (IdleTailHitGeo.FillContains(rawT) || IdleTailHitGeo.StrokeContains(TailHitPen, rawT))
+                    return SkinV2Zone.Tail;
+            }
+        }
+
+        return fallback;
     }
 
     // --- P3: 8 Frozen Patch Geometries (centered at 0,0) ---
