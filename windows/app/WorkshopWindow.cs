@@ -15,7 +15,7 @@ using Drawing = System.Drawing;
 // Independent Cream-style Workshop 2.0 Studio Window.
 // Uses native DWM hardware-accelerated WindowChrome (zero drag lag, native Win11 rounded corners, edge resize),
 // 3-column scroll-free default layout (1180 x 700 WorkArea-adaptive), custom Cream controls, and zero monochrome emojis.
-internal sealed class WorkshopWindow : Window
+internal sealed partial class WorkshopWindow : Window
 {
     private enum StagePose { Idle, Typing, Happy, Sleep, Stretch }
     private enum StageBgKind { Light, Dark, Checker }
@@ -27,6 +27,25 @@ internal sealed class WorkshopWindow : Window
         public double Time;
         public double GazeX = 0.12;
         public double GazeY = 0.08;
+        public Action<DrawingContext> DrawOverlay;
+
+        public void GetCanvasTransform(out double ox, out double oy, out double scale)
+        {
+            double w = ActualWidth;
+            double h = ActualHeight;
+            double usableH = Math.Max(40.0, h - 54.0);
+            scale = Math.Min((w - 18.0) / 322.0, usableH / 324.0);
+            ox = (w - 322.0 * scale) * 0.5 - 68.0 * scale;
+            oy = 12.0 + (usableH - 324.0 * scale) * 0.5 + 10.0 * scale;
+        }
+
+        public Point StageToCanvas(Point pt)
+        {
+            double ox, oy, scale;
+            GetCanvasTransform(out ox, out oy, out scale);
+            if (scale < 1e-4) return new Point(220, 150);
+            return new Point((pt.X - ox) / scale, (pt.Y - oy) / scale);
+        }
 
         protected override void OnRender(DrawingContext dc)
         {
@@ -34,9 +53,8 @@ internal sealed class WorkshopWindow : Window
             double h = ActualHeight;
             if (w <= 2 || h <= 2 || Skin == null) return;
 
-            double scale = Math.Min((w - 18.0) / 322.0, (h - 38.0) / 312.0);
-            double ox = (w - 322.0 * scale) * 0.5 - 68.0 * scale;
-            double oy = 14.0 + (h - 38.0 - 312.0 * scale) * 0.5;
+            double ox, oy, scale;
+            GetCanvasTransform(out ox, out oy, out scale);
 
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, h)));
             dc.PushTransform(new TranslateTransform(ox, oy));
@@ -81,6 +99,8 @@ internal sealed class WorkshopWindow : Window
             {
                 DeskArt.DrawDesk(d2, null, 0, 0, KeyboardStyle.Classic, MouseStyle.Classic);
             }, mood);
+
+            if (DrawOverlay != null) DrawOverlay(dc);
 
             dc.Pop();
             dc.Pop();
@@ -232,6 +252,7 @@ internal sealed class WorkshopWindow : Window
         undoStack.Clear();
         redoStack.Clear();
         editing = skin.Clone();
+        selectedPatchIndex = -1;
         activeTier = editing.Mode == SkinV2Mode.Build ? 2 : 0;
         dirty = false;
         RecompileAndSync();
@@ -400,7 +421,8 @@ internal sealed class WorkshopWindow : Window
         redoBtn = MakeTopButton("重做", false, delegate { DoRedo(); });
         right.Children.Add(undoBtn);
         right.Children.Add(redoBtn);
-        right.Children.Add(MakeTopButton("随机配色", false, delegate { PushUndo(); editing.RandomizeZoned(rng); RecompileAndSync(); ShowToast("已生成一组新配色"); }));
+        right.Children.Add(MakeTopButton("随机", false, delegate { PushUndo(); editing.RandomizeZoned(rng, lockRandShape, lockRandPalette, lockRandAcc); RecompileAndSync(); ShowToast("已按未锁定分区随机生成"); }));
+        right.Children.Add(MakeTopButton("分享短码", false, CopyShareCode));
         right.Children.Add(MakeTopButton("打包备份", false, ExportCatPack));
         right.Children.Add(MakeTopButton("导入", false, ImportSkinOrPack));
         right.Children.Add(MakeTopButton("存为新皮肤", false, SaveAsNewSkin));
@@ -540,16 +562,8 @@ internal sealed class WorkshopWindow : Window
         };
         Grid stageGrid = new Grid();
         stageHost = new WorkshopStageHost();
-        stageHost.MouseMove += delegate(object s, MouseEventArgs e)
-        {
-            Point pt = e.GetPosition(stageHost);
-            if (stageHost.ActualWidth > 1 && stageHost.ActualHeight > 1)
-            {
-                targetGx = CatArt.Limit((pt.X / stageHost.ActualWidth - 0.5) * 2.0, -1, 1);
-                targetGy = CatArt.Limit((pt.Y / stageHost.ActualHeight - 0.42) * 2.0, -1, 1);
-            }
-        };
         stageHost.MouseLeave += delegate { targetGx = 0.14; targetGy = 0.08; };
+        WireStageCanvasTools();
         stageGrid.Children.Add(stageHost);
 
         // Floating top controls: Light/Dark/Checker + Low contrast pill + Mode badge (zero monochrome emojis)
@@ -583,12 +597,15 @@ internal sealed class WorkshopWindow : Window
         floatTop.Children.Add(rightPills);
         stageGrid.Children.Add(floatTop);
 
-        stageGrid.Children.Add(new TextBlock
+        stageGrid.Children.Add(BuildCanvasToolStrip());
+
+        stageHintText = new TextBlock
         {
             Text = "移动鼠标测试眼神跟随 · 1:1 实时矢量渲染",
-            FontSize = 10.5, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), IsHitTestVisible = false
-        });
+            FontSize = 10.2, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6), IsHitTestVisible = false
+        };
+        stageGrid.Children.Add(stageHintText);
 
         stageBorder.Child = stageGrid;
         dp.Children.Add(stageBorder);
@@ -664,17 +681,36 @@ internal sealed class WorkshopWindow : Window
 
     private UIElement BuildRightTuningPane()
     {
+        Border wrap = new Border { Padding = new Thickness(11, 10, 12, 10) };
+        DockPanel dp = new DockPanel { LastChildFill = true };
+
+        UIElement tabHdr = BuildRightTabHeader();
+        DockPanel.SetDock(tabHdr, Dock.Top);
+        dp.Children.Add(tabHdr);
+
         ScrollViewer sv = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(11, 10, 12, 10)
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
-        StackPanel body = new StackPanel();
-        body.Children.Add(BuildAccessoriesCard());
-        body.Children.Add(BuildSlidersCard());
-        sv.Content = body;
-        return sv;
+        Grid tabHost = new Grid();
+
+        StackPanel basicBody = new StackPanel();
+        basicBody.Children.Add(BuildAccessoriesCard());
+        basicBody.Children.Add(BuildSlidersCard());
+        basicBody.Children.Add(BuildRandomLockBar());
+        rightTabBasicPanel = basicBody;
+
+        rightTabAdvancedPanel = BuildAdvancedTabPanel();
+
+        tabHost.Children.Add(rightTabBasicPanel);
+        tabHost.Children.Add(rightTabAdvancedPanel);
+        sv.Content = tabHost;
+        dp.Children.Add(sv);
+        wrap.Child = dp;
+
+        SwitchRightPaneTab(0);
+        return wrap;
     }
 
     private UIElement BuildOfficialTierPanel()
@@ -976,7 +1012,16 @@ internal sealed class WorkshopWindow : Window
         row.Children.Add(CreamUi.WrapCreamTextBox(popupHexBox, 26, 7));
         sp.Children.Add(row);
 
-        Border fullBtn = MakeSmallButton("打开系统完整调色盘", delegate
+        UniformGrid bottomPickers = new UniformGrid { Columns = 2, Margin = new Thickness(0, 8, 0, 0) };
+        Border imgBtn = MakeSmallButton("从图片取色", delegate
+        {
+            colorPopup.IsOpen = false;
+            PickColorFromImage();
+        });
+        imgBtn.Margin = new Thickness(0, 0, 3, 0);
+        bottomPickers.Children.Add(imgBtn);
+
+        Border fullBtn = MakeSmallButton("系统调色盘", delegate
         {
             colorPopup.IsOpen = false;
             using (Forms.ColorDialog dlg = new Forms.ColorDialog { FullOpen = true })
@@ -989,12 +1034,35 @@ internal sealed class WorkshopWindow : Window
                 }
             }
         });
-        fullBtn.Margin = new Thickness(0, 8, 0, 0);
-        fullBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
-        sp.Children.Add(fullBtn);
+        fullBtn.Margin = new Thickness(3, 0, 0, 0);
+        bottomPickers.Children.Add(fullBtn);
+        sp.Children.Add(bottomPickers);
 
         card.Child = sp;
         colorPopup.Child = card;
+    }
+
+    private void PickColorFromImage()
+    {
+        Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "选择参考图片进行取色",
+            Filter = "图片文件 (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            ImageColorPickerDialog picker = new ImageColorPickerDialog(this, dlg.FileName);
+            if (picker.ShowDialog() == true && !string.IsNullOrEmpty(picker.PickedHex))
+            {
+                ApplyPickedColor(picker.PickedHex);
+                ShowToast("已从图片取色 " + picker.PickedHex);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowToast("打开图片失败：" + ex.Message);
+        }
     }
 
     private void PickColorFromScreen()
@@ -1135,6 +1203,8 @@ internal sealed class WorkshopWindow : Window
             SetSlider("tailL", editing.Adjust.TailLength, "0.00×");
             SetSlider("tailT", editing.Adjust.TailThick, "0.00×");
             SetSlider("ruffS", editing.Adjust.RuffScale, "0.00×");
+
+            SyncAdvancedControls();
         }
         finally { syncing = false; }
     }
@@ -1236,50 +1306,23 @@ internal sealed class WorkshopWindow : Window
 
     private void ImportSkinOrPack()
     {
-        Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog
+        WorkshopImportDialog dlg = new WorkshopImportDialog(this);
+        if (dlg.ShowDialog() != true || dlg.ImportedSkins == null || dlg.ImportedSkins.Count == 0) return;
+        int saved = 0;
+        for (int i = 0; i < dlg.ImportedSkins.Count; ++i)
         {
-            Title = "导入 .catskin2 皮肤或 .catpack 合集包",
-            Filter = "支持的文件 (*.catskin2;*.catpack)|*.catskin2;*.catpack|单个皮肤 (*.catskin2)|*.catskin2|皮肤合集包 (*.catpack)|*.catpack"
-        };
-        if (dlg.ShowDialog(this) != true) return;
-        string path = dlg.FileName;
-        if (path.EndsWith(".catpack", StringComparison.OrdinalIgnoreCase))
+            if (SkinV2Store.Save(dlg.ImportedSkins[i])) saved++;
+        }
+        if (dlg.ImportedSkins.Count == 1)
         {
-            int skippedTooNew; string err;
-            List<CatSkinV2Data> list = SkinV2Store.InspectPack(path, out skippedTooNew, out err);
-            if (!string.IsNullOrEmpty(err)) { MessageBox.Show(err, "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-            int saved = 0;
-            for (int i = 0; i < list.Count; ++i)
-            {
-                CatSkinV2Data sk = list[i];
-                if (SkinV2Store.HasConflict(sk))
-                {
-                    MessageBoxResult r = MessageBox.Show("皮肤「" + sk.Name + "」已存在。\n选「是」覆盖，选「否」保留两者，选「取消」跳过。",
-                        "导入冲突", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                    if (r == MessageBoxResult.Cancel) continue;
-                    if (r == MessageBoxResult.No) { sk.Id = CatSkinV2Data.NewId(); sk.Name += " (导入)"; }
-                }
-                if (SkinV2Store.Save(sk)) saved++;
-            }
+            LoadSkin(dlg.ImportedSkins[0]);
             if (onLibraryChanged != null) onLibraryChanged();
-            ShowToast("已导入 " + saved + " 套皮肤" + (skippedTooNew > 0 ? "（跳过 " + skippedTooNew + " 套新版）" : ""));
+            ShowToast("已导入并载入「" + dlg.ImportedSkins[0].Name + "」");
         }
         else
         {
-            bool tooNew; string err;
-            CatSkinV2Data sk = SkinV2Store.LoadFile(path, out tooNew, out err);
-            if (sk == null) { MessageBox.Show(err ?? "无法解析该皮肤文件。", tooNew ? "版本过低提示" : "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-            if (SkinV2Store.HasConflict(sk))
-            {
-                MessageBoxResult r = MessageBox.Show("本地已存在同 ID 皮肤「" + sk.Name + "」。\n选「是」覆盖，选「否」另存为新副本。",
-                    "导入冲突", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                if (r == MessageBoxResult.Cancel) return;
-                if (r == MessageBoxResult.No) { sk.Id = CatSkinV2Data.NewId(); sk.Name += " (导入)"; }
-            }
-            SkinV2Store.Save(sk);
-            LoadSkin(sk);
             if (onLibraryChanged != null) onLibraryChanged();
-            ShowToast("已导入并载入「" + sk.Name + "」");
+            ShowToast("已批量导入 " + saved + " 套皮肤到皮肤库");
         }
     }
 
@@ -1293,7 +1336,16 @@ internal sealed class WorkshopWindow : Window
             Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
             Child = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
         };
-        b.MouseLeftButtonUp += delegate { stageHost.Pose = pose; RecompileAndSync(); };
+        b.MouseLeftButtonUp += delegate
+        {
+            stageHost.Pose = pose;
+            if (pose != StagePose.Idle && canvasTool != CanvasToolMode.View)
+            {
+                canvasTool = CanvasToolMode.View;
+                stageHost.Cursor = Cursors.Arrow;
+            }
+            RecompileAndSync();
+        };
         poseBtns.Add(new KeyValuePair<StagePose, Border>(pose, b));
         parent.Children.Add(b);
     }

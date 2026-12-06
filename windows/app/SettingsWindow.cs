@@ -1636,7 +1636,7 @@ internal sealed partial class SettingsWindow : Window
         DrawingGroup art = new DrawingGroup();
         using (DrawingContext dc = art.Open())
         {
-            dc.DrawRectangle(Brushes.Transparent, null, new Rect(-68, -88, 136, 136));
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(-74, -98, 148, 148));
             SkinV2Renderer.DrawPortrait(dc, compiled);
         }
         art.Freeze();

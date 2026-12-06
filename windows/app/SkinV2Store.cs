@@ -217,6 +217,78 @@ internal static class SkinV2Store
         return Math.Sqrt(dr * dr + dg * dg + db * db) < 46.0;
     }
 
+    // Compact Deflate + Base64Url share code ("CAT2:...") for chat sharing & import preview.
+    public static string EncodeShareCode(CatSkinV2Data skin)
+    {
+        if (skin == null) return "";
+        string xml = skin.ToXml().ToString(SaveOptions.DisableFormatting);
+        byte[] raw = Encoding.UTF8.GetBytes(xml);
+        using (MemoryStream ms = new MemoryStream())
+        {
+            using (DeflateStream ds = new DeflateStream(ms, CompressionLevel.Optimal, true))
+            {
+                ds.Write(raw, 0, raw.Length);
+            }
+            string b64 = Convert.ToBase64String(ms.ToArray()).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+            return "CAT2:" + b64;
+        }
+    }
+
+    public static CatSkinV2Data DecodeShareCode(string rawCode, out bool formatTooNew, out string error)
+    {
+        formatTooNew = false;
+        error = null;
+        if (string.IsNullOrWhiteSpace(rawCode))
+        {
+            error = "请输入有效的短码（以 CAT2: 开头）。";
+            return null;
+        }
+        StringBuilder cleaned = new StringBuilder();
+        for (int i = 0; i < rawCode.Length; ++i)
+        {
+            char c = rawCode[i];
+            if (!char.IsWhiteSpace(c)) cleaned.Append(c);
+        }
+        string s = cleaned.ToString();
+        if (!s.StartsWith("CAT2:", StringComparison.OrdinalIgnoreCase))
+        {
+            error = "短码格式不正确，应以 CAT2: 开头。";
+            return null;
+        }
+        try
+        {
+            string b64 = s.Substring(5).Replace('-', '+').Replace('_', '/');
+            int mod = b64.Length % 4;
+            if (mod == 2) b64 += "==";
+            else if (mod == 3) b64 += "=";
+            else if (mod == 1) { error = "短码内容不完整，请确认是否完整复制。"; return null; }
+
+            byte[] compressed = Convert.FromBase64String(b64);
+            using (MemoryStream inMs = new MemoryStream(compressed))
+            using (DeflateStream ds = new DeflateStream(inMs, CompressionMode.Decompress))
+            using (MemoryStream outMs = new MemoryStream())
+            {
+                byte[] buf = new byte[4096];
+                int total = 0;
+                int read;
+                while ((read = ds.Read(buf, 0, buf.Length)) > 0)
+                {
+                    total += read;
+                    if (total > 512 * 1024) { error = "短码解压体积超过安全上限。"; return null; }
+                    outMs.Write(buf, 0, read);
+                }
+                string xml = Encoding.UTF8.GetString(outMs.ToArray());
+                XDocument doc = XDocument.Parse(xml);
+                return CatSkinV2Data.FromXml(doc.Root, out formatTooNew, out error);
+            }
+        }
+        catch (Exception)
+        {
+            error = "无法解析短码，请检查是否复制完整或被截断。";
+            return null;
+        }
+    }
+
     private static string PathForId(string id)
     {
         return Path.Combine(SkinsDirectory, SanitizeFileName(id) + ".catskin2");

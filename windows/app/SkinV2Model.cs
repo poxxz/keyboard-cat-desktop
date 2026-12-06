@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
+using System.Windows;
 using System.Windows.Media;
 using System.Xml.Linq;
 
@@ -14,6 +16,120 @@ public enum SkinV2PupilStyle { Oval, Round, Bead, Slit, Star, Heart, Crescent }
 public enum SkinV2NeckAcc { None, BowTie, CollarBell, Scarf, Tie }
 public enum SkinV2HeadAcc { None, Beret, Crown, WizardHat, HeadRibbon, HeadOrange, Halo, DevilHorns, Ahoge, Glasses }
 public enum SkinV2BackAcc { None, AngelWings, DevilWings, Cape, Backpack }
+
+public enum SkinV2Zone { Head, Body, Tail }
+public enum SkinV2PatchKind { Spot, TabbyM, Saddle, TuxedoV, TailRing, Blush, Heart, Star }
+
+public sealed class SkinV2Patch
+{
+    public string Id = "";
+    public SkinV2PatchKind Kind = SkinV2PatchKind.Spot;
+    public SkinV2Zone Zone = SkinV2Zone.Head;
+    public double X;
+    public double Y;
+    public double Scale = 1.0;
+    public double Rotation;
+    public double Opacity = 0.92;
+    public string Color = "#4C515A";
+    public bool FlipX;
+
+    public void Clamp()
+    {
+        if (double.IsNaN(X) || double.IsInfinity(X)) X = 0;
+        if (double.IsNaN(Y) || double.IsInfinity(Y)) Y = 0;
+        X = Math.Max(-140.0, Math.Min(140.0, X));
+        Y = Math.Max(-140.0, Math.Min(160.0, Y));
+        if (double.IsNaN(Scale) || double.IsInfinity(Scale)) Scale = 1.0;
+        Scale = Math.Max(0.25, Math.Min(2.6, Scale));
+        if (double.IsNaN(Rotation) || double.IsInfinity(Rotation)) Rotation = 0;
+        while (Rotation > 180.0) Rotation -= 360.0;
+        while (Rotation < -180.0) Rotation += 360.0;
+        if (double.IsNaN(Opacity) || double.IsInfinity(Opacity)) Opacity = 0.92;
+        Opacity = Math.Max(0.1, Math.Min(1.0, Opacity));
+        Color = CatSkinData.NormalizeHex(Color, "#4C515A");
+    }
+
+    public SkinV2Patch Clone()
+    {
+        return (SkinV2Patch)MemberwiseClone();
+    }
+}
+
+public sealed class SkinV2Stroke
+{
+    public SkinV2Zone Zone = SkinV2Zone.Head;
+    public string Color = "#4C515A";
+    public double Width = 6.0;
+    public double Opacity = 0.92;
+    public List<Point> Points = new List<Point>();
+
+    public void Clamp()
+    {
+        if (double.IsNaN(Width) || double.IsInfinity(Width)) Width = 6.0;
+        Width = Math.Max(1.5, Math.Min(26.0, Width));
+        if (double.IsNaN(Opacity) || double.IsInfinity(Opacity)) Opacity = 0.92;
+        Opacity = Math.Max(0.1, Math.Min(1.0, Opacity));
+        Color = CatSkinData.NormalizeHex(Color, "#4C515A");
+        if (Points == null) Points = new List<Point>();
+    }
+
+    public SkinV2Stroke Clone()
+    {
+        SkinV2Stroke c = (SkinV2Stroke)MemberwiseClone();
+        c.Points = Points != null ? new List<Point>(Points) : new List<Point>();
+        return c;
+    }
+
+    // Douglas-Peucker polyline simplification for compact XML/share codes and silky Bezier smoothing.
+    public static List<Point> Simplify(IList<Point> pts, double epsilon)
+    {
+        if (pts == null || pts.Count <= 2) return pts != null ? new List<Point>(pts) : new List<Point>();
+        bool[] keep = new bool[pts.Count];
+        keep[0] = true;
+        keep[pts.Count - 1] = true;
+        SimplifyRange(pts, 0, pts.Count - 1, epsilon * epsilon, keep);
+        List<Point> res = new List<Point>();
+        for (int i = 0; i < pts.Count; ++i)
+            if (keep[i]) res.Add(pts[i]);
+        return res;
+    }
+
+    private static void SimplifyRange(IList<Point> pts, int first, int last, double epsSq, bool[] keep)
+    {
+        if (last <= first + 1) return;
+        double maxDistSq = -1.0;
+        int idx = first;
+        Point a = pts[first];
+        Point b = pts[last];
+        double dx = b.X - a.X;
+        double dy = b.Y - a.Y;
+        double lenSq = dx * dx + dy * dy;
+        for (int i = first + 1; i < last; ++i)
+        {
+            double distSq;
+            if (lenSq < 1e-6)
+            {
+                double px = pts[i].X - a.X, py = pts[i].Y - a.Y;
+                distSq = px * px + py * py;
+            }
+            else
+            {
+                double t = ((pts[i].X - a.X) * dx + (pts[i].Y - a.Y) * dy) / lenSq;
+                if (t < 0) t = 0; else if (t > 1) t = 1;
+                double projX = a.X + t * dx, projY = a.Y + t * dy;
+                double px = pts[i].X - projX, py = pts[i].Y - projY;
+                distSq = px * px + py * py;
+            }
+            if (distSq > maxDistSq) { maxDistSq = distSq; idx = i; }
+        }
+        if (maxDistSq > epsSq)
+        {
+            keep[idx] = true;
+            SimplifyRange(pts, first, idx, epsSq, keep);
+            SimplifyRange(pts, idx, last, epsSq, keep);
+        }
+    }
+}
 
 public sealed class SkinV2Adjust
 {
@@ -110,6 +226,10 @@ public sealed class CatSkinV2Data
     // 12 Adjust sliders
     public SkinV2Adjust Adjust = new SkinV2Adjust();
 
+    public const int MaxPatches = 64;
+    public const int MaxStrokes = 200;
+    public const int MaxTotalStrokePoints = 5000;
+
     // 3 non-exclusive accessory slots
     public SkinV2NeckAcc NeckAcc = SkinV2NeckAcc.None;
     public string NeckAccColor = "#E25464";
@@ -118,10 +238,31 @@ public sealed class CatSkinV2Data
     public SkinV2BackAcc BackAcc = SkinV2BackAcc.None;
     public string BackAccColor = "#FFF7EC";
 
+    // P3 Free Patches & P4 Freehand Strokes
+    public List<SkinV2Patch> Patches = new List<SkinV2Patch>();
+    public List<SkinV2Stroke> Strokes = new List<SkinV2Stroke>();
+
+    public int TotalStrokePoints()
+    {
+        int n = 0;
+        if (Strokes != null)
+            for (int i = 0; i < Strokes.Count; ++i)
+                if (Strokes[i] != null && Strokes[i].Points != null) n += Strokes[i].Points.Count;
+        return n;
+    }
+
     public CatSkinV2Data Clone()
     {
         CatSkinV2Data c = (CatSkinV2Data)MemberwiseClone();
         c.Adjust = Adjust != null ? Adjust.Clone() : new SkinV2Adjust();
+        c.Patches = new List<SkinV2Patch>();
+        if (Patches != null)
+            for (int i = 0; i < Patches.Count; ++i)
+                if (Patches[i] != null) c.Patches.Add(Patches[i].Clone());
+        c.Strokes = new List<SkinV2Stroke>();
+        if (Strokes != null)
+            for (int i = 0; i < Strokes.Count; ++i)
+                if (Strokes[i] != null) c.Strokes.Add(Strokes[i].Clone());
         return c;
     }
 
@@ -328,41 +469,65 @@ public sealed class CatSkinV2Data
 
     public void RandomizeZoned(Random rng)
     {
+        RandomizeZoned(rng, false, false, false);
+    }
+
+    public void RandomizeZoned(Random rng, bool lockShape, bool lockPalette, bool lockAccessories)
+    {
         if (rng == null) rng = new Random();
-        string[][] palettes = new string[][]
+        if (!lockShape)
         {
-            new[] { "#DF8B42", "#9A4216", "#FBE9CC", "#7CC864", "#EDAE9A", "#C86858" },
-            new[] { "#C5CCD6", "#464D5A", "#F6F7FA", "#EBB844", "#E4A8AA", "#D67A82" },
-            new[] { "#F2E6D8", "#503C32", "#FFF8F0", "#66B4F0", "#D8A59A", "#8A5648" },
-            new[] { "#282630", "#584E72", "#EAE8F2", "#D6F04A", "#463E58", "#3E384E" },
-            new[] { "#F4D4DA", "#C4627C", "#FFF6F8", "#74B8F6", "#F2A8B8", "#D86C84" },
-            new[] { "#D8C2A4", "#7C5A3E", "#F8F0E4", "#66C28E", "#E6B8A8", "#C88278" },
-            new[] { "#FAF6EE", "#DF8438", "#FFFDF8", "#98BE4A", "#EFA9A0", "#DF8E8E" },
-            new[] { "#8090A6", "#4C5A70", "#F4F6FA", "#F2BE42", "#D6A8A8", "#9E7878" }
-        };
-        string[] p = palettes[rng.Next(palettes.Length)];
-        FurColor = p[0]; AccentColor = p[1]; BellyColor = p[2]; MuzzleColor = p[2]; RuffColor = p[2]; PawColor = p[2];
-        LeftEyeColor = p[3]; RightEyeColor = rng.Next(4) == 0 ? "#F2BE42" : p[3];
-        Heterochromia = LeftEyeColor != RightEyeColor;
-        InnerEarColor = p[4]; NoseColor = p[5];
-        EarLeftColor = FurColor; EarRightColor = FurColor; HeteroEars = false;
+            Mode = SkinV2Mode.Build;
+            Array heads = Enum.GetValues(typeof(SkinV2HeadShape));
+            Array ears = Enum.GetValues(typeof(SkinV2EarShape));
+            Array bodies = Enum.GetValues(typeof(SkinV2BodyShape));
+            Array tails = Enum.GetValues(typeof(SkinV2TailShape));
+            HeadShape = (SkinV2HeadShape)heads.GetValue(rng.Next(heads.Length));
+            SkinV2EarShape ear = (SkinV2EarShape)ears.GetValue(rng.Next(ears.Length));
+            EarLeft = ear; EarRight = rng.Next(6) == 0 ? (SkinV2EarShape)ears.GetValue(rng.Next(ears.Length)) : ear;
+            BodyShape = (SkinV2BodyShape)bodies.GetValue(rng.Next(bodies.Length));
+            TailShape = (SkinV2TailShape)tails.GetValue(rng.Next(tails.Length));
+            ShowRuff = BodyShape == SkinV2BodyShape.MaineCoon || BodyShape == SkinV2BodyShape.FluffyLong || rng.Next(4) == 0;
+        }
+        if (!lockPalette)
+        {
+            string[][] palettes = new string[][]
+            {
+                new[] { "#DF8B42", "#9A4216", "#FBE9CC", "#7CC864", "#EDAE9A", "#C86858" },
+                new[] { "#C5CCD6", "#464D5A", "#F6F7FA", "#EBB844", "#E4A8AA", "#D67A82" },
+                new[] { "#F2E6D8", "#503C32", "#FFF8F0", "#66B4F0", "#D8A59A", "#8A5648" },
+                new[] { "#282630", "#584E72", "#EAE8F2", "#D6F04A", "#463E58", "#3E384E" },
+                new[] { "#F4D4DA", "#C4627C", "#FFF6F8", "#74B8F6", "#F2A8B8", "#D86C84" },
+                new[] { "#D8C2A4", "#7C5A3E", "#F8F0E4", "#66C28E", "#E6B8A8", "#C88278" },
+                new[] { "#FAF6EE", "#DF8438", "#FFFDF8", "#98BE4A", "#EFA9A0", "#DF8E8E" },
+                new[] { "#8090A6", "#4C5A70", "#F4F6FA", "#F2BE42", "#D6A8A8", "#9E7878" }
+            };
+            string[] p = palettes[rng.Next(palettes.Length)];
+            FurColor = p[0]; AccentColor = p[1]; BellyColor = p[2]; MuzzleColor = p[2]; RuffColor = p[2]; PawColor = p[2];
+            LeftEyeColor = p[3]; RightEyeColor = rng.Next(4) == 0 ? "#F2BE42" : p[3];
+            Heterochromia = LeftEyeColor != RightEyeColor;
+            InnerEarColor = p[4]; NoseColor = p[5];
+            EarLeftColor = FurColor; EarRightColor = FurColor; HeteroEars = false;
 
-        Array pupils = Enum.GetValues(typeof(SkinV2PupilStyle));
-        PupilStyle = (SkinV2PupilStyle)pupils.GetValue(rng.Next(pupils.Length));
-
-        Array necks = Enum.GetValues(typeof(SkinV2NeckAcc));
-        Array heads = Enum.GetValues(typeof(SkinV2HeadAcc));
-        Array backs = Enum.GetValues(typeof(SkinV2BackAcc));
-        NeckAcc = rng.Next(3) == 0 ? SkinV2NeckAcc.None : (SkinV2NeckAcc)necks.GetValue(rng.Next(necks.Length));
-        HeadAcc = rng.Next(3) == 0 ? SkinV2HeadAcc.None : (SkinV2HeadAcc)heads.GetValue(rng.Next(heads.Length));
-        BackAcc = rng.Next(2) == 0 ? SkinV2BackAcc.None : (SkinV2BackAcc)backs.GetValue(rng.Next(backs.Length));
+            Array pupils = Enum.GetValues(typeof(SkinV2PupilStyle));
+            PupilStyle = (SkinV2PupilStyle)pupils.GetValue(rng.Next(pupils.Length));
+        }
+        if (!lockAccessories)
+        {
+            Array necks = Enum.GetValues(typeof(SkinV2NeckAcc));
+            Array heads = Enum.GetValues(typeof(SkinV2HeadAcc));
+            Array backs = Enum.GetValues(typeof(SkinV2BackAcc));
+            NeckAcc = rng.Next(3) == 0 ? SkinV2NeckAcc.None : (SkinV2NeckAcc)necks.GetValue(rng.Next(necks.Length));
+            HeadAcc = rng.Next(3) == 0 ? SkinV2HeadAcc.None : (SkinV2HeadAcc)heads.GetValue(rng.Next(heads.Length));
+            BackAcc = rng.Next(2) == 0 ? SkinV2BackAcc.None : (SkinV2BackAcc)backs.GetValue(rng.Next(backs.Length));
+        }
     }
 
     public XElement ToXml()
     {
         if (Adjust == null) Adjust = new SkinV2Adjust();
         Adjust.ClampAll();
-        return new XElement("CatSkin",
+        XElement root = new XElement("CatSkin",
             new XAttribute("format", CurrentFormat),
             new XAttribute("minAppVersion", MinSupportedVersion),
             new XAttribute("id", string.IsNullOrEmpty(Id) ? NewId() : Id),
@@ -417,6 +582,60 @@ public sealed class CatSkinV2Data
                 new XElement("Neck", new XAttribute("kind", NeckAcc), new XAttribute("color", CatSkinData.NormalizeHex(NeckAccColor, "#E25464"))),
                 new XElement("Head", new XAttribute("kind", HeadAcc), new XAttribute("color", CatSkinData.NormalizeHex(HeadAccColor, "#C24654"))),
                 new XElement("Back", new XAttribute("kind", BackAcc), new XAttribute("color", CatSkinData.NormalizeHex(BackAccColor, "#FFF7EC")))));
+
+        if (Patches != null && Patches.Count > 0)
+        {
+            XElement pEl = new XElement("Patches");
+            int count = Math.Min(Patches.Count, MaxPatches);
+            for (int i = 0; i < count; ++i)
+            {
+                SkinV2Patch p = Patches[i];
+                if (p == null) continue;
+                p.Clamp();
+                pEl.Add(new XElement("Patch",
+                    new XAttribute("kind", p.Kind),
+                    new XAttribute("zone", p.Zone),
+                    new XAttribute("x", F(p.X)),
+                    new XAttribute("y", F(p.Y)),
+                    new XAttribute("scale", F(p.Scale)),
+                    new XAttribute("rot", F(p.Rotation)),
+                    new XAttribute("opacity", F(p.Opacity)),
+                    new XAttribute("color", p.Color),
+                    new XAttribute("flipX", p.FlipX)));
+            }
+            root.Add(pEl);
+        }
+
+        if (Strokes != null && Strokes.Count > 0)
+        {
+            XElement sEl = new XElement("Strokes");
+            int sCount = Math.Min(Strokes.Count, MaxStrokes);
+            int totalPts = 0;
+            for (int i = 0; i < sCount && totalPts < MaxTotalStrokePoints; ++i)
+            {
+                SkinV2Stroke st = Strokes[i];
+                if (st == null || st.Points == null || st.Points.Count == 0) continue;
+                st.Clamp();
+                int take = Math.Min(st.Points.Count, MaxTotalStrokePoints - totalPts);
+                StringBuilder pts = new StringBuilder(take * 10);
+                for (int k = 0; k < take; ++k)
+                {
+                    if (k > 0) pts.Append(';');
+                    pts.Append(st.Points[k].X.ToString("0.#", CultureInfo.InvariantCulture));
+                    pts.Append(',');
+                    pts.Append(st.Points[k].Y.ToString("0.#", CultureInfo.InvariantCulture));
+                }
+                totalPts += take;
+                sEl.Add(new XElement("Stroke",
+                    new XAttribute("zone", st.Zone),
+                    new XAttribute("color", st.Color),
+                    new XAttribute("width", F(st.Width)),
+                    new XAttribute("opacity", F(st.Opacity)),
+                    new XAttribute("pts", pts.ToString())));
+            }
+            root.Add(sEl);
+        }
+        return root;
     }
 
     public static CatSkinV2Data FromXml(XElement root, out bool formatTooNew, out string error)
@@ -537,6 +756,68 @@ public sealed class CatSkinV2Data
             {
                 d.BackAcc = ReadEnum(back, "kind", SkinV2BackAcc.None);
                 d.BackAccColor = CatSkinData.NormalizeHex((string)back.Attribute("color"), d.BackAccColor);
+            }
+        }
+
+        XElement patchesEl = root.Element("Patches");
+        if (patchesEl != null)
+        {
+            foreach (XElement pe in patchesEl.Elements("Patch"))
+            {
+                if (d.Patches.Count >= MaxPatches) break;
+                SkinV2Patch p = new SkinV2Patch
+                {
+                    Id = "p_" + Guid.NewGuid().ToString("N").Substring(0, 6),
+                    Kind = ReadEnum(pe, "kind", SkinV2PatchKind.Spot),
+                    Zone = ReadEnum(pe, "zone", SkinV2Zone.Head),
+                    X = ReadDouble(pe, "x", 0),
+                    Y = ReadDouble(pe, "y", 0),
+                    Scale = ReadDouble(pe, "scale", 1.0),
+                    Rotation = ReadDouble(pe, "rot", 0),
+                    Opacity = ReadDouble(pe, "opacity", 0.92),
+                    Color = CatSkinData.NormalizeHex((string)pe.Attribute("color"), d.AccentColor),
+                    FlipX = ReadBool(pe, "flipX", false)
+                };
+                p.Clamp();
+                d.Patches.Add(p);
+            }
+        }
+
+        XElement strokesEl = root.Element("Strokes");
+        if (strokesEl != null)
+        {
+            int totalPts = 0;
+            foreach (XElement se in strokesEl.Elements("Stroke"))
+            {
+                if (d.Strokes.Count >= MaxStrokes || totalPts >= MaxTotalStrokePoints) break;
+                string rawPts = (string)se.Attribute("pts") ?? "";
+                if (string.IsNullOrWhiteSpace(rawPts)) continue;
+                SkinV2Stroke st = new SkinV2Stroke
+                {
+                    Zone = ReadEnum(se, "zone", SkinV2Zone.Head),
+                    Color = CatSkinData.NormalizeHex((string)se.Attribute("color"), d.AccentColor),
+                    Width = ReadDouble(se, "width", 6.0),
+                    Opacity = ReadDouble(se, "opacity", 0.92)
+                };
+                string[] pairs = rawPts.Split(';');
+                for (int i = 0; i < pairs.Length && totalPts < MaxTotalStrokePoints; ++i)
+                {
+                    string[] xy = pairs[i].Split(',');
+                    if (xy.Length != 2) continue;
+                    double px, py;
+                    if (double.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out px) &&
+                        double.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out py) &&
+                        !double.IsNaN(px) && !double.IsInfinity(px) && !double.IsNaN(py) && !double.IsInfinity(py))
+                    {
+                        st.Points.Add(new Point(Math.Max(-220, Math.Min(220, px)), Math.Max(-220, Math.Min(240, py))));
+                        totalPts++;
+                    }
+                }
+                if (st.Points.Count > 0)
+                {
+                    st.Clamp();
+                    d.Strokes.Add(st);
+                }
             }
         }
         return d;

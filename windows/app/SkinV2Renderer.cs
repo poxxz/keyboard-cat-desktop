@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
 
@@ -46,6 +47,9 @@ public sealed class CompiledSkinV2
     public readonly Color FurDarkColor;
     public readonly Color AccentColor;
     public readonly Color PawColor;
+    public readonly DrawingGroup HeadOverlay;
+    public readonly DrawingGroup BodyOverlay;
+    public readonly DrawingGroup TailOverlay;
 
     public CompiledSkinV2(CatSkinV2Data data)
     {
@@ -115,6 +119,10 @@ public sealed class CompiledSkinV2
         FoldCreasePen = MakePen(AdjustColor(fur, 0.62, -14), 1.45);
         StretchStripeWide = MakePen(Color.FromArgb(196, accent.R, accent.G, accent.B), 10.0);
         StretchStripeThin = MakePen(Color.FromArgb(196, accent.R, accent.G, accent.B), 8.2);
+
+        HeadOverlay = SkinV2Renderer.BuildZoneOverlay(Data, SkinV2Zone.Head);
+        BodyOverlay = SkinV2Renderer.BuildZoneOverlay(Data, SkinV2Zone.Body);
+        TailOverlay = SkinV2Renderer.BuildZoneOverlay(Data, SkinV2Zone.Tail);
     }
 
     private static Color AdjustColor(Color c, double mul, int add)
@@ -476,10 +484,13 @@ internal static class SkinV2Renderer
         double stretchS = CatArt.Smooth(stretch);
         double hx = 214 - (longHair ? 33.5 : 36.8) * lean * (1 - stretchS) - 26.0 * stretchS + mood.PushLean * 26.0
             + gx * 3.2 * (1 - sleep) - 2.0 * sleep + nuzzleX + shakeX - 9.5 * lift + groomSide * 4.2 * groom;
-        double headRestY = maine ? (TabbyArt.BodyTop - 13) : (fluffy ? (FluffyBodyTop - 2) : 86);
+        double headRestY = ComputeIdleHeadY(d);
         double hyNorm = headRestY + breath + gy * 2.0 + lean * 1.4 + 12.0 * crouch + nuzzleY + 5.0 * lift
             + (6.5 + 3.2 * groomLick) * groom - Math.Max(mood.EarTwitchL, mood.EarTwitchR) * 1.6
             - 5.5 * yawn + 18.0 * loaf + 86.0 * stretchS + Math.Sin(mood.KneadPhase) * 2.2 * knead + musicBobY + munchY;
+        // Strict top-edge headroom guard: ensure ears & hats never clip at y < 0 even when BodyHeight/FaceHeight/EarScale are maxed!
+        double minSafeHy = 6.0 - ComputeHeadTopLocal(d) * adj.FaceHeight;
+        if (hyNorm < minSafeHy) hyNorm = minSafeHy;
         double hy = hyNorm + ((maine ? 182 : (fluffy ? 186 : 180)) + breath - hyNorm) * sleep;
         double hrot = (gx * 2.8 - lean * 2.4 + mood.PetNuzzleX * 5.2 * happy + Math.Sin(t * 5.2) * 2.2 * happy + Math.Sin(t * 22.0) * 2.8 * impatient
             + groomSide * (8.5 + 3.5 * groomLick) * groom + (mood.EarTwitchR - mood.EarTwitchL) * 3.8
@@ -546,7 +557,9 @@ internal static class SkinV2Renderer
             dc.PushClip(BobtailPomShape);
             dc.PushOpacity(0.55);
             dc.DrawEllipse(skin.AccentBrush, null, new Point(16, -6), 11, 10);
-            dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
+            dc.Pop();
+            if (skin.TailOverlay != null) dc.DrawDrawing(skin.TailOverlay);
+            dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
             return;
         }
 
@@ -571,6 +584,12 @@ internal static class SkinV2Renderer
             {
                 dc.PushClip(TabbyArt.Tail);
                 dc.DrawEllipse(d.TailPattern == SkinTailStyle.LightTip ? skin.BellyBrush : skin.AccentBrush, null, new Point(92, -74), 24, 26);
+                dc.Pop();
+            }
+            if (skin.TailOverlay != null)
+            {
+                dc.PushClip(TabbyArt.Tail);
+                dc.DrawDrawing(skin.TailOverlay);
                 dc.Pop();
             }
             dc.Pop(); dc.Pop(); dc.Pop();
@@ -624,6 +643,13 @@ internal static class SkinV2Renderer
                 dc.DrawEllipse(tipBr, null, new Point(322, 174 + tip * 5 + droop * 0.95), 14, 14);
                 dc.Pop();
             }
+        }
+        if (skin.TailOverlay != null && stretch <= 0.02)
+        {
+            dc.PushClip(tail);
+            dc.PushTransform(new TranslateTransform(251, 206 + droop * 0.35));
+            dc.DrawDrawing(skin.TailOverlay);
+            dc.Pop(); dc.Pop();
         }
 
         if (scaleTail) { dc.Pop(); dc.Pop(); dc.Pop(); }
@@ -679,6 +705,12 @@ internal static class SkinV2Renderer
         else if (d.BellyStyle == SkinBellyStyle.FullBelly || d.BellyStyle == SkinBellyStyle.TabbyBelly || d.BellyStyle == SkinBellyStyle.TuxedoV)
             dc.DrawGeometry(skin.BellyBrush, null, FullBellyShort);
         else if (d.BellyStyle == SkinBellyStyle.HeartChest) dc.DrawGeometry(skin.BellyBrush, null, HeartChestShort);
+        if (skin.BodyOverlay != null)
+        {
+            dc.PushTransform(new TranslateTransform(214, 175));
+            dc.DrawDrawing(skin.BodyOverlay);
+            dc.Pop();
+        }
         dc.Pop();
     }
 
@@ -711,6 +743,12 @@ internal static class SkinV2Renderer
         if (d.BellyStyle != SkinBellyStyle.None)
         {
             dc.DrawEllipse(skin.BellyBrush, null, new Point(0, 76), 23, 44);
+        }
+        if (skin.BodyOverlay != null)
+        {
+            dc.PushTransform(new TranslateTransform(0, 62));
+            dc.DrawDrawing(skin.BodyOverlay);
+            dc.Pop();
         }
         dc.Pop();
     }
@@ -836,9 +874,10 @@ internal static class SkinV2Renderer
             dc.DrawGeometry(skin.HeadFur, null, skullClip);
         }
 
-        // Face pattern clipped cleanly inside skull
+        // Face pattern + P3/P4 Head patches & strokes clipped cleanly inside skull (below eyes & accessories!)
         dc.PushClip(skullClip);
         DrawFacePattern(dc, skin);
+        if (skin.HeadOverlay != null) dc.DrawDrawing(skin.HeadOverlay);
         dc.Pop();
 
         // Eyes (7 pupil styles, strict CatArt.cs Wednesday bead formula!)
@@ -1206,5 +1245,230 @@ internal static class SkinV2Renderer
         {
             dc.DrawGeometry(skin.HeadFur, skin.EyeEdgePen, AhogeGeo);
         }
+    }
+
+    // --- Headroom guard & exact Zone coordinate transforms (for P3 Patch drag & P4 Brush drawing) ---
+    public static double ComputeHeadTopLocal(CatSkinV2Data d)
+    {
+        if (d == null) return -64.0;
+        double eL = EarBaseTopY(d.EarLeft);
+        double eR = EarBaseTopY(d.EarRight);
+        double minEarBase = Math.Min(eL, eR);
+        double earTop = -22.0 + (minEarBase + 22.0) * d.Adjust.EarScale;
+        double accTop = -48.0;
+        switch (d.HeadAcc)
+        {
+            case SkinV2HeadAcc.WizardHat: accTop = -79.0; break;
+            case SkinV2HeadAcc.Halo: accTop = -74.0; break;
+            case SkinV2HeadAcc.Crown: accTop = -67.0; break;
+            case SkinV2HeadAcc.HeadOrange: accTop = -68.0; break;
+            case SkinV2HeadAcc.DevilHorns: accTop = -64.0; break;
+            case SkinV2HeadAcc.Ahoge: accTop = -66.0; break;
+            case SkinV2HeadAcc.Beret: accTop = -62.0; break;
+            case SkinV2HeadAcc.HeadRibbon: accTop = -56.0; break;
+        }
+        return Math.Min(earTop, accTop);
+    }
+
+    private static double EarBaseTopY(SkinV2EarShape ear)
+    {
+        if (ear == SkinV2EarShape.Lynx) return -74.0;
+        if (ear == SkinV2EarShape.Pointed) return -63.0;
+        if (ear == SkinV2EarShape.Rounded) return -53.0;
+        return -47.0;
+    }
+
+    public static double ComputeIdleHeadY(CatSkinV2Data d)
+    {
+        if (d == null) return 86.0;
+        bool maine = d.BodyShape == SkinV2BodyShape.MaineCoon;
+        bool fluffy = d.BodyShape == SkinV2BodyShape.FluffyLong;
+        double rest = maine ? (TabbyArt.BodyTop - 13.0) : (fluffy ? (FluffyBodyTop - 2.0) : 86.0);
+        // Slightly lift/lower head with BodyHeight while preserving headroom
+        rest -= (d.Adjust.BodyHeight - 1.0) * 32.0;
+        double minSafe = 6.0 - ComputeHeadTopLocal(d) * d.Adjust.FaceHeight;
+        return rest < minSafe ? minSafe : rest;
+    }
+
+    public static Matrix GetZoneMatrix(CompiledSkinV2 skin, SkinV2Zone zone)
+    {
+        Matrix m = Matrix.Identity;
+        if (skin == null) return m;
+        CatSkinV2Data d = skin.Data;
+        SkinV2Adjust adj = d.Adjust;
+        bool maine = d.BodyShape == SkinV2BodyShape.MaineCoon;
+        bool fluffy = d.BodyShape == SkinV2BodyShape.FluffyLong;
+        bool chubby = d.BodyShape == SkinV2BodyShape.Chubby;
+        double baseWidth = (chubby ? 1.10 : 1.0) * adj.BodyWidth;
+
+        if (zone == SkinV2Zone.Head)
+        {
+            m.Scale(adj.FaceWidth, adj.FaceHeight);
+            m.Translate(214.0, ComputeIdleHeadY(d));
+            return m;
+        }
+        if (zone == SkinV2Zone.Body)
+        {
+            if (maine || fluffy)
+            {
+                double bTop = maine ? TabbyArt.BodyTop : FluffyBodyTop;
+                double bW = maine ? TabbyArt.BodyWidth : FluffyBodyWidth;
+                double bH = maine ? TabbyArt.BodyHeight : FluffyBodyHeight;
+                double bodyYShift = (1.0 - adj.BodyHeight) * (235.0 - bTop);
+                m.Translate(0, 62.0);
+                m.Scale(bW * baseWidth, bH * adj.BodyHeight);
+                m.Translate(214.0, bTop + bodyYShift);
+            }
+            else
+            {
+                m.Translate(0, 175.0 - 235.0);
+                m.Scale(baseWidth, adj.BodyHeight);
+                m.Translate(214.0, 235.0);
+            }
+            return m;
+        }
+        // Tail zone
+        if (d.TailShape == SkinV2TailShape.Plume)
+        {
+            m.Scale(0.95 * adj.TailLength, 0.95 * adj.TailThick);
+            m.Translate(250.0, 202.0);
+        }
+        else if (d.TailShape == SkinV2TailShape.BobtailPom)
+        {
+            m.Scale(adj.TailThick, adj.TailThick);
+            m.Translate(254.0, 206.0);
+        }
+        else
+        {
+            double th = adj.TailThick * (d.TailShape == SkinV2TailShape.ThickPlush ? 1.25 : 1.0);
+            m.Scale(adj.TailLength, th);
+            m.Translate(251.0, 206.0);
+        }
+        return m;
+    }
+
+    // --- P3: 8 Frozen Patch Geometries (centered at 0,0) ---
+    private static readonly Geometry PatchSpotGeo = G("M -14,-4 C -16,-13 -5,-18 6,-15 C 16,-12 18,-1 13,8 C 8,16 -6,17 -13,10 C -17,6 -13,1 -14,-4 Z");
+    private static readonly Geometry PatchTabbyMGeo = G("M -18,8 C -17,0 -15,-7 -12,-12 L -6,-12 Q -3,-5 0,-2 Q 3,-5 6,-12 L 12,-12 Q 16,-4 16,8 Q 11,4 8,-4 Q 3,1 0,6 Q -4,1 -9,-4 Q -13,4 -18,8 Z");
+    private static readonly Geometry PatchSaddleGeo = G("M -28,-10 C -14,-18 14,-18 28,-10 C 34,2 24,14 0,16 C -24,14 -34,2 -28,-10 Z");
+    private static readonly Geometry PatchTuxedoVGeo = G("M -22,-14 Q 0,-6 22,-14 L 14,6 L 0,20 L -14,6 Z");
+    private static readonly Geometry PatchTailRingGeo = G("M -8,-18 Q 2,-20 8,-16 C 12,-4 10,8 6,18 Q -2,20 -8,16 C -11,5 -11,-6 -8,-18 Z");
+    private static readonly Geometry PatchBlushGeo = G("M -13,0 C -13,-6 -7,-9 0,-9 C 7,-9 13,-6 13,0 C 13,6 7,9 0,9 C -7,9 -13,6 -13,0 Z");
+    private static readonly Geometry PatchHeartGeo = G("M 0,-6 C -5,-15 -17,-13 -17,-3 C -17,6 -6,12 0,17 C 6,12 17,6 17,-3 C 17,-13 5,-15 0,-6 Z");
+    private static readonly Geometry PatchStarGeo = G("M 0,-16 L 4.6,-5.4 L 16,-4.4 L 7.4,3.2 L 9.8,14.4 L 0,8.6 L -9.8,14.4 L -7.4,3.2 L -16,-4.4 L -4.6,-5.4 Z");
+
+    public static Geometry GetPatchGeometry(SkinV2PatchKind kind)
+    {
+        switch (kind)
+        {
+            case SkinV2PatchKind.TabbyM: return PatchTabbyMGeo;
+            case SkinV2PatchKind.Saddle: return PatchSaddleGeo;
+            case SkinV2PatchKind.TuxedoV: return PatchTuxedoVGeo;
+            case SkinV2PatchKind.TailRing: return PatchTailRingGeo;
+            case SkinV2PatchKind.Blush: return PatchBlushGeo;
+            case SkinV2PatchKind.Heart: return PatchHeartGeo;
+            case SkinV2PatchKind.Star: return PatchStarGeo;
+            default: return PatchSpotGeo;
+        }
+    }
+
+    // Quadratic Bezier midpoint smoothing for silky P4 freehand strokes
+    public static Geometry BuildSmoothStrokeGeometry(IList<Point> pts)
+    {
+        if (pts == null || pts.Count == 0) return null;
+        if (pts.Count == 1)
+        {
+            EllipseGeometry dot = new EllipseGeometry(pts[0], 0.5, 0.5);
+            dot.Freeze();
+            return dot;
+        }
+        StreamGeometry sg = new StreamGeometry();
+        using (StreamGeometryContext ctx = sg.Open())
+        {
+            ctx.BeginFigure(pts[0], false, false);
+            if (pts.Count == 2)
+            {
+                ctx.LineTo(pts[1], true, true);
+            }
+            else
+            {
+                for (int i = 1; i < pts.Count - 1; ++i)
+                {
+                    Point mid = new Point((pts[i].X + pts[i + 1].X) * 0.5, (pts[i].Y + pts[i + 1].Y) * 0.5);
+                    ctx.QuadraticBezierTo(pts[i], mid, true, true);
+                }
+                ctx.LineTo(pts[pts.Count - 1], true, true);
+            }
+        }
+        sg.Freeze();
+        return sg;
+    }
+
+    // Precompiles all P3 Patches + P4 Strokes for a single Zone into one frozen DrawingGroup (0 per-frame allocations!).
+    public static DrawingGroup BuildZoneOverlay(CatSkinV2Data data, SkinV2Zone zone)
+    {
+        if (data == null) return null;
+        bool hasAny = false;
+        if (data.Patches != null)
+            for (int i = 0; i < data.Patches.Count; ++i)
+                if (data.Patches[i] != null && data.Patches[i].Zone == zone) { hasAny = true; break; }
+        if (!hasAny && data.Strokes != null)
+            for (int i = 0; i < data.Strokes.Count; ++i)
+                if (data.Strokes[i] != null && data.Strokes[i].Zone == zone && data.Strokes[i].Points != null && data.Strokes[i].Points.Count > 0) { hasAny = true; break; }
+        if (!hasAny) return null;
+
+        DrawingGroup dg = new DrawingGroup();
+        using (DrawingContext dc = dg.Open())
+        {
+            if (data.Patches != null)
+            {
+                int pLim = Math.Min(data.Patches.Count, CatSkinV2Data.MaxPatches);
+                for (int i = 0; i < pLim; ++i)
+                {
+                    SkinV2Patch p = data.Patches[i];
+                    if (p == null || p.Zone != zone) continue;
+                    Color c = CatSkinData.ParseHex(p.Color, Color.FromRgb(76, 81, 90));
+                    byte a = (byte)Math.Max(15, Math.Min(255, (int)Math.Round(p.Opacity * 255.0)));
+                    SolidColorBrush br = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+                    br.Freeze();
+                    dc.PushTransform(new TranslateTransform(p.X, p.Y));
+                    dc.PushTransform(new RotateTransform(p.Rotation));
+                    dc.PushTransform(new ScaleTransform(p.FlipX ? -p.Scale : p.Scale, p.Scale));
+                    dc.DrawGeometry(br, null, GetPatchGeometry(p.Kind));
+                    dc.Pop(); dc.Pop(); dc.Pop();
+                }
+            }
+            if (data.Strokes != null)
+            {
+                int sLim = Math.Min(data.Strokes.Count, CatSkinV2Data.MaxStrokes);
+                for (int i = 0; i < sLim; ++i)
+                {
+                    SkinV2Stroke st = data.Strokes[i];
+                    if (st == null || st.Zone != zone || st.Points == null || st.Points.Count == 0) continue;
+                    Color c = CatSkinData.ParseHex(st.Color, Color.FromRgb(76, 81, 90));
+                    byte a = (byte)Math.Max(15, Math.Min(255, (int)Math.Round(st.Opacity * 255.0)));
+                    SolidColorBrush br = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+                    br.Freeze();
+                    if (st.Points.Count == 1)
+                    {
+                        dc.DrawEllipse(br, null, st.Points[0], st.Width * 0.5, st.Width * 0.5);
+                    }
+                    else
+                    {
+                        Geometry geo = BuildSmoothStrokeGeometry(st.Points);
+                        Pen pen = new Pen(br, st.Width)
+                        {
+                            StartLineCap = PenLineCap.Round,
+                            EndLineCap = PenLineCap.Round,
+                            LineJoin = PenLineJoin.Round
+                        };
+                        pen.Freeze();
+                        dc.DrawGeometry(null, pen, geo);
+                    }
+                }
+            }
+        }
+        dg.Freeze();
+        return dg;
     }
 }

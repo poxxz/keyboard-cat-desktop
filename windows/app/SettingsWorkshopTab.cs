@@ -70,7 +70,7 @@ internal sealed partial class SettingsWindow
         });
         heroTitles.Children.Add(new TextBlock
         {
-            Text = "支持 8 只官方猫换色、6 套一键预设、从零捏猫解耦五官、7 种瞳孔、12 项细调滑块与 3 槽位独立配饰。",
+            Text = "支持 8 只官方猫换色、6 套预设、解耦捏猫、自由贴花与手绘画笔、7 种瞳孔、12 项细调、3 槽配饰与分享短码。",
             FontSize = 11,
             Foreground = TextSecondary,
             TextWrapping = TextWrapping.Wrap,
@@ -82,7 +82,7 @@ internal sealed partial class SettingsWindow
         // Quick file tools row + clean status line below (no horizontal squeeze / border clipping)
         heroStack.Children.Add(new Border { Height = 1, Background = DividerBrush, Margin = new Thickness(0, 10, 0, 8) });
         WrapPanel toolBtns = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        toolBtns.Children.Add(MakeHubToolButton("导入 .catskin2 / .catpack", ImportV2FromHub));
+        toolBtns.Children.Add(MakeHubToolButton("导入短码 / 文件 (.catskin2 / .catpack)", ImportV2FromHub));
         toolBtns.Children.Add(MakeHubToolButton("打包备份全部 (.catpack)", ExportAllPackFromHub));
         heroStack.Children.Add(toolBtns);
 
@@ -324,11 +324,15 @@ internal sealed partial class SettingsWindow
             Margin = new Thickness(0, 0, 0, 6)
         });
 
-        UniformGrid btns = new UniformGrid { Columns = 3, Margin = new Thickness(1, 0, 1, 0) };
+        UniformGrid btns = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 0) };
         CatSkinV2Data captured = skin;
         btns.Children.Add(MakeTinyCardBtn("编辑", false, delegate
         {
             if (cb.OpenWorkshopV2 != null) cb.OpenWorkshopV2(captured.Clone());
+        }));
+        btns.Children.Add(MakeTinyCardBtn("短码", false, delegate
+        {
+            CopyShareCodeFromHub(captured);
         }));
         btns.Children.Add(MakeTinyCardBtn("导出", false, delegate
         {
@@ -377,8 +381,8 @@ internal sealed partial class SettingsWindow
         Border b = new Border
         {
             CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(2, 3, 2, 3),
-            Margin = new Thickness(2, 1, 2, 1),
+            Padding = new Thickness(1, 3, 1, 3),
+            Margin = new Thickness(1.5, 1, 1.5, 1),
             Background = danger ? BrushOf(0xFDF1EC) : BrushOf(0xFFFDF8),
             BorderBrush = danger ? BrushOf(0xEFCAC0) : BrushOf(0xDFD5C1),
             BorderThickness = new Thickness(1),
@@ -387,7 +391,7 @@ internal sealed partial class SettingsWindow
             Child = new TextBlock
             {
                 Text = label,
-                FontSize = 10,
+                FontSize = 9.8,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = danger ? BrushOf(0xA64231) : BrushOf(0x5E4A36),
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -411,6 +415,21 @@ internal sealed partial class SettingsWindow
             workshopV2Cards[i].Root.BorderBrush = on ? ActiveBorder : ItemBorder;
             if (workshopV2Cards[i].ActiveDot != null)
                 workshopV2Cards[i].ActiveDot.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void CopyShareCodeFromHub(CatSkinV2Data skin)
+    {
+        if (skin == null) return;
+        try
+        {
+            string code = SkinV2Store.EncodeShareCode(skin);
+            Clipboard.SetText(code);
+            SetHubStatus("已复制「" + skin.Name + "」的分享短码（" + code.Length + " 字符）");
+        }
+        catch
+        {
+            SetHubStatus("复制短码失败，请重试");
         }
     }
 
@@ -471,77 +490,25 @@ internal sealed partial class SettingsWindow
 
     private void ImportV2FromHub()
     {
-        OpenFileDialog dlg = new OpenFileDialog
-        {
-            Title = "导入 2.0 皮肤或备份合集包",
-            Filter = "皮肤工坊 2.0 (*.catskin2;*.catpack)|*.catskin2;*.catpack|单个皮肤 (*.catskin2)|*.catskin2|备份合集包 (*.catpack)|*.catpack"
-        };
-        if (dlg.ShowDialog(this) != true) return;
+        WorkshopImportDialog dlg = new WorkshopImportDialog(this);
+        if (dlg.ShowDialog() != true || dlg.ImportedSkins == null || dlg.ImportedSkins.Count == 0) return;
 
-        string path = dlg.FileName;
-        if (path.EndsWith(".catpack", StringComparison.OrdinalIgnoreCase))
+        int saved = 0;
+        for (int i = 0; i < dlg.ImportedSkins.Count; ++i)
         {
-            int skippedTooNew;
-            string err;
-            List<CatSkinV2Data> list = SkinV2Store.InspectPack(path, out skippedTooNew, out err);
-            if (!string.IsNullOrEmpty(err))
-            {
-                SetHubStatus(err);
-                return;
-            }
-            if (list.Count == 0)
-            {
-                SetHubStatus(skippedTooNew > 0 ? "包内皮肤需要更新版本的程序才能打开" : "未在合集包中找到有效 .catskin2 皮肤");
-                return;
-            }
-            int importedCount = 0;
-            for (int i = 0; i < list.Count; ++i)
-            {
-                CatSkinV2Data item = ResolveConflictForImport(list[i]);
-                if (item != null && SkinV2Store.Save(item)) importedCount++;
-            }
-            RefreshSavedSkinLists();
-            SyncFromState();
-            string note = "已导入 " + importedCount + " 套皮肤";
-            if (skippedTooNew > 0) note += "（跳过 " + skippedTooNew + " 套新版格式）";
-            SetHubStatus(note);
+            if (SkinV2Store.Save(dlg.ImportedSkins[i])) saved++;
+        }
+        RefreshSavedSkinLists();
+        if (dlg.ImportedSkins.Count == 1 && cb.ApplyCustomSkinV2 != null)
+        {
+            cb.ApplyCustomSkinV2(dlg.ImportedSkins[0].Clone());
+            SetHubStatus("已导入并应用「" + dlg.ImportedSkins[0].Name + "」");
         }
         else
         {
-            bool tooNew;
-            string err;
-            CatSkinV2Data loaded = SkinV2Store.LoadFile(path, out tooNew, out err);
-            if (loaded == null)
-            {
-                SetHubStatus(tooNew ? "该皮肤由更新版本创建，请升级应用后再导入" : (err ?? "无效的 .catskin2 皮肤文件"));
-                return;
-            }
-            CatSkinV2Data resolved = ResolveConflictForImport(loaded);
-            if (resolved == null) return;
-            if (SkinV2Store.Save(resolved))
-            {
-                if (cb.ApplyCustomSkinV2 != null) cb.ApplyCustomSkinV2(resolved.Clone());
-                SetHubStatus("已导入并应用「" + resolved.Name + "」");
-            }
+            SyncFromState();
+            SetHubStatus("已导入 " + saved + " 套皮肤到我的 2.0 皮肤库");
         }
-    }
-
-    private CatSkinV2Data ResolveConflictForImport(CatSkinV2Data incoming)
-    {
-        if (incoming == null) return null;
-        if (!SkinV2Store.HasConflict(incoming)) return incoming;
-        MessageBoxResult r = MessageBox.Show(
-            "本地已存在同 ID 皮肤「" + incoming.Name + "」。\n\n点击「是」覆盖原皮肤；点击「否」保留两者（存为新副本）；点击「取消」跳过导入。",
-            "导入皮肤冲突处理", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-        if (r == MessageBoxResult.Cancel) return null;
-        if (r == MessageBoxResult.No)
-        {
-            CatSkinV2Data copy = incoming.Clone();
-            copy.Id = CatSkinV2Data.NewId();
-            copy.Name = (copy.Name ?? "小猫") + " (导入)";
-            return copy;
-        }
-        return incoming;
     }
 
     private void DeleteV2FromHub(CatSkinV2Data skin)
