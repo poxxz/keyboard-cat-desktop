@@ -179,10 +179,31 @@ internal sealed class UpgradeV2Window : Window
     private static CompiledSkinV2 BuildMoonShowcase()
     {
         CatSkinV2Data d = CatSkinV2Data.FromPreset("night_moon");
-        d.Patches.Add(new SkinV2Patch
+        d.Mode = SkinV2Mode.Build;
+        d.Adjust.FaceWidth = 1.08;
+        d.Adjust.EarScale = 1.12;
+
+        CompiledSkinV2 tmp = new CompiledSkinV2(d);
+        Matrix invB = SkinV2Renderer.GetZoneMatrix(tmp, SkinV2Zone.Body);
+        if (invB.HasInverse)
         {
-            Id = "up_s1", Zone = SkinV2Zone.Head, Kind = SkinV2PatchKind.Star,
-            X = 0, Y = -32, Scale = 0.72, Color = "#F4CE58", Opacity = 0.95
+            invB.Invert();
+            Point pBody = invB.Transform(new Point(214, 194));
+            d.Patches.Add(new SkinV2Patch
+            {
+                Id = "up_s1", Zone = SkinV2Zone.Body, Kind = SkinV2PatchKind.Star,
+                X = pBody.X, Y = pBody.Y, Scale = 1.05, Color = "#F4CE58", Opacity = 0.96
+            });
+        }
+        d.Strokes.Add(new SkinV2Stroke
+        {
+            Zone = SkinV2Zone.Head, Color = "#9E84E8", Width = 5.5, Opacity = 0.72,
+            Points = new List<Point> { new Point(-33, 5), new Point(-26, 9), new Point(-18, 5) }
+        });
+        d.Strokes.Add(new SkinV2Stroke
+        {
+            Zone = SkinV2Zone.Head, Color = "#9E84E8", Width = 5.5, Opacity = 0.72,
+            Points = new List<Point> { new Point(33, 5), new Point(26, 9), new Point(18, 5) }
         });
         return new CompiledSkinV2(d);
     }
@@ -335,9 +356,9 @@ internal sealed class UpgradeV2Window : Window
 
         StackPanel sFoot = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         UniformGrid chipGrid = new UniformGrid { Columns = 3 };
-        AddSampleChip(chipGrid, 0, "樱花星星猫");
-        AddSampleChip(chipGrid, 1, "暗夜月神猫");
-        AddSampleChip(chipGrid, 2, "伸懒腰演示");
+        AddSampleChip(chipGrid, 0, "暗夜月神猫");
+        AddSampleChip(chipGrid, 1, "伸懒腰演示");
+        AddSampleChip(chipGrid, 2, "樱花星星猫");
         sFoot.Children.Add(chipGrid);
         sFoot.Children.Add(new TextBlock
         {
@@ -411,8 +432,8 @@ internal sealed class UpgradeV2Window : Window
         activeSample = idx;
         if (stage != null)
         {
-            stage.Skin = idx == 1 ? moonSkin : sakuraSkin;
-            stage.StretchPose = idx == 2;
+            stage.Skin = idx == 2 ? sakuraSkin : moonSkin;
+            stage.StretchPose = idx == 1;
             stage.InvalidateVisual();
         }
         for (int i = 0; i < sampleChips.Count; ++i)
