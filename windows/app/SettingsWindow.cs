@@ -19,6 +19,8 @@ internal sealed partial class SettingsWindow : Window
         public Action<CatStyle> SetCat;
         public Func<string> GetCustomSkinId;
         public Action<CatSkinData> ApplyCustomSkin;
+        public Action<CatSkinV2Data> ApplyCustomSkinV2;
+        public Action<CatSkinV2Data> OpenWorkshopV2;
         public Func<double> GetScale;
         public Action<double> SetScale;
         public Action CommitScale;
@@ -218,14 +220,7 @@ internal sealed partial class SettingsWindow : Window
         {
             if (e.Key == Key.Escape)
             {
-                if (colorWheelPopup != null && colorWheelPopup.IsOpen)
-                {
-                    colorWheelPopup.IsOpen = false;
-                }
-                else
-                {
-                    Hide();
-                }
+                Hide();
                 e.Handled = true;
             }
         };
@@ -356,16 +351,6 @@ internal sealed partial class SettingsWindow : Window
         tabPanels.Add(BuildContextTab());
         tabPanels.Add(BuildSystemTab());
         for (int i = 0; i < tabPanels.Count; ++i) contentHost.Children.Add(tabPanels[i]);
-        contentHost.SizeChanged += delegate
-        {
-            if (workshopMainGrid != null && workshopTopCard != null && contentHost.ActualHeight > 500)
-            {
-                double topH = workshopTopCard.ActualHeight > 20 ? workshopTopCard.ActualHeight : 44.0;
-                double target = Math.Max(492.0, Math.Floor(contentHost.ActualHeight - topH - 10.0));
-                if (Math.Abs(workshopMainGrid.Height - target) >= 1.0)
-                    workshopMainGrid.Height = target;
-            }
-        };
         ScrollViewer contentScroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -670,7 +655,6 @@ internal sealed partial class SettingsWindow : Window
 
     private void SelectTab(int index)
     {
-        if (colorWheelPopup != null && colorWheelPopup.IsOpen) colorWheelPopup.IsOpen = false;
         activeTab = index;
         for (int i = 0; i < tabPanels.Count; ++i)
         {
@@ -833,57 +817,6 @@ internal sealed partial class SettingsWindow : Window
             catGrid.Children.Add(card.Root);
         }
 
-        // 8th slot: quick entry card into the pure-vector Skin Workshop
-        StackPanel workshopEntrySp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        Border plusCircle = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(15),
-            Margin = new Thickness(0, 2, 0, 2),
-            Background = BrushOf(0xFFF3CE),
-            BorderBrush = BrushOf(0xE8BC5A),
-            BorderThickness = new Thickness(1),
-            Child = new Path
-            {
-                Data = Geometry.Parse("M 7,3 L 7,11 M 3,7 L 11,7"),
-                Width = 12,
-                Height = 12,
-                Stretch = Stretch.Uniform,
-                Stroke = BrushOf(0x8A570E),
-                StrokeThickness = 1.8,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
-        };
-        workshopEntrySp.Children.Add(plusCircle);
-        workshopEntrySp.Children.Add(new TextBlock
-        {
-            Text = "更多自定义",
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = BrushOf(0x7B4E0E),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 3, 0, 0)
-        });
-        Border workshopEntryCard = new Border
-        {
-            Background = BrushOf(0xFDF7E7),
-            BorderBrush = BrushOf(0xE8D2A2),
-            BorderThickness = new Thickness(1.5),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(4, 6, 4, 5),
-            Margin = new Thickness(3),
-            Cursor = Cursors.Hand,
-            Child = workshopEntrySp
-        };
-        workshopEntryCard.MouseEnter += delegate { workshopEntryCard.Background = BrushOf(0xFFF1CA); };
-        workshopEntryCard.MouseLeave += delegate { workshopEntryCard.Background = BrushOf(0xFDF7E7); };
-        workshopEntryCard.MouseLeftButtonUp += delegate { SelectTab(1); };
-        catGrid.Children.Add(workshopEntryCard);
-
         catSec.Children.Add(catGrid);
 
         // Compact custom skins quick row (fixed height so adding skins never changes window height)
@@ -912,7 +845,7 @@ internal sealed partial class SettingsWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = "打开皮肤工坊",
+                Text = "✨ 打开工坊 2.0",
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = BrushOf(0x7B4E0E)
@@ -920,7 +853,11 @@ internal sealed partial class SettingsWindow : Window
         };
         openWorkshopLink.MouseEnter += delegate { openWorkshopLink.Background = BrushOf(0xFFE9AE); };
         openWorkshopLink.MouseLeave += delegate { openWorkshopLink.Background = BrushOf(0xFFF3CE); };
-        openWorkshopLink.MouseLeftButtonUp += delegate { SelectTab(1); };
+        openWorkshopLink.MouseLeftButtonUp += delegate
+        {
+            if (cb.OpenWorkshopV2 != null) cb.OpenWorkshopV2(null);
+            else SelectTab(1);
+        };
         DockPanel.SetDock(openWorkshopLink, Dock.Right);
         customHead.Children.Add(openWorkshopLink);
         catSec.Children.Add(customHead);
@@ -1714,6 +1651,28 @@ internal sealed partial class SettingsWindow : Window
             else if (style is CatStyle) CatArt.DrawPortrait(dc, (CatStyle)(object)style);
             else if (style is GamepadStyle) GamepadArt.Draw(dc, (GamepadStyle)(object)style, new GamepadState());
             else MouseArt.Draw(dc, (MouseStyle)(object)style, 0);
+        }
+        art.Freeze();
+        DrawingImage img = new DrawingImage(art);
+        img.Freeze();
+        return new Image
+        {
+            Source = img,
+            Width = width,
+            Height = height,
+            Stretch = Stretch.Uniform,
+            SnapsToDevicePixels = false
+        };
+    }
+
+    private static Image RenderCustomV2Thumb(CatSkinV2Data skin, double width, double height)
+    {
+        CompiledSkinV2 compiled = new CompiledSkinV2(skin);
+        DrawingGroup art = new DrawingGroup();
+        using (DrawingContext dc = art.Open())
+        {
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(-68, -88, 136, 136));
+            SkinV2Renderer.DrawPortrait(dc, compiled);
         }
         art.Freeze();
         DrawingImage img = new DrawingImage(art);

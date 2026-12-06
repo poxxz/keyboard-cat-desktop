@@ -18,7 +18,7 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("星期三的键盘")]
 [assembly: AssemblyProduct("星期三的键盘 (Catnesday)")]
 [assembly: AssemblyDescription("星期三的键盘 · 陪你敲完这一周")]
-[assembly: AssemblyVersion("1.9.6.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 internal static class Program
 {
     [STAThread]
@@ -82,6 +82,8 @@ internal sealed class PetWindow : Window
     private readonly Random uiRandom = new Random();
     private readonly Dictionary<string, DateTime> appToastCooldown = new Dictionary<string, DateTime>();
     private SettingsWindow settingsWindow;
+    private WorkshopWindow workshopWindow;
+    private bool pendingWorkshopV2MigrationNotice;
     private SpeechBubbleWindow bubbleWindow;
     private WhatsNewWindow whatsNewWindow;
     private DebugWindow debugWindow;
@@ -211,18 +213,29 @@ internal sealed class PetWindow : Window
     {
         if (string.IsNullOrEmpty(settings.CustomSkinId))
         {
+            cat.CustomSkinV2 = null;
             cat.CustomSkin = null;
             return;
         }
-        CatSkinData found = CustomSkinStore.FindById(settings.CustomSkinId);
-        if (found != null)
+        CatSkinV2Data foundV2 = SkinV2Store.FindById(settings.CustomSkinId);
+        if (foundV2 != null)
         {
-            cat.CustomSkin = new CompiledSkin(found);
+            cat.CustomSkinV2 = new CompiledSkinV2(foundV2);
+            cat.CustomSkin = null;
         }
         else
         {
+            // Legacy v1 .catskin files are left untouched on disk; gracefully fall back to Wednesday.
+            settings.Cat = cat.Cat = CatStyle.Wednesday;
             settings.CustomSkinId = "";
+            cat.CustomSkinV2 = null;
             cat.CustomSkin = null;
+            if (!settings.SeenWorkshopV2Notice)
+            {
+                settings.SeenWorkshopV2Notice = true;
+                pendingWorkshopV2MigrationNotice = true;
+            }
+            settings.Save();
         }
     }
 
@@ -248,6 +261,26 @@ internal sealed class PetWindow : Window
         else DockToCorner();
         UpdateFrameLoop();
         if (settings.AutoCheckUpdate) StartBackgroundUpdateCheck();
+        if (pendingWorkshopV2MigrationNotice)
+        {
+            pendingWorkshopV2MigrationNotice = false;
+            DispatcherTimer migTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            migTimer.Tick += delegate
+            {
+                migTimer.Stop();
+                if (disposed || bubbleUpdateBusy) return;
+                SpeechBubbleWindow b = EnsureBubble();
+                b.ShowBubble(
+                    BubbleBadgeKind.Palette, 0xE69219u,
+                    "皮肤工坊已升级 2.0！",
+                    "旧版皮肤文件已保留不删，已切回星期三；点击可打开全新独立大窗重新定制~",
+                    12.0,
+                    "打开工坊 2.0", delegate { OpenWorkshopV2Window(null); },
+                    null, null, null, false);
+                PositionBubbleNearCat();
+            };
+            migTimer.Start();
+        }
         if (!string.Equals(settings.LastSeenReleaseNotesVersion, WhatsNewWindow.ReleaseNotesId, StringComparison.Ordinal))
         {
             settings.LastSeenReleaseNotesVersion = WhatsNewWindow.ReleaseNotesId;
@@ -1558,6 +1591,7 @@ internal sealed class PetWindow : Window
                     settings.Cat = cat.Cat = next;
                     settings.CustomSkinId = "";
                     cat.CustomSkin = null;
+                    cat.CustomSkinV2 = null;
                     cat.InvalidateVisual(); Save();
                 },
                 GetCustomSkinId = delegate { return settings.CustomSkinId; },
@@ -1567,13 +1601,23 @@ internal sealed class PetWindow : Window
                     {
                         settings.CustomSkinId = "";
                         cat.CustomSkin = null;
+                        cat.CustomSkinV2 = null;
                     }
                     else
                     {
                         settings.CustomSkinId = skin.Id;
                         cat.CustomSkin = new CompiledSkin(skin);
+                        cat.CustomSkinV2 = null;
                     }
                     cat.InvalidateVisual(); Save();
+                },
+                ApplyCustomSkinV2 = delegate(CatSkinV2Data skin)
+                {
+                    ApplySkinV2AndSave(skin);
+                },
+                OpenWorkshopV2 = delegate(CatSkinV2Data editSkin)
+                {
+                    OpenWorkshopV2Window(editSkin);
                 },
                 GetScale = delegate { return settings.Scale; },
                 SetScale = delegate(double next)
@@ -1838,6 +1882,55 @@ internal sealed class PetWindow : Window
         settingsWindow.Left = Math.Max(safe.Left, Math.Min(safe.Right - w, x));
         settingsWindow.Top = Math.Max(safe.Top, Math.Min(safe.Bottom - h, y));
     }
+    private void ApplySkinV2AndSave(CatSkinV2Data skin)
+    {
+        if (skin == null)
+        {
+            settings.CustomSkinId = "";
+            cat.CustomSkinV2 = null;
+            cat.CustomSkin = null;
+        }
+        else
+        {
+            settings.CustomSkinId = skin.Id;
+            cat.CustomSkinV2 = new CompiledSkinV2(skin);
+            cat.CustomSkin = null;
+        }
+        cat.InvalidateVisual();
+        Save();
+        if (settingsWindow != null)
+        {
+            settingsWindow.RefreshSavedSkinLists();
+            settingsWindow.SyncFromState();
+        }
+    }
+
+    private void OpenWorkshopV2Window(CatSkinV2Data editSkin)
+    {
+        if (disposed) return;
+        if (workshopWindow != null && workshopWindow.IsVisible)
+        {
+            if (editSkin != null) workshopWindow.LoadSkin(editSkin);
+            workshopWindow.Activate();
+            return;
+        }
+        WorkshopWindow ww = new WorkshopWindow(
+            editSkin,
+            delegate(CatSkinV2Data applied) { ApplySkinV2AndSave(applied); },
+            delegate
+            {
+                if (settingsWindow != null)
+                {
+                    settingsWindow.RefreshSavedSkinLists();
+                    settingsWindow.SyncFromState();
+                }
+            });
+        workshopWindow = ww;
+        ww.Closed += delegate { if (workshopWindow == ww) workshopWindow = null; };
+        ww.Show();
+        ww.Activate();
+    }
+
     private void ShowWhatsNew()
     {
         if (disposed) return;
@@ -1854,6 +1947,7 @@ internal sealed class PetWindow : Window
                 settings.Cat = cat.Cat = next;
                 settings.CustomSkinId = "";
                 cat.CustomSkin = null;
+                cat.CustomSkinV2 = null;
                 cat.InvalidateVisual(); Save();
                 if (settingsWindow != null && settingsWindow.IsVisible) settingsWindow.SyncFromState();
             },
@@ -1900,7 +1994,7 @@ internal sealed class PetWindow : Window
             OpenWorkshopSettings = delegate
             {
                 Reveal();
-                OpenSettings(1, true);
+                OpenWorkshopV2Window(null);
             }
         };
         WhatsNewWindow w = new WhatsNewWindow(guideCb);
@@ -2124,6 +2218,12 @@ internal sealed class PetWindow : Window
             WhatsNewWindow wn = whatsNewWindow;
             whatsNewWindow = null;
             try { wn.Close(); } catch (Exception) { }
+        }
+        if (workshopWindow != null)
+        {
+            WorkshopWindow ww = workshopWindow;
+            workshopWindow = null;
+            try { ww.Close(); } catch (Exception) { }
         }
         if (settingsWindow != null)
         {
