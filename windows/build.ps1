@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'build'),
     [string]$Compiler
 )
@@ -36,7 +36,7 @@ try {
     & (Join-Path $framework 'csc.exe') /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /r:Microsoft.CSharp.dll `
         ('/out:' + $helper) (Join-Path $installer 'SetupTasks.cs')
     if ($LASTEXITCODE -ne 0) { throw "Installer helper build failed ($LASTEXITCODE)." }
-    & $nsis /V2 ('/DOUTPUT=' + $setup) ('/DPAYLOAD=' + $payload) ('/DHELPER=' + $helper) `
+    & $nsis /V2 /INPUTCHARSET UTF8 ('/DOUTPUT=' + $setup) ('/DPAYLOAD=' + $payload) ('/DHELPER=' + $helper) `
         ('/DCAT_ICON=' + (Join-Path $PSScriptRoot 'app\cat.ico')) `
         ('/DWIZARD=' + (Join-Path $installer 'wizard.bmp')) (Join-Path $installer 'Setup.nsi')
     if ($LASTEXITCODE -ne 0) { throw "Installer build failed ($LASTEXITCODE)." }
