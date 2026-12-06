@@ -21,7 +21,8 @@ internal sealed partial class SettingsWindow
 
     private List<CatSkinV2Data> savedSkinsV2 = new List<CatSkinV2Data>();
     private readonly List<WorkshopV2CardRef> workshopV2Cards = new List<WorkshopV2CardRef>();
-    private WrapPanel workshopLibraryWrap;
+    private UniformGrid workshopLibraryGrid;
+    private Border workshopEmptyBanner;
     private TextBlock workshopHubCountText;
     private TextBlock workshopHubStatusText;
 
@@ -125,8 +126,28 @@ internal sealed partial class SettingsWindow
         libHead.Children.Add(workshopHubCountText);
         libSec.Children.Add(libHead);
 
-        workshopLibraryWrap = new WrapPanel { Orientation = Orientation.Horizontal };
-        libSec.Children.Add(workshopLibraryWrap);
+        workshopEmptyBanner = new Border
+        {
+            Background = BrushOf(0xFAF5E9),
+            BorderBrush = BrushOf(0xE8DFCE),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 24, 14, 24),
+            Visibility = Visibility.Collapsed,
+            Child = new TextBlock
+            {
+                Text = "还没有保存过 2.0 皮肤哦~\n点击上方「打开皮肤工坊 2.0 独立大窗」，挑一只官方猫换色或从零捏一只专属小猫吧！",
+                FontSize = 11.5,
+                Foreground = TextSecondary,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 19
+            }
+        };
+        libSec.Children.Add(workshopEmptyBanner);
+
+        workshopLibraryGrid = new UniformGrid { Columns = 3, Margin = new Thickness(-3, 0, -3, 0) };
+        libSec.Children.Add(workshopLibraryGrid);
 
         Border libCard = MakeSectionCard(libSec, new Thickness(11, 10, 11, 10));
         libCard.Margin = new Thickness(0);
@@ -193,42 +214,24 @@ internal sealed partial class SettingsWindow
             }
         }
 
-        // 2. Rebuild Workshop Hub library grid
+        // 2. Rebuild Workshop Hub 3-column library grid
         if (workshopHubCountText != null)
             workshopHubCountText.Text = "共 " + savedSkinsV2.Count + " 套 · 点击即用";
 
-        if (workshopLibraryWrap != null)
+        if (workshopLibraryGrid != null)
         {
-            workshopLibraryWrap.Children.Clear();
+            workshopLibraryGrid.Children.Clear();
             workshopV2Cards.Clear();
-            if (savedSkinsV2.Count == 0)
-            {
-                Border empty = new Border
-                {
-                    Width = 468,
-                    Background = BrushOf(0xFAF5E9),
-                    BorderBrush = BrushOf(0xE8DFCE),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(14, 24, 14, 24),
-                    Child = new TextBlock
-                    {
-                        Text = "还没有保存过 2.0 皮肤哦~\n点击上方「打开皮肤工坊 2.0 独立大窗」，挑一只官方猫换色或从零捏一只专属小猫吧！",
-                        FontSize = 11.5,
-                        Foreground = TextSecondary,
-                        TextAlignment = TextAlignment.Center,
-                        TextWrapping = TextWrapping.Wrap,
-                        LineHeight = 19
-                    }
-                };
-                workshopLibraryWrap.Children.Add(empty);
-            }
-            else
+            bool isEmpty = savedSkinsV2.Count == 0;
+            if (workshopEmptyBanner != null)
+                workshopEmptyBanner.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+            workshopLibraryGrid.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
+            if (!isEmpty)
             {
                 for (int i = 0; i < savedSkinsV2.Count; ++i)
                 {
                     CatSkinV2Data sk = savedSkinsV2[i];
-                    workshopLibraryWrap.Children.Add(BuildHubSkinCard(sk, string.Equals(sk.Id, activeId, StringComparison.OrdinalIgnoreCase)));
+                    workshopLibraryGrid.Children.Add(BuildHubSkinCard(sk, string.Equals(sk.Id, activeId, StringComparison.OrdinalIgnoreCase)));
                 }
             }
         }
@@ -284,30 +287,30 @@ internal sealed partial class SettingsWindow
     private Border BuildHubSkinCard(CatSkinV2Data skin, bool active)
     {
         Grid grid = new Grid();
-        StackPanel body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        StackPanel body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
 
         Border thumbBox = new Border
         {
-            Width = 74,
-            Height = 60,
+            Width = 70,
+            Height = 56,
             CornerRadius = new CornerRadius(9),
             Background = Gradient(0xFFFDF8, 0xF5ECDA, 0, 0, 0, 1),
             BorderBrush = BrushOf(0xEAE0CC),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Child = RenderCustomV2Thumb(skin, 62, 54)
+            SnapsToDevicePixels = true,
+            Child = RenderCustomV2Thumb(skin, 58, 50)
         };
         body.Children.Add(thumbBox);
 
         body.Children.Add(new TextBlock
         {
             Text = string.IsNullOrEmpty(skin.Name) ? "未命名小猫" : skin.Name,
-            FontSize = 11.5,
+            FontSize = 11.2,
             FontWeight = FontWeights.Bold,
             Foreground = TextPrimary,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 5, 0, 1),
-            MaxWidth = 132,
+            Margin = new Thickness(2, 5, 2, 1),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
 
@@ -321,7 +324,7 @@ internal sealed partial class SettingsWindow
             Margin = new Thickness(0, 0, 0, 6)
         });
 
-        StackPanel btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        UniformGrid btns = new UniformGrid { Columns = 3, Margin = new Thickness(1, 0, 1, 0) };
         CatSkinV2Data captured = skin;
         btns.Children.Add(MakeTinyCardBtn("编辑", false, delegate
         {
@@ -340,8 +343,8 @@ internal sealed partial class SettingsWindow
 
         Ellipse activeDot = new Ellipse
         {
-            Width = 8,
-            Height = 8,
+            Width = 7,
+            Height = 7,
             Fill = HoneyDot,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
@@ -351,13 +354,13 @@ internal sealed partial class SettingsWindow
 
         Border card = new Border
         {
-            Width = 150,
             Background = active ? ActiveItemBg : ItemBg,
             BorderBrush = active ? ActiveBorder : ItemBorder,
-            BorderThickness = new Thickness(1.5),
+            BorderThickness = new Thickness(1.4),
             CornerRadius = new CornerRadius(11),
             Padding = new Thickness(7, 8, 7, 7),
-            Margin = new Thickness(0, 0, 8, 8),
+            Margin = new Thickness(3.5),
+            SnapsToDevicePixels = true,
             Cursor = Cursors.Hand,
             Child = grid
         };
@@ -374,18 +377,20 @@ internal sealed partial class SettingsWindow
         Border b = new Border
         {
             CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(6, 2.5, 6, 2.5),
-            Margin = new Thickness(2, 0, 2, 0),
+            Padding = new Thickness(2, 3, 2, 3),
+            Margin = new Thickness(2, 1, 2, 1),
             Background = danger ? BrushOf(0xFDF1EC) : BrushOf(0xFFFDF8),
             BorderBrush = danger ? BrushOf(0xEFCAC0) : BrushOf(0xDFD5C1),
             BorderThickness = new Thickness(1),
+            SnapsToDevicePixels = true,
             Cursor = Cursors.Hand,
             Child = new TextBlock
             {
                 Text = label,
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = danger ? BrushOf(0xA64231) : BrushOf(0x5E4A36)
+                Foreground = danger ? BrushOf(0xA64231) : BrushOf(0x5E4A36),
+                HorizontalAlignment = HorizontalAlignment.Center
             }
         };
         b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)

@@ -92,6 +92,8 @@ public sealed class CatSkinV2Data
     // Palette
     public string FurColor = "#B4BAC2";
     public string AccentColor = "#4C515A";
+    public string MuzzleColor = "#EFF1F4";
+    public string RuffColor = "#EFF1F4";
     public string BellyColor = "#EFF1F4";
     public string PawColor = "#EFF1F4";
     public string InnerEarColor = "#E4A8AA";
@@ -237,6 +239,8 @@ public sealed class CatSkinV2Data
                 d.LeftEyeColor = "#72C65A"; d.RightEyeColor = "#72C65A"; d.PupilStyle = SkinV2PupilStyle.Oval;
                 break;
         }
+        d.MuzzleColor = d.BellyColor;
+        d.RuffColor = d.BellyColor;
         d.EarLeftColor = d.FurColor;
         d.EarRightColor = d.FurColor;
         return d;
@@ -244,33 +248,29 @@ public sealed class CatSkinV2Data
 
     public static CatSkinV2Data FromPreset(string key)
     {
+        CatSkinV2Data d;
         switch ((key ?? "").ToLowerInvariant())
         {
             case "cream_wednesday":
-            {
-                CatSkinV2Data d = FromOfficial(CatStyle.Wednesday, "奶油蓝眼星期三");
+                d = FromOfficial(CatStyle.Wednesday, "奶油蓝眼星期三");
                 d.FurColor = "#EFE0C6"; d.AccentColor = "#D2BC98"; d.BellyColor = "#FAF2E4"; d.PawColor = "#EFE0C6";
                 d.InnerEarColor = "#E8B6B4"; d.NoseColor = "#D89490"; d.WhiskerColor = "#B8A58C";
                 d.LeftEyeColor = "#64B4F2"; d.RightEyeColor = "#64B4F2"; d.PupilStyle = SkinV2PupilStyle.Bead;
                 d.NeckAcc = SkinV2NeckAcc.BowTie; d.NeckAccColor = "#DF5866";
                 d.HeadAcc = SkinV2HeadAcc.Beret; d.HeadAccColor = "#B84452";
                 d.EarLeftColor = d.FurColor; d.EarRightColor = d.FurColor;
-                return d;
-            }
+                break;
             case "sakura_siamese":
-            {
-                CatSkinV2Data d = FromOfficial(CatStyle.Siamese, "樱花粉重点暹罗");
+                d = FromOfficial(CatStyle.Siamese, "樱花粉重点暹罗");
                 d.FurColor = "#FCF0F2"; d.AccentColor = "#C6647E"; d.BellyColor = "#FFF8F9"; d.PawColor = "#C6647E";
                 d.InnerEarColor = "#D88298"; d.NoseColor = "#A44C64";
                 d.LeftEyeColor = "#7AB8F8"; d.RightEyeColor = "#7AB8F8"; d.PupilStyle = SkinV2PupilStyle.Round;
                 d.HeadAcc = SkinV2HeadAcc.Crown; d.HeadAccColor = "#F4C244";
                 d.BackAcc = SkinV2BackAcc.AngelWings; d.BackAccColor = "#FFF7F4";
                 d.EarLeftColor = d.FurColor; d.EarRightColor = d.FurColor;
-                return d;
-            }
+                break;
             case "ginger_mainecoon":
-            {
-                CatSkinV2Data d = FromOfficial(CatStyle.PhotoTabby, "红金经典缅因");
+                d = FromOfficial(CatStyle.PhotoTabby, "红金经典缅因");
                 d.FurColor = "#DF8B42"; d.AccentColor = "#923E14"; d.BellyColor = "#FBE5C4"; d.PawColor = "#FBE5C4";
                 d.InnerEarColor = "#EDAE9A"; d.NoseColor = "#C86858";
                 d.LeftEyeColor = "#E8BC44"; d.RightEyeColor = "#E8BC44"; d.PupilStyle = SkinV2PupilStyle.Slit;
@@ -278,11 +278,9 @@ public sealed class CatSkinV2Data
                 d.HeadAcc = SkinV2HeadAcc.WizardHat; d.HeadAccColor = "#4A4E8C";
                 d.BackAcc = SkinV2BackAcc.Cape; d.BackAccColor = "#B83430";
                 d.EarLeftColor = d.FurColor; d.EarRightColor = d.FurColor;
-                return d;
-            }
+                break;
             case "star_ragdoll":
-            {
-                CatSkinV2Data d = FromOfficial(CatStyle.PhotoTabby, "星夜异瞳布偶");
+                d = FromOfficial(CatStyle.PhotoTabby, "星夜异瞳布偶");
                 d.Mode = SkinV2Mode.Build;
                 d.HeadShape = SkinV2HeadShape.Standard; d.BodyShape = SkinV2BodyShape.FluffyLong;
                 d.EarLeft = SkinV2EarShape.Pointed; d.EarRight = SkinV2EarShape.Pointed; d.TailShape = SkinV2TailShape.Plume;
@@ -295,11 +293,9 @@ public sealed class CatSkinV2Data
                 d.HeadAcc = SkinV2HeadAcc.Halo; d.HeadAccColor = "#F8D258";
                 d.BackAcc = SkinV2BackAcc.AngelWings; d.BackAccColor = "#F6F8FF";
                 d.EarLeftColor = d.AccentColor; d.EarRightColor = d.AccentColor; d.HeteroEars = false;
-                return d;
-            }
+                break;
             case "peach_fold":
-            {
-                CatSkinV2Data d = FromOfficial(CatStyle.SilverShaded, "甜心桃桃折耳");
+                d = FromOfficial(CatStyle.SilverShaded, "甜心桃桃折耳");
                 d.Mode = SkinV2Mode.Build;
                 d.HeadShape = SkinV2HeadShape.Chubby; d.EarLeft = SkinV2EarShape.Fold; d.EarRight = SkinV2EarShape.Fold;
                 d.BodyShape = SkinV2BodyShape.Chubby; d.TailShape = SkinV2TailShape.ThickPlush;
@@ -310,11 +306,9 @@ public sealed class CatSkinV2Data
                 d.NeckAcc = SkinV2NeckAcc.BowTie; d.NeckAccColor = "#E86A8C";
                 d.HeadAcc = SkinV2HeadAcc.HeadRibbon; d.HeadAccColor = "#E86A8C";
                 d.EarLeftColor = d.FurColor; d.EarRightColor = d.FurColor;
-                return d;
-            }
+                break;
             case "night_moon":
-            {
-                CatSkinV2Data d = FromOfficial(CatStyle.Wednesday, "暗夜月神猫");
+                d = FromOfficial(CatStyle.Wednesday, "暗夜月神猫");
                 d.FurColor = "#242230"; d.AccentColor = "#54487C"; d.BellyColor = "#343046"; d.PawColor = "#242230";
                 d.InnerEarColor = "#4A3E68"; d.NoseColor = "#3A344C";
                 d.LeftEyeColor = "#A484F4"; d.RightEyeColor = "#F4CE58"; d.Heterochromia = true; d.PupilStyle = SkinV2PupilStyle.Crescent;
@@ -322,11 +316,14 @@ public sealed class CatSkinV2Data
                 d.HeadAcc = SkinV2HeadAcc.Crown; d.HeadAccColor = "#ECC248";
                 d.BackAcc = SkinV2BackAcc.DevilWings; d.BackAccColor = "#423274";
                 d.EarLeftColor = d.FurColor; d.EarRightColor = d.FurColor;
-                return d;
-            }
+                break;
             default:
-                return FromOfficial(CatStyle.PhotoTabby, "银虎斑缅因");
+                d = FromOfficial(CatStyle.PhotoTabby, "银虎斑缅因");
+                break;
         }
+        d.MuzzleColor = d.BellyColor;
+        d.RuffColor = d.BellyColor;
+        return d;
     }
 
     public void RandomizeZoned(Random rng)
@@ -344,7 +341,7 @@ public sealed class CatSkinV2Data
             new[] { "#8090A6", "#4C5A70", "#F4F6FA", "#F2BE42", "#D6A8A8", "#9E7878" }
         };
         string[] p = palettes[rng.Next(palettes.Length)];
-        FurColor = p[0]; AccentColor = p[1]; BellyColor = p[2]; PawColor = p[2];
+        FurColor = p[0]; AccentColor = p[1]; BellyColor = p[2]; MuzzleColor = p[2]; RuffColor = p[2]; PawColor = p[2];
         LeftEyeColor = p[3]; RightEyeColor = rng.Next(4) == 0 ? "#F2BE42" : p[3];
         Heterochromia = LeftEyeColor != RightEyeColor;
         InnerEarColor = p[4]; NoseColor = p[5];
@@ -389,6 +386,8 @@ public sealed class CatSkinV2Data
             new XElement("Palette",
                 new XAttribute("fur", CatSkinData.NormalizeHex(FurColor, "#B4BAC2")),
                 new XAttribute("accent", CatSkinData.NormalizeHex(AccentColor, "#4C515A")),
+                new XAttribute("muzzle", CatSkinData.NormalizeHex(MuzzleColor, BellyColor)),
+                new XAttribute("ruff", CatSkinData.NormalizeHex(RuffColor, BellyColor)),
                 new XAttribute("belly", CatSkinData.NormalizeHex(BellyColor, "#EFF1F4")),
                 new XAttribute("paw", CatSkinData.NormalizeHex(PawColor, "#EFF1F4")),
                 new XAttribute("earInner", CatSkinData.NormalizeHex(InnerEarColor, "#E4A8AA")),
@@ -485,6 +484,8 @@ public sealed class CatSkinV2Data
             d.FurColor = CatSkinData.NormalizeHex((string)pal.Attribute("fur"), d.FurColor);
             d.AccentColor = CatSkinData.NormalizeHex((string)pal.Attribute("accent"), d.AccentColor);
             d.BellyColor = CatSkinData.NormalizeHex((string)pal.Attribute("belly"), d.BellyColor);
+            d.MuzzleColor = CatSkinData.NormalizeHex((string)pal.Attribute("muzzle"), d.BellyColor);
+            d.RuffColor = CatSkinData.NormalizeHex((string)pal.Attribute("ruff"), d.BellyColor);
             d.PawColor = CatSkinData.NormalizeHex((string)pal.Attribute("paw"), d.PawColor);
             d.InnerEarColor = CatSkinData.NormalizeHex((string)pal.Attribute("earInner"), d.InnerEarColor);
             d.NoseColor = CatSkinData.NormalizeHex((string)pal.Attribute("nose"), d.NoseColor);

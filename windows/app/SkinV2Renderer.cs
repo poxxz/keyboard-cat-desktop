@@ -14,6 +14,8 @@ public sealed class CompiledSkinV2
     public readonly Brush LidFur;
     public readonly Brush AccentBrush;
     public readonly Brush AccentSoftBrush;
+    public readonly Brush MuzzleBrush;
+    public readonly Brush RuffBrush;
     public readonly Brush BellyBrush;
     public readonly Brush PawBrush;
     public readonly Brush InnerEarBrush;
@@ -53,6 +55,8 @@ public sealed class CompiledSkinV2
         Color fur = CatSkinData.ParseHex(Data.FurColor, Color.FromRgb(180, 186, 194));
         Color accent = CatSkinData.ParseHex(Data.AccentColor, Color.FromRgb(76, 81, 90));
         Color belly = CatSkinData.ParseHex(Data.BellyColor, Color.FromRgb(239, 241, 244));
+        Color muzzle = CatSkinData.ParseHex(Data.MuzzleColor, belly);
+        Color ruff = CatSkinData.ParseHex(Data.RuffColor, belly);
         Color paw = CatSkinData.ParseHex(Data.PawColor, Color.FromRgb(239, 241, 244));
         Color innerEar = CatSkinData.ParseHex(Data.InnerEarColor, Color.FromRgb(228, 168, 170));
         Color nose = CatSkinData.ParseHex(Data.NoseColor, Color.FromRgb(214, 122, 130));
@@ -78,6 +82,8 @@ public sealed class CompiledSkinV2
         LidFur = Solid(AdjustColor(fur, 0.94, 0));
         AccentBrush = Solid(accent);
         AccentSoftBrush = Solid(Color.FromArgb(196, accent.R, accent.G, accent.B));
+        MuzzleBrush = RelWash(AdjustColor(muzzle, 1.03, 3), AdjustColor(muzzle, 0.92, -4), new Point(0.25, 0), new Point(0.75, 1));
+        RuffBrush = RelWash(AdjustColor(ruff, 1.03, 3), AdjustColor(ruff, 0.92, -4), new Point(0.25, 0), new Point(0.75, 1));
         BellyBrush = RelWash(AdjustColor(belly, 1.03, 3), AdjustColor(belly, 0.92, -4), new Point(0.25, 0), new Point(0.75, 1));
         PawBrush = Solid(paw);
         InnerEarBrush = RelWash(AdjustColor(innerEar, 0.94, -3), AdjustColor(innerEar, 1.07, 8), new Point(0.2, 0), new Point(0.8, 1));
@@ -359,19 +365,19 @@ internal static class SkinV2Renderer
 
         double nuzzleLean = -mood.PetNuzzleX * 0.10 * happy;
         double bodyLean = (lean + nuzzleLean - mood.PushLean) * (1.0 - stretch);
+        double torsoShear = bodyLean * 0.282 - lift * 0.13;
+        double torsoOffset = -233 * bodyLean * 0.282 + 108 * lift * 0.13;
 
         // 1. Back Accessory Slot (Wings / Cape / Backpack) + Tail
         if (d.BackAcc != SkinV2BackAcc.None && stretch < 0.35)
         {
             dc.PushOpacity(1.0 - CatArt.Smooth(stretch / 0.35));
-            DrawBackAccessory(dc, skin, t, bodyLean, sleep, crouch, lift, loaf, baseWidth, happy + mood.GamingMode * 0.5);
+            DrawBackAccessory(dc, skin, t, bodyLean, torsoShear, torsoOffset, sxScale, syScale, sleep, crouch, lift, loaf, baseWidth, happy + mood.GamingMode * 0.5);
             dc.Pop();
         }
         DrawTail(dc, skin, t, mood, happy, impatient, sleep, crouch, lift, stretch);
 
         // 2. Torso
-        double torsoShear = bodyLean * 0.282 - lift * 0.13;
-        double torsoOffset = -233 * bodyLean * 0.282 + 108 * lift * 0.13;
         if (stretch > 0.02)
         {
             Geometry stretchBody = CatArt.BuildStretchTorsoGeometry(stretch, mood.StretchQuiver);
@@ -454,7 +460,7 @@ internal static class SkinV2Renderer
             dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
             dc.PushTransform(new TranslateTransform(214, bTop + bodyYShift));
             dc.PushTransform(new ScaleTransform(bW * sxScale * (1.0 - 0.22 * sleep), bH * syScale));
-            dc.DrawGeometry(skin.BellyBrush, null, rGeo);
+            dc.DrawGeometry(skin.RuffBrush, null, rGeo);
             dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
         }
 
@@ -895,11 +901,11 @@ internal static class SkinV2Renderer
             dc.PushOpacity(0.78);
             dc.DrawGeometry(skin.AccentBrush, null, CheekLines);
             dc.Pop();
-            dc.DrawGeometry(skin.BellyBrush, null, MuzzleOval);
+            dc.DrawGeometry(skin.MuzzleBrush, null, MuzzleOval);
         }
         else if (fp == SkinFacePattern.CoffeeMask)
         {
-            dc.DrawGeometry(skin.BellyBrush, null, CoffeeMaskWhite);
+            dc.DrawGeometry(skin.MuzzleBrush, null, CoffeeMaskWhite);
             dc.PushOpacity(0.75);
             dc.DrawGeometry(skin.AccentBrush, null, ForeheadM);
             dc.Pop();
@@ -915,11 +921,11 @@ internal static class SkinV2Renderer
             dc.DrawEllipse(skin.AccentBrush, null, new Point(-34, -46), 24, 28);
             dc.DrawEllipse(skin.AccentBrush, null, new Point(34, -46), 24, 28);
             dc.DrawEllipse(skin.SiameseMaskWash, null, new Point(0, -14), 38, 22);
-            dc.DrawGeometry(skin.BellyBrush, null, RagdollBlaze);
+            dc.DrawGeometry(skin.MuzzleBrush, null, RagdollBlaze);
         }
         else if (fp == SkinFacePattern.Tuxedo || fp == SkinFacePattern.BlueBicolor)
         {
-            dc.DrawGeometry(skin.BellyBrush, null, TuxedoMask);
+            dc.DrawGeometry(skin.MuzzleBrush, null, TuxedoMask);
         }
         else if (fp == SkinFacePattern.Calico || fp == SkinFacePattern.Tortie)
         {
@@ -1054,6 +1060,7 @@ internal static class SkinV2Renderer
     }
 
     private static void DrawBackAccessory(DrawingContext dc, CompiledSkinV2 skin, double t, double bodyLean,
+                                          double torsoShear, double torsoOffset, double sxScale, double syScale,
                                           double sleep, double crouch, double lift, double loaf, double scale, double excited)
     {
         SkinV2BackAcc b = skin.Data.BackAcc;
@@ -1064,7 +1071,7 @@ internal static class SkinV2Renderer
             double flap = Math.Sin(t * (3.8 + excited * 3.6)) * (5.5 + excited * 4.5);
             double cx = 214.0 - 16.0 * bodyLean - 4.0 * lift;
             double cy = 154.0 + 28.0 * sleep + 8.0 * crouch + 4.0 * lift + 8.0 * loaf;
-            double sp = 36.0 * scale;
+            double sp = 36.0 * sxScale;
             double sc = scale * (1.0 - 0.14 * sleep);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -1077,14 +1084,23 @@ internal static class SkinV2Renderer
                 dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
             }
         }
-        else if (b == SkinV2BackAcc.Cape)
+        else if (b == SkinV2BackAcc.Cape || b == SkinV2BackAcc.Backpack)
         {
-            dc.DrawGeometry(skin.BackAccBrush, CapeTrim, CapeGeo);
-        }
-        else if (b == SkinV2BackAcc.Backpack)
-        {
-            dc.DrawRoundedRectangle(skin.BackAccBrush, skin.BackAccPen, new Rect(150, 140, 24, 44), 10, 10);
-            dc.DrawRoundedRectangle(skin.BackAccBrush, skin.BackAccPen, new Rect(254, 140, 24, 44), 10, 10);
+            // Lock Cape and Backpack 1:1 to the exact torso shear/lean/sleep/crouch/loaf/lift/width/height transform.
+            dc.PushTransform(new MatrixTransform(1, 0, torsoShear, 1, torsoOffset, 0));
+            dc.PushTransform(new TranslateTransform(214, 235));
+            dc.PushTransform(new ScaleTransform(sxScale, syScale));
+            dc.PushTransform(new TranslateTransform(-214, -235));
+            if (b == SkinV2BackAcc.Cape)
+            {
+                dc.DrawGeometry(skin.BackAccBrush, CapeTrim, CapeGeo);
+            }
+            else
+            {
+                dc.DrawRoundedRectangle(skin.BackAccBrush, skin.BackAccPen, new Rect(150, 140, 24, 44), 10, 10);
+                dc.DrawRoundedRectangle(skin.BackAccBrush, skin.BackAccPen, new Rect(254, 140, 24, 44), 10, 10);
+            }
+            dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
         }
     }
 

@@ -193,6 +193,7 @@ internal sealed class CreamDropdown : Border
     private readonly StackPanel listPanel;
     private readonly List<Border> itemRows = new List<Border>();
     private int selectedIndex = -1;
+    private DateTime lastPopupClosedUtc = DateTime.MinValue;
 
     public event Action SelectionChanged;
 
@@ -280,6 +281,7 @@ internal sealed class CreamDropdown : Border
         };
         popup.Closed += delegate
         {
+            lastPopupClosedUtc = DateTime.UtcNow;
             BorderBrush = IsMouseOver ? CreamUi.B(0xD8B46C) : CreamUi.BorderNormal;
         };
 
@@ -299,7 +301,18 @@ internal sealed class CreamDropdown : Border
         MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
         {
             e.Handled = true;
-            popup.IsOpen = !popup.IsOpen;
+        };
+        MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (popup.IsOpen)
+            {
+                popup.IsOpen = false;
+                return;
+            }
+            // If clicking this trigger just auto-dismissed the StaysOpen=false popup on MouseDown, keep it closed.
+            if ((DateTime.UtcNow - lastPopupClosedUtc).TotalMilliseconds < 180.0) return;
+            popup.IsOpen = true;
         };
 
         if (options != null)
@@ -335,6 +348,10 @@ internal sealed class CreamDropdown : Border
         row.MouseLeave += delegate
         {
             row.Background = idx == selectedIndex ? CreamUi.ActiveBg : Brushes.Transparent;
+        };
+        row.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
         };
         row.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
         {

@@ -403,6 +403,7 @@ internal sealed class WorkshopWindow : Window
         right.Children.Add(MakeTopButton("随机配色", false, delegate { PushUndo(); editing.RandomizeZoned(rng); RecompileAndSync(); ShowToast("已生成一组新配色"); }));
         right.Children.Add(MakeTopButton("打包备份", false, ExportCatPack));
         right.Children.Add(MakeTopButton("导入", false, ImportSkinOrPack));
+        right.Children.Add(MakeTopButton("存为新皮肤", false, SaveAsNewSkin));
         right.Children.Add(MakeTopButton("保存并应用", true, SaveAndApply));
 
         // Maximize / Restore button
@@ -470,7 +471,7 @@ internal sealed class WorkshopWindow : Window
         };
         DockPanel dp = new DockPanel { LastChildFill = true };
 
-        // Bottom: Name Cream TextBox + Export / Save Copy / Reset
+        // Bottom: Name Cream TextBox + Export / Reset
         Grid bottomRow = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -488,7 +489,6 @@ internal sealed class WorkshopWindow : Window
 
         StackPanel bBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 0) };
         bBtns.Children.Add(MakeSmallButton("导出", ExportSingleSkin));
-        bBtns.Children.Add(MakeSmallButton("另存副本", SaveAsCopy));
         bBtns.Children.Add(MakeSmallButton("重置", delegate
         {
             PushUndo();
@@ -790,7 +790,9 @@ internal sealed class WorkshopWindow : Window
         WrapPanel sw = new WrapPanel { Margin = new Thickness(0, 0, 0, 5) };
         sw.Children.Add(MakeSwatchButton("fur", "底毛", delegate(string hex) { editing.FurColor = hex; if (!editing.HeteroEars) { editing.EarLeftColor = hex; editing.EarRightColor = hex; } }));
         sw.Children.Add(MakeSwatchButton("accent", "花纹", delegate(string hex) { editing.AccentColor = hex; }));
-        sw.Children.Add(MakeSwatchButton("belly", "围脖/白肚", delegate(string hex) { editing.BellyColor = hex; }));
+        sw.Children.Add(MakeSwatchButton("muzzle", "嘴套/脸白", delegate(string hex) { editing.MuzzleColor = hex; }));
+        sw.Children.Add(MakeSwatchButton("ruff", "狮鬃围脖", delegate(string hex) { editing.RuffColor = hex; }));
+        sw.Children.Add(MakeSwatchButton("belly", "胸腹/白肚", delegate(string hex) { editing.BellyColor = hex; }));
         sw.Children.Add(MakeSwatchButton("paw", "爪袜", delegate(string hex) { editing.PawColor = hex; }));
         sw.Children.Add(MakeSwatchButton("eyeL", "瞳色/左瞳", delegate(string hex) { editing.LeftEyeColor = hex; if (!editing.Heterochromia) editing.RightEyeColor = hex; }));
         rightEyeSwatchWrap = MakeSwatchButton("eyeR", "右瞳", delegate(string hex) { editing.RightEyeColor = hex; });
@@ -1085,6 +1087,8 @@ internal sealed class WorkshopWindow : Window
 
             SetSwatch("fur", editing.FurColor);
             SetSwatch("accent", editing.AccentColor);
+            SetSwatch("muzzle", editing.MuzzleColor);
+            SetSwatch("ruff", editing.RuffColor);
             SetSwatch("belly", editing.BellyColor);
             SetSwatch("paw", editing.PawColor);
             SetSwatch("eyeL", editing.LeftEyeColor);
@@ -1147,25 +1151,47 @@ internal sealed class WorkshopWindow : Window
         }
     }
 
-    // Save / Export / Backup / Import actions (non-blocking top-bar toast feedback!)
+    // Save / Save as New / Export / Backup / Import actions (non-blocking top-bar toast feedback!)
     private void SaveAndApply()
     {
         if (string.IsNullOrWhiteSpace(editing.Name)) editing.Name = "我的小猫";
+        bool isNew = string.IsNullOrWhiteSpace(editing.Id) || SkinV2Store.FindById(editing.Id) == null;
         if (string.IsNullOrWhiteSpace(editing.Id)) editing.Id = CatSkinV2Data.NewId();
         SkinV2Store.Save(editing);
         SkinV2Store.ClearDraft();
         dirty = false;
         if (onSavedAndApplied != null) onSavedAndApplied(editing.Clone());
         if (onLibraryChanged != null) onLibraryChanged();
-        ShowToast("已保存并应用「" + editing.Name + "」到桌面小猫");
+        ShowToast(isNew ? ("已保存新皮肤「" + editing.Name + "」并应用") : ("已更新皮肤「" + editing.Name + "」并应用"));
     }
 
-    private void SaveAsCopy()
+    private void SaveAsNewSkin()
     {
+        string baseName = string.IsNullOrWhiteSpace(editing.Name) ? "我的小猫" : editing.Name.Trim();
+        // Only append suffix if an existing skin in the library already uses the exact same name
+        List<CatSkinV2Data> existing = SkinV2Store.LoadAll();
+        bool dupName = false;
+        for (int i = 0; i < existing.Count; ++i)
+        {
+            if (string.Equals((existing[i].Name ?? "").Trim(), baseName, StringComparison.OrdinalIgnoreCase))
+            {
+                dupName = true;
+                break;
+            }
+        }
         editing.Id = CatSkinV2Data.NewId();
-        editing.Name = (string.IsNullOrWhiteSpace(editing.Name) ? "小猫" : editing.Name.Trim()) + " 副本";
-        SaveAndApply();
+        if (dupName && !baseName.EndsWith(" 副本", StringComparison.Ordinal))
+            editing.Name = baseName.Length > 20 ? baseName.Substring(0, 20) + " 副本" : (baseName + " 副本");
+        else
+            editing.Name = baseName;
+
+        SkinV2Store.Save(editing);
+        SkinV2Store.ClearDraft();
+        dirty = false;
+        if (onSavedAndApplied != null) onSavedAndApplied(editing.Clone());
+        if (onLibraryChanged != null) onLibraryChanged();
         RecompileAndSync();
+        ShowToast("已存为新皮肤「" + editing.Name + "」并应用");
     }
 
     private void ExportSingleSkin()
@@ -1329,6 +1355,8 @@ internal sealed class WorkshopWindow : Window
         {
             case "fur": return editing.FurColor;
             case "accent": return editing.AccentColor;
+            case "muzzle": return editing.MuzzleColor;
+            case "ruff": return editing.RuffColor;
             case "belly": return editing.BellyColor;
             case "paw": return editing.PawColor;
             case "eyeL": return editing.LeftEyeColor;
