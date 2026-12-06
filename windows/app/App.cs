@@ -86,6 +86,7 @@ internal sealed class PetWindow : Window
     private bool pendingWorkshopV2MigrationNotice;
     private SpeechBubbleWindow bubbleWindow;
     private WhatsNewWindow whatsNewWindow;
+    private UpgradeV2Window upgradeV2Window;
     private DebugWindow debugWindow;
     private UpdateManager.CheckResult pendingUpdate;
     private Action pendingHotfixNow;
@@ -283,15 +284,19 @@ internal sealed class PetWindow : Window
             };
             migTimer.Start();
         }
-        if (!string.Equals(settings.LastSeenReleaseNotesVersion, WhatsNewWindow.ReleaseNotesId, StringComparison.Ordinal))
+        string seenVer = (settings.LastSeenReleaseNotesVersion ?? "").Trim();
+        if (!string.Equals(seenVer, UpgradeV2Window.ReleaseVersionId, StringComparison.Ordinal))
         {
-            settings.LastSeenReleaseNotesVersion = WhatsNewWindow.ReleaseNotesId;
+            bool isBrandNew = string.IsNullOrEmpty(seenVer) && double.IsNaN(settings.X);
+            settings.LastSeenReleaseNotesVersion = UpgradeV2Window.ReleaseVersionId;
             Save();
             DispatcherTimer introTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(850) };
             introTimer.Tick += delegate
             {
                 introTimer.Stop();
-                if (!disposed) ShowWhatsNew();
+                if (disposed) return;
+                if (isBrandNew) ShowWhatsNew();
+                else ShowUpgradeV2Spotlight();
             };
             introTimer.Start();
         }
@@ -600,7 +605,8 @@ internal sealed class PetWindow : Window
     {
         if (disposed || userHidden || !settings.AutoHideFullscreen || hwnd == IntPtr.Zero) return;
         bool settingsOpen = settingsWindow != null && settingsWindow.IsVisible;
-        bool guideOpen = whatsNewWindow != null && whatsNewWindow.IsVisible;
+        bool guideOpen = (whatsNewWindow != null && whatsNewWindow.IsVisible)
+            || (upgradeV2Window != null && upgradeV2Window.IsVisible);
         bool fs = !menuOpen && !settingsOpen && !guideOpen && WindowsInput.IsOtherAppFullscreen(hwnd);
         if (!fs && fullscreenHidden)
         {
@@ -653,7 +659,8 @@ internal sealed class PetWindow : Window
         {
             lastFsCheck = now;
             bool settingsOpen = settingsWindow != null && settingsWindow.IsVisible;
-            bool guideOpen = whatsNewWindow != null && whatsNewWindow.IsVisible;
+            bool guideOpen = (whatsNewWindow != null && whatsNewWindow.IsVisible)
+                || (upgradeV2Window != null && upgradeV2Window.IsVisible);
             bool fs = !menuOpen && !settingsOpen && !guideOpen && WindowsInput.IsOtherAppFullscreen(hwnd);
             if (fs && !fullscreenHidden)
             {
@@ -811,6 +818,7 @@ internal sealed class PetWindow : Window
             && (settingsWindow == null || !settingsWindow.IsVisible)
             && (debugWindow == null || !debugWindow.IsVisible)
             && (whatsNewWindow == null || !whatsNewWindow.IsVisible)
+            && (upgradeV2Window == null || !upgradeV2Window.IsVisible)
             && (bubbleWindow == null || !bubbleWindow.IsShowing))
         {
             DebugLog.Write("UPD", "User idle >= 10m with staged hotfix -> applying silently");
@@ -2039,6 +2047,38 @@ internal sealed class PetWindow : Window
         w.Top = Math.Max(finalSafe.Top, Math.Min(finalSafe.Bottom - actualH, finalSafe.Top + (finalSafe.Height - actualH) * 0.5));
         w.Activate();
     }
+
+    private void ShowUpgradeV2Spotlight()
+    {
+        if (disposed) return;
+        if (upgradeV2Window != null && upgradeV2Window.IsVisible)
+        {
+            upgradeV2Window.Activate();
+            return;
+        }
+        UpgradeV2Window w = new UpgradeV2Window(delegate
+        {
+            Reveal();
+            OpenWorkshopV2Window(null);
+        });
+        upgradeV2Window = w;
+        w.Closed += delegate { if (upgradeV2Window == w) upgradeV2Window = null; };
+        Point petCenterDip = new Point(Left + Width * 0.5, Top + Height * 0.5);
+        Forms.Screen screen = Forms.Screen.PrimaryScreen;
+        if (source != null && source.CompositionTarget != null)
+        {
+            Point petCenterDev = source.CompositionTarget.TransformToDevice.Transform(petCenterDip);
+            screen = Forms.Screen.FromPoint(new Drawing.Point((int)petCenterDev.X, (int)petCenterDev.Y));
+        }
+        Rect safe = SettingsSafeArea(screen, w);
+        double wDip = Math.Min(w.Width, safe.Width);
+        double hDip = Math.Min(w.Height, safe.Height);
+        w.Left = Math.Max(safe.Left, safe.Left + (safe.Width - wDip) * 0.5);
+        w.Top = Math.Max(safe.Top, safe.Top + (safe.Height - hDip) * 0.5);
+        w.Show();
+        w.Activate();
+    }
+
     private void BuildMenu(object sender, CancelEventArgs e)
     {
         menuOpen = true;
@@ -2046,7 +2086,8 @@ internal sealed class PetWindow : Window
         var openItem = Item("打开设置…", false, delegate { OpenSettings(null, false); });
         openItem.Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
         menu.Items.Add(openItem);
-        menu.Items.Add(Item("新手与新功能引导…", false, delegate { ShowWhatsNew(); }));
+        menu.Items.Add(Item("v2.0 新功能速览…", false, delegate { ShowUpgradeV2Spotlight(); }));
+        menu.Items.Add(Item("新手互动引导…", false, delegate { ShowWhatsNew(); }));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Item("回到屏幕右下角", false, delegate { DockToCorner(); Reveal(); Save(); }));
         menu.Items.Add(Item(IsVisible ? "暂时隐藏 (Ctrl+Alt+H)" : "显示小猫 (Ctrl+Alt+H)", false, ToggleUserVisibility));
@@ -2232,6 +2273,12 @@ internal sealed class PetWindow : Window
             WhatsNewWindow wn = whatsNewWindow;
             whatsNewWindow = null;
             try { wn.Close(); } catch (Exception) { }
+        }
+        if (upgradeV2Window != null)
+        {
+            UpgradeV2Window uw = upgradeV2Window;
+            upgradeV2Window = null;
+            try { uw.Close(); } catch (Exception) { }
         }
         if (workshopWindow != null)
         {
