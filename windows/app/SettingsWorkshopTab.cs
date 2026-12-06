@@ -44,7 +44,7 @@ internal sealed partial class SettingsWindow
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = "✨ 打开皮肤工坊 2.0 独立大窗",
+                Text = "打开皮肤工坊 2.0 独立大窗",
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
                 Foreground = BrushOf(0x4C2D05)
@@ -78,28 +78,22 @@ internal sealed partial class SettingsWindow
         heroTop.Children.Add(heroTitles);
         heroStack.Children.Add(heroTop);
 
-        // Quick file tools row: Import .catskin2 / .catpack + Backup all to .catpack + Open Skins Folder
+        // Quick file tools row + clean status line below (no horizontal squeeze / border clipping)
         heroStack.Children.Add(new Border { Height = 1, Background = DividerBrush, Margin = new Thickness(0, 10, 0, 8) });
-        DockPanel toolBar = new DockPanel { LastChildFill = true };
-
-        StackPanel toolBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        WrapPanel toolBtns = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         toolBtns.Children.Add(MakeHubToolButton("导入 .catskin2 / .catpack", ImportV2FromHub));
         toolBtns.Children.Add(MakeHubToolButton("打包备份全部 (.catpack)", ExportAllPackFromHub));
-        DockPanel.SetDock(toolBtns, Dock.Left);
-        toolBar.Children.Add(toolBtns);
+        heroStack.Children.Add(toolBtns);
 
         workshopHubStatusText = new TextBlock
         {
-            Text = "旧版 .catskin 文件已保留在本地目录",
+            Text = "旧版 .catskin 文件已保留在本地目录，不会自动删除",
             FontSize = 10.5,
             Foreground = TextSecondary,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(8, 0, 0, 0)
+            Margin = new Thickness(1, 6, 0, 0)
         };
-        toolBar.Children.Add(workshopHubStatusText);
-        heroStack.Children.Add(toolBar);
+        heroStack.Children.Add(workshopHubStatusText);
 
         Border heroCard = MakeSectionCard(heroStack, new Thickness(12, 11, 12, 10));
         heroCard.Background = BrushOf(0xFFFBF0);
@@ -146,11 +140,12 @@ internal sealed partial class SettingsWindow
         Border b = new Border
         {
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(9, 4.5, 9, 4.5),
-            Margin = new Thickness(0, 0, 6, 0),
+            Padding = new Thickness(11, 5.5, 11, 5.5),
+            Margin = new Thickness(1, 2, 8, 2),
             Background = BrushOf(0xFFFDF8),
-            BorderBrush = BrushOf(0xE2D6BE),
+            BorderBrush = BrushOf(0xDDD0B7),
             BorderThickness = new Thickness(1),
+            SnapsToDevicePixels = true,
             Cursor = Cursors.Hand,
             Child = new TextBlock
             {
@@ -180,7 +175,7 @@ internal sealed partial class SettingsWindow
             {
                 appearanceCustomStrip.Children.Add(new TextBlock
                 {
-                    Text = "暂无 2.0 自定义皮肤，点击右上角「✨ 打开工坊 2.0」开始定制",
+                    Text = "暂无 2.0 自定义皮肤，点击右上角「打开工坊 2.0」开始定制",
                     FontSize = 11,
                     Foreground = TextSecondary,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -218,7 +213,7 @@ internal sealed partial class SettingsWindow
                     Padding = new Thickness(14, 24, 14, 24),
                     Child = new TextBlock
                     {
-                        Text = "还没有保存过 2.0 皮肤哦~\n点击上方「✨ 打开皮肤工坊 2.0 独立大窗」，挑一只官方猫换色或从零捏一只专属小猫吧！",
+                        Text = "还没有保存过 2.0 皮肤哦~\n点击上方「打开皮肤工坊 2.0 独立大窗」，挑一只官方猫换色或从零捏一只专属小猫吧！",
                         FontSize = 11.5,
                         Foreground = TextSecondary,
                         TextAlignment = TextAlignment.Center,
@@ -272,7 +267,8 @@ internal sealed partial class SettingsWindow
             BorderThickness = new Thickness(1.4),
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(6, 3, 8, 3),
-            Margin = new Thickness(0, 0, 6, 0),
+            Margin = new Thickness(1, 2, 6, 2),
+            SnapsToDevicePixels = true,
             Cursor = Cursors.Hand,
             Child = sp
         };

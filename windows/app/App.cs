@@ -1867,8 +1867,8 @@ internal sealed class PetWindow : Window
         double x, y;
         if (anchorToPet)
         {
-            if (Left - w + 10 >= safe.Left) x = Left - w + 10;
-            else if (Left + Width - 10 + w <= safe.Right) x = Left + Width - 10;
+            if (Left - w - 8 >= safe.Left) x = Left - w - 8;
+            else if (Left + Width + 8 + w <= safe.Right) x = Left + Width + 8;
             else x = petCenterDip.X - w * 0.5;
             y = petCenterDip.Y - h * 0.5;
         }

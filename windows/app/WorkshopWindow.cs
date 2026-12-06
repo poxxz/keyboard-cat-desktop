@@ -7,13 +7,14 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-// Independent Cream-style Workshop 2.0 popup studio window (880 x 620, DPI WorkArea-clamped).
+// Independent Cream-style Workshop 2.0 Studio Window.
+// Uses native DWM hardware-accelerated WindowChrome (zero drag lag, native Win11 rounded corners, edge resize),
+// 3-column scroll-free default layout (1180 x 700 WorkArea-adaptive), custom Cream controls, and zero monochrome emojis.
 internal sealed class WorkshopWindow : Window
 {
     private enum StagePose { Idle, Typing, Happy, Sleep, Stretch }
@@ -33,10 +34,9 @@ internal sealed class WorkshopWindow : Window
             double h = ActualHeight;
             if (w <= 2 || h <= 2 || Skin == null) return;
 
-            // Crop [68..390] x [0..312] = 322 x 312 for crisp centered framing across tall ears, plume tail & wings.
-            double scale = Math.Min((w - 16.0) / 322.0, (h - 32.0) / 312.0);
+            double scale = Math.Min((w - 18.0) / 322.0, (h - 38.0) / 312.0);
             double ox = (w - 322.0 * scale) * 0.5 - 68.0 * scale;
-            double oy = 10.0 + (h - 32.0 - 312.0 * scale) * 0.5;
+            double oy = 14.0 + (h - 38.0 - 312.0 * scale) * 0.5;
 
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, h)));
             dc.PushTransform(new TranslateTransform(ox, oy));
@@ -88,26 +88,27 @@ internal sealed class WorkshopWindow : Window
         }
     }
 
-    // Cream palette matching SettingsWindow
     private static readonly FontFamily UiFont = new FontFamily("Microsoft YaHei UI, Segoe UI");
-    private static readonly Brush CreamBg = B(0xFAF6EC);
-    private static readonly Brush TopBarBg = B(0xF3ECE0);
-    private static readonly Brush CardBg = B(0xFFFDF7);
-    private static readonly Brush CardBorder = B(0xE6DCC8);
-    private static readonly Brush ItemBg = B(0xFAF6EC);
-    private static readonly Brush ActiveBg = B(0xFFF7DF);
-    private static readonly Brush ActiveBorder = B(0xEB9F1D);
-    private static readonly Brush TextPrimary = B(0x423529);
-    private static readonly Brush TextMuted = B(0x857564);
-    private static readonly Brush TextAmber = B(0x6C440C);
-    private static readonly Brush DarkStageBg = B(0x232028);
+    private static readonly Brush CreamBg = CreamUi.CreamBg;
+    private static readonly Brush TopBarBg = CreamUi.B(0xF3ECE0);
+    private static readonly Brush CardBg = CreamUi.CardBg;
+    private static readonly Brush CardBorder = CreamUi.BorderNormal;
+    private static readonly Brush ItemBg = CreamUi.ItemBg;
+    private static readonly Brush ActiveBg = CreamUi.B(0xFFF6DB);
+    private static readonly Brush ActiveBorder = CreamUi.BorderActive;
+    private static readonly Brush TextPrimary = CreamUi.TextPrimary;
+    private static readonly Brush TextMuted = CreamUi.TextMuted;
+    private static readonly Brush TextAmber = CreamUi.TextAmber;
+    private static readonly Brush DarkStageBg = CreamUi.B(0x232028);
 
     private readonly Action<CatSkinV2Data> onSavedAndApplied;
     private readonly Action onLibraryChanged;
     private readonly DispatcherTimer animTimer = new DispatcherTimer(DispatcherPriority.Render);
+    private readonly DispatcherTimer toastTimer = new DispatcherTimer();
     private readonly Random rng = new Random();
     private readonly List<CatSkinV2Data> undoStack = new List<CatSkinV2Data>();
     private readonly List<CatSkinV2Data> redoStack = new List<CatSkinV2Data>();
+    private readonly List<CreamDropdown> allDropdowns = new List<CreamDropdown>();
 
     private CatSkinV2Data editing;
     private CompiledSkinV2 compiled;
@@ -119,11 +120,15 @@ internal sealed class WorkshopWindow : Window
     private DateTime lastTick = DateTime.UtcNow;
 
     // UI references
+    private Border outerFrame;
     private Border stageBorder;
     private WorkshopStageHost stageHost;
     private Border lowContrastPill;
+    private Border toastPill;
+    private TextBlock toastText;
     private TextBox nameBox;
     private TextBlock modeBadge;
+    private System.Windows.Shapes.Path maxBtnPath;
     private Border undoBtn, redoBtn;
     private readonly List<Border> tierTabs = new List<Border>();
     private readonly List<UIElement> tierPanels = new List<UIElement>();
@@ -135,9 +140,9 @@ internal sealed class WorkshopWindow : Window
     private readonly Dictionary<string, Slider> sliderMap = new Dictionary<string, Slider>();
     private readonly Dictionary<string, TextBlock> sliderValMap = new Dictionary<string, TextBlock>();
 
-    private ComboBox cbHead, cbEarL, cbEarR, cbBody, cbTail, cbFacePat, cbBodyPat, cbBelly, cbPaw, cbTailPat;
-    private ComboBox cbNeckAcc, cbHeadAcc, cbBackAcc;
-    private CheckBox chkRuff, chkDarkEarTips, chkHetero, chkHeteroEars;
+    private CreamDropdown cbHead, cbEarL, cbEarR, cbBody, cbTail, cbFacePat, cbBodyPat, cbBelly, cbPaw, cbTailPat;
+    private CreamDropdown cbNeckAcc, cbHeadAcc, cbBackAcc;
+    private CreamCheckBox chkRuff, chkDarkEarTips, chkHetero, chkHeteroEars;
     private Border rightEyeSwatchWrap, earLSwatchWrap, earRSwatchWrap;
     private Popup colorPopup;
     private string activeColorKey;
@@ -151,19 +156,19 @@ internal sealed class WorkshopWindow : Window
         onLibraryChanged = onLibChanged;
 
         Title = "星期三的键盘 · 皮肤工坊 2.0";
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        ResizeMode = ResizeMode.NoResize;
+        CreamUi.AttachNativeChrome(this, 46, true);
         Topmost = true;
         FontFamily = UiFont;
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
 
         Rect wa = SystemParameters.WorkArea;
-        Width = Math.Min(880.0, Math.Max(700.0, wa.Width - 28.0));
-        Height = Math.Min(620.0, Math.Max(520.0, wa.Height - 28.0));
+        MinWidth = Math.Min(940.0, Math.Max(740.0, wa.Width - 24.0));
+        MinHeight = Math.Min(580.0, Math.Max(480.0, wa.Height - 24.0));
+        Width = Math.Min(1180.0, Math.Max(MinWidth, wa.Width - 36.0));
+        Height = Math.Min(700.0, Math.Max(MinHeight, wa.Height - 38.0));
         Left = wa.Left + (wa.Width - Width) * 0.5;
         Top = wa.Top + (wa.Height - Height) * 0.5;
 
@@ -195,11 +200,25 @@ internal sealed class WorkshopWindow : Window
         Content = BuildRoot();
         RecompileAndSync();
 
+        StateChanged += delegate
+        {
+            bool max = WindowState == WindowState.Maximized;
+            if (outerFrame != null) outerFrame.Padding = max ? new Thickness(7) : new Thickness(0);
+            if (maxBtnPath != null) maxBtnPath.Data = Geometry.Parse(max ? "M 2.5,3.5 L 8.5,3.5 L 8.5,9.5 L 2.5,9.5 Z M 4.5,3.5 L 4.5,1.5 L 10.5,1.5 L 10.5,7.5 L 8.5,7.5" : "M 1.5,1.5 L 9.5,1.5 L 9.5,9.5 L 1.5,9.5 Z");
+        };
         PreviewKeyDown += OnWindowKeyDown;
         Closing += delegate
         {
             animTimer.Stop();
+            toastTimer.Stop();
             if (dirty && editing != null) SkinV2Store.SaveDraft(editing);
+        };
+
+        toastTimer.Interval = TimeSpan.FromSeconds(3.2);
+        toastTimer.Tick += delegate
+        {
+            toastTimer.Stop();
+            if (toastPill != null) toastPill.Visibility = Visibility.Collapsed;
         };
 
         animTimer.Interval = TimeSpan.FromMilliseconds(16);
@@ -216,6 +235,15 @@ internal sealed class WorkshopWindow : Window
         activeTier = editing.Mode == SkinV2Mode.Build ? 2 : 0;
         dirty = false;
         RecompileAndSync();
+    }
+
+    private void ShowToast(string message)
+    {
+        if (toastPill == null || toastText == null) return;
+        toastText.Text = message;
+        toastPill.Visibility = Visibility.Visible;
+        toastTimer.Stop();
+        toastTimer.Start();
     }
 
     private void OnAnimTick(object sender, EventArgs e)
@@ -235,6 +263,10 @@ internal sealed class WorkshopWindow : Window
         if (e.Key == Key.Escape)
         {
             if (colorPopup != null && colorPopup.IsOpen) { colorPopup.IsOpen = false; e.Handled = true; return; }
+            for (int i = 0; i < allDropdowns.Count; ++i)
+            {
+                if (allDropdowns[i].IsDropDownOpen) { allDropdowns[i].IsDropDownOpen = false; e.Handled = true; return; }
+            }
             Close();
             e.Handled = true;
             return;
@@ -243,6 +275,7 @@ internal sealed class WorkshopWindow : Window
         {
             if (e.Key == Key.Z) { DoUndo(); e.Handled = true; }
             else if (e.Key == Key.Y) { DoRedo(); e.Handled = true; }
+            else if (e.Key == Key.S) { SaveAndApply(); e.Handled = true; }
         }
     }
 
@@ -281,14 +314,12 @@ internal sealed class WorkshopWindow : Window
 
     private UIElement BuildRoot()
     {
-        Border outer = new Border
+        outerFrame = new Border
         {
-            Margin = new Thickness(8),
-            CornerRadius = new CornerRadius(16),
             Background = CreamBg,
-            BorderBrush = B(0xDFD4BE),
-            BorderThickness = new Thickness(1.2),
-            Effect = new DropShadowEffect { Color = Colors.Black, Opacity = 0.22, BlurRadius = 18, ShadowDepth = 4 }
+            BorderBrush = CreamUi.B(0xDDD2BC),
+            BorderThickness = new Thickness(1),
+            SnapsToDevicePixels = true
         };
 
         DockPanel dock = new DockPanel { LastChildFill = true };
@@ -296,75 +327,110 @@ internal sealed class WorkshopWindow : Window
         DockPanel.SetDock(topBar, Dock.Top);
         dock.Children.Add(topBar);
 
-        Grid split = new Grid();
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.51, GridUnitType.Star) });
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.49, GridUnitType.Star) });
+        // 3-column wide studio: Left = Live Stage | Middle = Mode + Parts + Palette & 7 Pupils | Right = 3-Slot Accessories + 12 Sliders
+        Grid cols = new Grid();
+        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.34, GridUnitType.Star), MinWidth = 310 });
+        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.35, GridUnitType.Star), MinWidth = 315 });
+        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.31, GridUnitType.Star), MinWidth = 285 });
 
-        UIElement leftPane = BuildLeftStagePane();
-        UIElement rightPane = BuildRightEditorPane();
-        Grid.SetColumn(leftPane, 0);
-        Grid.SetColumn(rightPane, 1);
-        split.Children.Add(leftPane);
-        split.Children.Add(rightPane);
+        UIElement col0 = BuildLeftStagePane();
+        UIElement col1 = BuildMiddleEditorPane();
+        UIElement col2 = BuildRightTuningPane();
+        Grid.SetColumn(col0, 0);
+        Grid.SetColumn(col1, 1);
+        Grid.SetColumn(col2, 2);
+        cols.Children.Add(col0);
+        cols.Children.Add(col1);
+        cols.Children.Add(col2);
 
-        dock.Children.Add(split);
-        outer.Child = dock;
+        dock.Children.Add(cols);
+        outerFrame.Child = dock;
 
         BuildColorPickerPopup();
-        return outer;
+        return outerFrame;
     }
 
     private UIElement BuildTopBar()
     {
         Border bar = new Border
         {
-            Height = 44,
-            Background = TopBarBg,
+            Height = 46,
+            Background = CreamUi.Grad(0xFFFDF6, 0xF3EBDA),
             BorderBrush = CardBorder,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            CornerRadius = new CornerRadius(16, 16, 0, 0),
-            Padding = new Thickness(14, 0, 12, 0)
-        };
-        bar.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
-        {
-            if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
+            Padding = new Thickness(14, 0, 10, 0)
         };
 
         DockPanel dp = new DockPanel { LastChildFill = false };
 
         StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = Grad(0xFFCA52, 0xEB9F1D), Margin = new Thickness(0, 0, 8, 0) });
+        left.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = CreamUi.Grad(0xFFCA52, 0xEB9F1D), Margin = new Thickness(0, 0, 8, 0) });
         left.Children.Add(new TextBlock { Text = "星期三的键盘 · 皮肤工坊 2.0", FontSize = 13.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary, VerticalAlignment = VerticalAlignment.Center });
         left.Children.Add(new Border
         {
-            Background = B(0xFFE8B2),
-            BorderBrush = B(0xEBB95E),
+            Background = CreamUi.B(0xFFE8B2),
+            BorderBrush = CreamUi.B(0xEBB95E),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(7, 1.5, 7, 1.5),
             Margin = new Thickness(8, 0, 0, 0),
-            Child = new TextBlock { Text = "v2.0 测试版", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = B(0x8A560E) }
+            Child = new TextBlock { Text = "v2.0 测试版", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = CreamUi.B(0x8A560E) }
         });
+
+        toastText = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = CreamUi.B(0x3D6E2A) };
+        toastPill = new Border
+        {
+            Background = CreamUi.B(0xEAF6E4),
+            BorderBrush = CreamUi.B(0xB9DCAE),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(9, 2.5, 9, 2.5),
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+            Child = toastText
+        };
+        left.Children.Add(toastPill);
+
         DockPanel.SetDock(left, Dock.Left);
         dp.Children.Add(left);
 
         StackPanel right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        undoBtn = MakeTopButton("↶ 撤销", false, delegate { DoUndo(); });
-        redoBtn = MakeTopButton("↷ 重做", false, delegate { DoRedo(); });
+        undoBtn = MakeTopButton("撤销", false, delegate { DoUndo(); });
+        redoBtn = MakeTopButton("重做", false, delegate { DoRedo(); });
         right.Children.Add(undoBtn);
         right.Children.Add(redoBtn);
-        right.Children.Add(MakeTopButton("🎲 随机", false, delegate { PushUndo(); editing.RandomizeZoned(rng); RecompileAndSync(); }));
-        right.Children.Add(MakeTopButton("📦 备份", false, ExportCatPack));
-        right.Children.Add(MakeTopButton("📥 导入", false, ImportSkinOrPack));
-        right.Children.Add(MakeTopButton("✨ 保存并应用", true, SaveAndApply));
+        right.Children.Add(MakeTopButton("随机配色", false, delegate { PushUndo(); editing.RandomizeZoned(rng); RecompileAndSync(); ShowToast("已生成一组新配色"); }));
+        right.Children.Add(MakeTopButton("打包备份", false, ExportCatPack));
+        right.Children.Add(MakeTopButton("导入", false, ImportSkinOrPack));
+        right.Children.Add(MakeTopButton("保存并应用", true, SaveAndApply));
 
-        Border closeBtn = new Border
+        // Maximize / Restore button
+        maxBtnPath = new System.Windows.Shapes.Path
         {
-            Width = 26, Height = 26, CornerRadius = new CornerRadius(8),
-            Background = B(0xEFE7D8), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
-            Child = new TextBlock { Text = "✕", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            Data = Geometry.Parse("M 1.5,1.5 L 9.5,1.5 L 9.5,9.5 L 1.5,9.5 Z"),
+            Width = 11, Height = 11,
+            Stroke = TextMuted, StrokeThickness = 1.4,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
-        closeBtn.MouseLeftButtonUp += delegate { Close(); };
+        Border maxBtn = MakeWindowChromeBtn(maxBtnPath, "最大化 / 还原窗口", delegate
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        });
+        maxBtn.Margin = new Thickness(8, 0, 0, 0);
+        right.Children.Add(maxBtn);
+
+        // Close button
+        System.Windows.Shapes.Path closePath = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M 1.5,1.5 L 9.5,9.5 M 9.5,1.5 L 1.5,9.5"),
+            Width = 11, Height = 11,
+            Stroke = TextMuted, StrokeThickness = 1.5,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        };
+        Border closeBtn = MakeWindowChromeBtn(closePath, "关闭皮肤工坊", delegate { Close(); });
+        closeBtn.Margin = new Thickness(4, 0, 0, 0);
         right.Children.Add(closeBtn);
 
         DockPanel.SetDock(right, Dock.Right);
@@ -373,34 +439,52 @@ internal sealed class WorkshopWindow : Window
         return bar;
     }
 
+    private static Border MakeWindowChromeBtn(UIElement glyph, string tooltip, Action onClick)
+    {
+        Border btn = new Border
+        {
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(7),
+            Background = CreamUi.B(0xEFE7D8), BorderBrush = CreamUi.B(0xDFD5C0), BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand, ToolTip = tooltip, SnapsToDevicePixels = true,
+            Child = glyph
+        };
+        CreamUi.MakeCaptionInteractive(btn);
+        btn.MouseEnter += delegate { btn.Background = CreamUi.B(0xE5DBC7); };
+        btn.MouseLeave += delegate { btn.Background = CreamUi.B(0xEFE7D8); };
+        btn.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        btn.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (onClick != null) onClick();
+        };
+        return btn;
+    }
+
     private UIElement BuildLeftStagePane()
     {
         Border wrap = new Border
         {
-            BorderBrush = B(0xECE4D4),
+            BorderBrush = CreamUi.B(0xEBE2D1),
             BorderThickness = new Thickness(0, 0, 1, 0),
-            Padding = new Thickness(14, 12, 12, 12)
+            Padding = new Thickness(12, 10, 11, 10)
         };
         DockPanel dp = new DockPanel { LastChildFill = true };
 
-        // Bottom: Name + Save Copy + Export Single + Reset
+        // Bottom: Name Cream TextBox + Export / Save Copy / Reset
         Grid bottomRow = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        nameBox = new TextBox
-        {
-            Height = 30, Padding = new Thickness(8, 5, 8, 4), FontSize = 12, FontWeight = FontWeights.SemiBold,
-            Background = CardBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1), Foreground = TextPrimary,
-            MaxLength = 24
-        };
+
+        nameBox = new TextBox { FontSize = 12, FontWeight = FontWeights.SemiBold, MaxLength = 24 };
         nameBox.TextChanged += delegate
         {
             if (syncing) return;
             editing.Name = nameBox.Text;
             dirty = true;
         };
-        Grid.SetColumn(nameBox, 0);
-        bottomRow.Children.Add(nameBox);
+        Border nameWrap = CreamUi.WrapCreamTextBox(nameBox, 30, 8);
+        Grid.SetColumn(nameWrap, 0);
+        bottomRow.Children.Add(nameWrap);
 
         StackPanel bBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 0) };
         bBtns.Children.Add(MakeSmallButton("导出", ExportSingleSkin));
@@ -410,41 +494,49 @@ internal sealed class WorkshopWindow : Window
             PushUndo();
             editing = CatSkinV2Data.FromOfficial(editing.BaseCat);
             RecompileAndSync();
+            ShowToast("已重置为当前基底默认样式");
         }));
         Grid.SetColumn(bBtns, 1);
         bottomRow.Children.Add(bBtns);
         DockPanel.SetDock(bottomRow, Dock.Bottom);
         dp.Children.Add(bottomRow);
 
-        // Pose test bar
+        // Pose test bar: header + spacious 5-column UniformGrid so ALL 5 borders are crisp & never clipped
         Border poseBar = new Border
         {
             Background = CardBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(11), Padding = new Thickness(10, 6, 8, 6), Margin = new Thickness(0, 8, 0, 0)
+            CornerRadius = new CornerRadius(11), Padding = new Thickness(9, 7, 9, 7), Margin = new Thickness(0, 8, 0, 0),
+            SnapsToDevicePixels = true
         };
-        DockPanel pdp = new DockPanel();
-        TextBlock pLbl = new TextBlock { Text = "动作测试", FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center };
+        StackPanel poseStack = new StackPanel();
+        DockPanel poseHdr = new DockPanel { Margin = new Thickness(1, 0, 1, 5) };
+        TextBlock pLbl = new TextBlock { Text = "动作测试", FontSize = 11.2, FontWeight = FontWeights.Bold, Foreground = TextPrimary };
+        TextBlock pSub = new TextBlock { Text = "点击切换实时姿态", FontSize = 10, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(pLbl, Dock.Left);
-        pdp.Children.Add(pLbl);
-        StackPanel pRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        AddPoseBtn(pRow, StagePose.Idle, "待机");
-        AddPoseBtn(pRow, StagePose.Typing, "打字");
-        AddPoseBtn(pRow, StagePose.Happy, "开心");
-        AddPoseBtn(pRow, StagePose.Sleep, "熟睡");
-        AddPoseBtn(pRow, StagePose.Stretch, "伸懒腰");
-        pdp.Children.Add(pRow);
-        poseBar.Child = pdp;
+        poseHdr.Children.Add(pLbl);
+        poseHdr.Children.Add(pSub);
+        poseStack.Children.Add(poseHdr);
+
+        UniformGrid pGrid = new UniformGrid { Columns = 5 };
+        AddPoseBtn(pGrid, StagePose.Idle, "待机");
+        AddPoseBtn(pGrid, StagePose.Typing, "打字");
+        AddPoseBtn(pGrid, StagePose.Happy, "开心");
+        AddPoseBtn(pGrid, StagePose.Sleep, "熟睡");
+        AddPoseBtn(pGrid, StagePose.Stretch, "伸懒腰");
+        poseStack.Children.Add(pGrid);
+        poseBar.Child = poseStack;
         DockPanel.SetDock(poseBar, Dock.Bottom);
         dp.Children.Add(poseBar);
 
         // Main interactive stage
         stageBorder = new Border
         {
-            CornerRadius = new CornerRadius(14),
+            CornerRadius = new CornerRadius(13),
             BorderBrush = CardBorder,
-            BorderThickness = new Thickness(1.2),
+            BorderThickness = new Thickness(1),
             Background = MakeLightStageBrush(),
-            ClipToBounds = true
+            ClipToBounds = true,
+            SnapsToDevicePixels = true
         };
         Grid stageGrid = new Grid();
         stageHost = new WorkshopStageHost();
@@ -460,13 +552,13 @@ internal sealed class WorkshopWindow : Window
         stageHost.MouseLeave += delegate { targetGx = 0.14; targetGy = 0.08; };
         stageGrid.Children.Add(stageHost);
 
-        // Floating top controls: Light/Dark/Checker + Low contrast warning + mode badge
-        DockPanel floatTop = new DockPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 9, 10, 0), LastChildFill = false };
-        Border bgPill = new Border { Background = B(0xF3ECE0), BorderBrush = CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(2) };
+        // Floating top controls: Light/Dark/Checker + Low contrast pill + Mode badge (zero monochrome emojis)
+        DockPanel floatTop = new DockPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(9, 9, 9, 0), LastChildFill = false };
+        Border bgPill = new Border { Background = TopBarBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(2), SnapsToDevicePixels = true };
         StackPanel bgRow = new StackPanel { Orientation = Orientation.Horizontal };
-        AddBgBtn(bgRow, StageBgKind.Light, "☀ 浅底");
-        AddBgBtn(bgRow, StageBgKind.Dark, "🌙 深底");
-        AddBgBtn(bgRow, StageBgKind.Checker, "▦ 棋盘");
+        AddBgBtn(bgRow, StageBgKind.Light, "浅底");
+        AddBgBtn(bgRow, StageBgKind.Dark, "深底");
+        AddBgBtn(bgRow, StageBgKind.Checker, "棋盘");
         bgPill.Child = bgRow;
         DockPanel.SetDock(bgPill, Dock.Left);
         floatTop.Children.Add(bgPill);
@@ -474,17 +566,17 @@ internal sealed class WorkshopWindow : Window
         StackPanel rightPills = new StackPanel { Orientation = Orientation.Horizontal };
         lowContrastPill = new Border
         {
-            Background = B(0xFFF0D6), BorderBrush = B(0xE9A64C), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(0, 0, 5, 0),
-            Visibility = Visibility.Collapsed,
-            Child = new TextBlock { Text = "⚠ 对比度偏低", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = B(0x9A4C06) }
+            Background = CreamUi.B(0xFFF0D6), BorderBrush = CreamUi.B(0xE9A64C), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 2.5, 7, 2.5), Margin = new Thickness(0, 0, 5, 0),
+            Visibility = Visibility.Collapsed, SnapsToDevicePixels = true,
+            Child = new TextBlock { Text = "对比度偏低", FontSize = 10.2, FontWeight = FontWeights.Bold, Foreground = CreamUi.B(0x9A4C06) }
         };
         rightPills.Children.Add(lowContrastPill);
-        modeBadge = new TextBlock { Text = "recolor", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextMuted };
+        modeBadge = new TextBlock { Text = "官方换色", FontSize = 10.2, FontWeight = FontWeights.Bold, Foreground = TextMuted };
         rightPills.Children.Add(new Border
         {
             Background = CardBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 2, 7, 2),
+            CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2.5, 8, 2.5), SnapsToDevicePixels = true,
             Child = modeBadge
         });
         DockPanel.SetDock(rightPills, Dock.Right);
@@ -493,9 +585,9 @@ internal sealed class WorkshopWindow : Window
 
         stageGrid.Children.Add(new TextBlock
         {
-            Text = "移动鼠标测试眼神跟随 · 1:1 实时 WPF 矢量引擎渲染",
+            Text = "移动鼠标测试眼神跟随 · 1:1 实时矢量渲染",
             FontSize = 10.5, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 7), IsHitTestVisible = false
+            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), IsHitTestVisible = false
         });
 
         stageBorder.Child = stageGrid;
@@ -504,27 +596,36 @@ internal sealed class WorkshopWindow : Window
         return wrap;
     }
 
-    private UIElement BuildRightEditorPane()
+    private UIElement BuildMiddleEditorPane()
     {
-        DockPanel dp = new DockPanel { LastChildFill = true, Margin = new Thickness(12, 10, 14, 12) };
+        Border wrap = new Border
+        {
+            BorderBrush = CreamUi.B(0xEBE2D1),
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Padding = new Thickness(11, 10, 11, 10)
+        };
+        DockPanel dp = new DockPanel { LastChildFill = true };
 
         // 3 Entry Tiers bar
         Border tierBar = new Border
         {
             Background = TopBarBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(11), Padding = new Thickness(3), Margin = new Thickness(0, 0, 0, 8)
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(3), Margin = new Thickness(0, 0, 0, 8),
+            SnapsToDevicePixels = true
         };
         UniformGrid tg = new UniformGrid { Columns = 3 };
-        string[] tNames = new[] { "① 官方模板换色", "② 一键预设", "③ 从零捏猫" };
+        string[] tNames = new[] { "官方模板换色", "一键预设", "从零捏猫" };
         for (int i = 0; i < 3; ++i)
         {
             int idx = i;
             Border tb = new Border
             {
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 6, 4, 6),
-                BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
-                Child = new TextBlock { Text = tNames[i], FontSize = 11.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center }
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(4, 5.5, 4, 5.5),
+                Margin = new Thickness(1), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
+                SnapsToDevicePixels = true,
+                Child = new TextBlock { Text = tNames[i], FontSize = 11.2, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center }
             };
+            tb.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
             tb.MouseLeftButtonUp += delegate
             {
                 activeTier = idx;
@@ -542,12 +643,10 @@ internal sealed class WorkshopWindow : Window
         ScrollViewer sv = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(0, 0, 4, 0)
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
         StackPanel body = new StackPanel();
 
-        // Tier panels
         UIElement p0 = BuildOfficialTierPanel();
         UIElement p1 = BuildPresetsTierPanel();
         UIElement p2 = BuildPartsTierPanel();
@@ -555,20 +654,31 @@ internal sealed class WorkshopWindow : Window
         body.Children.Add(p0);
         body.Children.Add(p1);
         body.Children.Add(p2);
-
-        // Shared editor cards: Palette + 7 Pupils, 3-Slot Accessories, 12 Adjust Sliders
         body.Children.Add(BuildPaletteAndPupilCard());
-        body.Children.Add(BuildAccessoriesCard());
-        body.Children.Add(BuildSlidersCard());
 
         sv.Content = body;
         dp.Children.Add(sv);
-        return dp;
+        wrap.Child = dp;
+        return wrap;
+    }
+
+    private UIElement BuildRightTuningPane()
+    {
+        ScrollViewer sv = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(11, 10, 12, 10)
+        };
+        StackPanel body = new StackPanel();
+        body.Children.Add(BuildAccessoriesCard());
+        body.Children.Add(BuildSlidersCard());
+        sv.Content = body;
+        return sv;
     }
 
     private UIElement BuildOfficialTierPanel()
     {
-        StackPanel inner = new StackPanel();
         UniformGrid grid = new UniformGrid { Columns = 4 };
         var cats = new[]
         {
@@ -587,9 +697,9 @@ internal sealed class WorkshopWindow : Window
             string nm = cats[i].N;
             Border b = new Border
             {
-                Margin = new Thickness(2.5), Padding = new Thickness(4, 6, 4, 6),
+                Margin = new Thickness(2.5), Padding = new Thickness(4, 6.5, 4, 6.5),
                 CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand,
+                Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
                 Child = new TextBlock { Text = nm, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
             };
             b.MouseLeftButtonUp += delegate
@@ -603,13 +713,12 @@ internal sealed class WorkshopWindow : Window
             officialBtns.Add(new KeyValuePair<CatStyle, Border>(st, b));
             grid.Children.Add(b);
         }
-        inner.Children.Add(grid);
-        return MakeCard("选择官方基底猫", "8 只内置猫原版花纹", inner);
+        return MakeCard("选择官方基底猫", "8 只内置猫原版花纹", grid);
     }
 
     private UIElement BuildPresetsTierPanel()
     {
-        UniformGrid grid = new UniformGrid { Columns = 3 };
+        UniformGrid grid = new UniformGrid { Columns = 2 };
         var presets = new[]
         {
             new { K = "cream_wednesday", N = "奶油蓝眼星期三" },
@@ -625,11 +734,13 @@ internal sealed class WorkshopWindow : Window
             string nm = presets[i].N;
             Border b = new Border
             {
-                Margin = new Thickness(2.5), Padding = new Thickness(5, 7, 5, 7),
+                Margin = new Thickness(2.5), Padding = new Thickness(6, 7.5, 6, 7.5),
                 CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand,
-                Child = new TextBlock { Text = nm, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
+                Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
+                Child = new TextBlock { Text = nm, FontSize = 11.2, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
             };
+            b.MouseEnter += delegate { b.Background = CreamUi.HoverBg; };
+            b.MouseLeave += delegate { b.Background = ItemBg; };
             b.MouseLeftButtonUp += delegate
             {
                 PushUndo();
@@ -637,6 +748,7 @@ internal sealed class WorkshopWindow : Window
                 editing = CatSkinV2Data.FromPreset(key);
                 editing.Id = keepId;
                 RecompileAndSync();
+                ShowToast("已载入预设「" + nm + "」");
             };
             grid.Children.Add(b);
         }
@@ -646,42 +758,41 @@ internal sealed class WorkshopWindow : Window
     private UIElement BuildPartsTierPanel()
     {
         UniformGrid g = new UniformGrid { Columns = 2 };
-        cbHead = AddEnumCombo(g, "头型 Head", new[] { "标准圆润", "圆滚英短", "缅因狮脸" }, typeof(SkinV2HeadShape), delegate(object v) { editing.HeadShape = (SkinV2HeadShape)v; });
-        cbBody = AddEnumCombo(g, "体型 Body", new[] { "标准修长", "圆滚英短", "缅因壮硕", "长毛蓬松" }, typeof(SkinV2BodyShape), delegate(object v) { editing.BodyShape = (SkinV2BodyShape)v; });
-        cbEarL = AddEnumCombo(g, "左耳 EarLeft", new[] { "经典立耳", "猞猁耳簇", "软萌折耳", "圆润短耳" }, typeof(SkinV2EarShape), delegate(object v) { editing.EarLeft = (SkinV2EarShape)v; });
-        cbEarR = AddEnumCombo(g, "右耳 EarRight", new[] { "经典立耳", "猞猁耳簇", "软萌折耳", "圆润短耳" }, typeof(SkinV2EarShape), delegate(object v) { editing.EarRight = (SkinV2EarShape)v; });
-        cbTail = AddEnumCombo(g, "尾型 Tail", new[] { "细长柔韧", "缅因大羽尾", "粗毛绒尾", "短尾毛球" }, typeof(SkinV2TailShape), delegate(object v) { editing.TailShape = (SkinV2TailShape)v; });
-        cbFacePat = AddEnumCombo(g, "脸纹 Face", new[] { "无", "美短虎斑", "布偶开脸", "蓝白正八", "简州面具", "虎斑M", "暹罗重点", "燕尾服", "三花斑", "奶牛斑", "玳瑁斑" }, typeof(SkinFacePattern), delegate(object v) { editing.FacePattern = (SkinFacePattern)v; });
-        cbBodyPat = AddEnumCombo(g, "身纹 Body", new[] { "纯色", "侧肋条纹", "美短旋涡", "豹纹斑点", "三花斑块", "披风背纹", "奶牛大斑", "鱼骨虎斑", "玳瑁泼墨", "双肩披肩" }, typeof(SkinBodyPattern), delegate(object v) { editing.BodyPattern = (SkinBodyPattern)v; });
-        cbBelly = AddEnumCombo(g, "胸腹 Belly", new[] { "无", "小围兜", "全白肚", "毛绒围脖", "爱心胸毛", "虎斑白肚", "燕尾V领", "小领带胸", "星胸毛", "下腹白" }, typeof(SkinBellyStyle), delegate(object v) { editing.BellyStyle = (SkinBellyStyle)v; });
-        cbPaw = AddEnumCombo(g, "爪袜 Paw", new[] { "同底色", "小奶袜", "长筒靴", "虎斑护腕", "暹罗黑爪" }, typeof(SkinPawStyle), delegate(object v) { editing.PawStyle = (SkinPawStyle)v; });
-        cbTailPat = AddEnumCombo(g, "尾纹 TailPat", new[] { "纯色", "虎斑环纹", "白尾尖", "黑尾尖", "粗毛绒", "短尾球" }, typeof(SkinTailStyle), delegate(object v) { editing.TailPattern = (SkinTailStyle)v; });
+        cbHead = AddEnumDropdown(g, "头型", new[] { "标准圆润", "圆滚英短", "缅因狮脸" }, typeof(SkinV2HeadShape), delegate(object v) { editing.HeadShape = (SkinV2HeadShape)v; });
+        cbBody = AddEnumDropdown(g, "体型", new[] { "标准修长", "圆滚英短", "缅因壮硕", "长毛蓬松" }, typeof(SkinV2BodyShape), delegate(object v) { editing.BodyShape = (SkinV2BodyShape)v; });
+        cbEarL = AddEnumDropdown(g, "左耳", new[] { "经典立耳", "猞猁耳簇", "软萌折耳", "圆润短耳" }, typeof(SkinV2EarShape), delegate(object v) { editing.EarLeft = (SkinV2EarShape)v; });
+        cbEarR = AddEnumDropdown(g, "右耳", new[] { "经典立耳", "猞猁耳簇", "软萌折耳", "圆润短耳" }, typeof(SkinV2EarShape), delegate(object v) { editing.EarRight = (SkinV2EarShape)v; });
+        cbTail = AddEnumDropdown(g, "尾型", new[] { "细长柔韧", "缅因大羽尾", "粗毛绒尾", "短尾毛球" }, typeof(SkinV2TailShape), delegate(object v) { editing.TailShape = (SkinV2TailShape)v; });
+        cbFacePat = AddEnumDropdown(g, "脸纹", new[] { "无", "美短虎斑", "布偶开脸", "蓝白正八", "简州面具", "虎斑M", "暹罗重点", "燕尾服", "三花斑", "奶牛斑", "玳瑁斑" }, typeof(SkinFacePattern), delegate(object v) { editing.FacePattern = (SkinFacePattern)v; });
+        cbBodyPat = AddEnumDropdown(g, "身纹", new[] { "纯色", "侧肋条纹", "美短旋涡", "豹纹斑点", "三花斑块", "披风背纹", "奶牛大斑", "鱼骨虎斑", "玳瑁泼墨", "双肩披肩" }, typeof(SkinBodyPattern), delegate(object v) { editing.BodyPattern = (SkinBodyPattern)v; });
+        cbBelly = AddEnumDropdown(g, "胸腹", new[] { "无", "小围兜", "全白肚", "毛绒围脖", "爱心胸毛", "虎斑白肚", "燕尾V领", "小领带胸", "星胸毛", "下腹白" }, typeof(SkinBellyStyle), delegate(object v) { editing.BellyStyle = (SkinBellyStyle)v; });
+        cbPaw = AddEnumDropdown(g, "爪袜", new[] { "同底色", "小奶袜", "长筒靴", "虎斑护腕", "暹罗黑爪" }, typeof(SkinPawStyle), delegate(object v) { editing.PawStyle = (SkinPawStyle)v; });
+        cbTailPat = AddEnumDropdown(g, "尾纹", new[] { "纯色", "虎斑环纹", "白尾尖", "黑尾尖", "粗毛绒", "短尾球" }, typeof(SkinTailStyle), delegate(object v) { editing.TailPattern = (SkinTailStyle)v; });
 
         StackPanel wrap = new StackPanel();
         wrap.Children.Add(g);
-        StackPanel chks = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 6, 0, 0) };
-        chkRuff = new CheckBox { Content = "狮鬃大围脖", FontSize = 11, Foreground = TextPrimary, Margin = new Thickness(0, 0, 14, 0) };
-        chkRuff.Click += delegate { if (syncing) return; PushUndo(); editing.ShowRuff = chkRuff.IsChecked == true; RecompileAndSync(); };
-        chkDarkEarTips = new CheckBox { Content = "深色耳尖簇", FontSize = 11, Foreground = TextPrimary };
-        chkDarkEarTips.Click += delegate { if (syncing) return; PushUndo(); editing.DarkEarTips = chkDarkEarTips.IsChecked == true; RecompileAndSync(); };
+        StackPanel chks = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(3, 7, 0, 1) };
+        chkRuff = new CreamCheckBox("狮鬃大围脖") { Margin = new Thickness(0, 0, 16, 0) };
+        chkRuff.Changed += delegate { if (syncing) return; PushUndo(); editing.ShowRuff = chkRuff.IsChecked; RecompileAndSync(); };
+        chkDarkEarTips = new CreamCheckBox("深色耳尖簇");
+        chkDarkEarTips.Changed += delegate { if (syncing) return; PushUndo(); editing.DarkEarTips = chkDarkEarTips.IsChecked; RecompileAndSync(); };
         chks.Children.Add(chkRuff);
         chks.Children.Add(chkDarkEarTips);
         wrap.Children.Add(chks);
 
-        return MakeCard("部位自由拆解", "独立双耳深入颅骨 9px 零裂隙", wrap);
+        return MakeCard("部位自由拆解", "独立双耳深插 9px 零裂隙", wrap);
     }
 
     private UIElement BuildPaletteAndPupilCard()
     {
         StackPanel inner = new StackPanel();
 
-        // Swatches wrap
-        WrapPanel sw = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        WrapPanel sw = new WrapPanel { Margin = new Thickness(0, 0, 0, 5) };
         sw.Children.Add(MakeSwatchButton("fur", "底毛", delegate(string hex) { editing.FurColor = hex; if (!editing.HeteroEars) { editing.EarLeftColor = hex; editing.EarRightColor = hex; } }));
         sw.Children.Add(MakeSwatchButton("accent", "花纹", delegate(string hex) { editing.AccentColor = hex; }));
         sw.Children.Add(MakeSwatchButton("belly", "围脖/白肚", delegate(string hex) { editing.BellyColor = hex; }));
         sw.Children.Add(MakeSwatchButton("paw", "爪袜", delegate(string hex) { editing.PawColor = hex; }));
-        sw.Children.Add(MakeSwatchButton("eyeL", "左瞳/瞳色", delegate(string hex) { editing.LeftEyeColor = hex; if (!editing.Heterochromia) editing.RightEyeColor = hex; }));
+        sw.Children.Add(MakeSwatchButton("eyeL", "瞳色/左瞳", delegate(string hex) { editing.LeftEyeColor = hex; if (!editing.Heterochromia) editing.RightEyeColor = hex; }));
         rightEyeSwatchWrap = MakeSwatchButton("eyeR", "右瞳", delegate(string hex) { editing.RightEyeColor = hex; });
         sw.Children.Add(rightEyeSwatchWrap);
         sw.Children.Add(MakeSwatchButton("earIn", "耳内", delegate(string hex) { editing.InnerEarColor = hex; }));
@@ -692,23 +803,22 @@ internal sealed class WorkshopWindow : Window
         sw.Children.Add(earRSwatchWrap);
         inner.Children.Add(sw);
 
-        // Heterochromia & HeteroEars toggles
-        StackPanel tRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 7) };
-        chkHetero = new CheckBox { Content = "异瞳独立配色", FontSize = 11, Foreground = TextMuted, Margin = new Thickness(0, 0, 14, 0) };
-        chkHetero.Click += delegate
+        StackPanel tRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 1, 0, 8) };
+        chkHetero = new CreamCheckBox("异瞳独立配色") { Margin = new Thickness(0, 0, 16, 0) };
+        chkHetero.Changed += delegate
         {
             if (syncing) return;
             PushUndo();
-            editing.Heterochromia = chkHetero.IsChecked == true;
+            editing.Heterochromia = chkHetero.IsChecked;
             if (!editing.Heterochromia) editing.RightEyeColor = editing.LeftEyeColor;
             RecompileAndSync();
         };
-        chkHeteroEars = new CheckBox { Content = "异色双耳", FontSize = 11, Foreground = TextMuted };
-        chkHeteroEars.Click += delegate
+        chkHeteroEars = new CreamCheckBox("异色双耳");
+        chkHeteroEars.Changed += delegate
         {
             if (syncing) return;
             PushUndo();
-            editing.HeteroEars = chkHeteroEars.IsChecked == true;
+            editing.HeteroEars = chkHeteroEars.IsChecked;
             if (!editing.HeteroEars) { editing.EarLeftColor = editing.FurColor; editing.EarRightColor = editing.FurColor; }
             RecompileAndSync();
         };
@@ -716,7 +826,7 @@ internal sealed class WorkshopWindow : Window
         tRow.Children.Add(chkHeteroEars);
         inner.Children.Add(tRow);
 
-        // 7 Pupil styles
+        inner.Children.Add(new TextBlock { Text = "瞳孔形态（7 款）", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, Margin = new Thickness(2, 0, 0, 4) });
         UniformGrid pg = new UniformGrid { Columns = 7 };
         var pupils = new[]
         {
@@ -733,9 +843,9 @@ internal sealed class WorkshopWindow : Window
             SkinV2PupilStyle ps = pupils[i].P;
             Border pb = new Border
             {
-                Margin = new Thickness(1.5), Padding = new Thickness(2, 5, 2, 5),
+                Margin = new Thickness(1.5, 1, 1.5, 1), Padding = new Thickness(2, 5.5, 2, 5.5),
                 CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
-                Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand,
+                Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
                 Child = new TextBlock { Text = pupils[i].N, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
             };
             pb.MouseLeftButtonUp += delegate { PushUndo(); editing.PupilStyle = ps; RecompileAndSync(); };
@@ -744,22 +854,30 @@ internal sealed class WorkshopWindow : Window
         }
         inner.Children.Add(pg);
 
-        return MakeCard("配色、屏幕吸色与 7 种瞳孔", "点击色块打开色盘 / 吸色", inner);
+        Border card = MakeCard("配色、吸色与瞳孔", "点击色块打开色盘 / 吸色", inner);
+        card.Margin = new Thickness(0);
+        return card;
     }
 
     private UIElement BuildAccessoriesCard()
     {
-        UniformGrid g = new UniformGrid { Columns = 3 };
-        cbNeckAcc = AddAccSlot(g, "颈部 Neck", "accNeck", new[] { "无", "🎀 小领结", "🔔 金铃项圈", "🧣 暖围巾", "👔 小领带" }, typeof(SkinV2NeckAcc),
+        StackPanel sp = new StackPanel();
+        cbNeckAcc = AddAccSlotRow(sp, "颈部配饰", "accNeck",
+            new[] { "无", "小领结", "金铃项圈", "暖围巾", "小领带" },
+            typeof(SkinV2NeckAcc),
             delegate(object v) { editing.NeckAcc = (SkinV2NeckAcc)v; },
             delegate(string hex) { editing.NeckAccColor = hex; });
-        cbHeadAcc = AddAccSlot(g, "头部 Head", "accHead", new[] { "无", "🎨 贝雷帽", "👑 小皇冠", "🧙 魔法帽", "🎀 耳畔发卡", "🍊 头顶橘子", "😇 天使光环", "😈 小恶魔角", "🌱 呆毛", "👓 圆框眼镜" }, typeof(SkinV2HeadAcc),
+        cbHeadAcc = AddAccSlotRow(sp, "头部配饰", "accHead",
+            new[] { "无", "贝雷帽", "小皇冠", "魔法帽", "耳畔发卡", "头顶橘子", "天使光环", "小恶魔角", "呆毛", "圆框眼镜" },
+            typeof(SkinV2HeadAcc),
             delegate(object v) { editing.HeadAcc = (SkinV2HeadAcc)v; },
             delegate(string hex) { editing.HeadAccColor = hex; });
-        cbBackAcc = AddAccSlot(g, "背部 Back", "accBack", new[] { "无", "🪽 天使翅膀", "🦇 恶魔双翼", "🦸 英雄披风", "🎒 小书包" }, typeof(SkinV2BackAcc),
+        cbBackAcc = AddAccSlotRow(sp, "背部配饰", "accBack",
+            new[] { "无", "天使翅膀", "恶魔双翼", "英雄披风", "小书包" },
+            typeof(SkinV2BackAcc),
             delegate(object v) { editing.BackAcc = (SkinV2BackAcc)v; },
             delegate(string hex) { editing.BackAccColor = hex; });
-        return MakeCard("三槽独立配饰（可同时穿戴）", "自动避让节日帽与耳机", g);
+        return MakeCard("三槽独立配饰", "可同时穿戴 · 自动避让节日帽与耳机", sp);
     }
 
     private UIElement BuildSlidersCard()
@@ -785,12 +903,15 @@ internal sealed class WorkshopWindow : Window
             PushUndo();
             editing.Adjust.Reset();
             RecompileAndSync();
+            ShowToast("12 项微调已归零");
         });
         resetBtn.HorizontalAlignment = HorizontalAlignment.Right;
         resetBtn.Margin = new Thickness(0, 6, 0, 0);
         inner.Children.Add(resetBtn);
 
-        return MakeCard("12 项体型与五官微调", "双击任意滑块单独复位", inner);
+        Border card = MakeCard("12 项体型与五官微调", "双击任意滑块复位", inner);
+        card.Margin = new Thickness(0);
+        return card;
     }
 
     private void BuildColorPickerPopup()
@@ -803,14 +924,13 @@ internal sealed class WorkshopWindow : Window
         };
         Border card = new Border
         {
-            Width = 248, Background = CardBg, BorderBrush = B(0xD8CBB4), BorderThickness = new Thickness(1.2),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(10),
-            Effect = new DropShadowEffect { Color = Colors.Black, Opacity = 0.2, BlurRadius = 12, ShadowDepth = 3 }
+            Width = 250, Background = CardBg, BorderBrush = CreamUi.B(0xD8CBB4), BorderThickness = new Thickness(1.2),
+            CornerRadius = new CornerRadius(11), Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 2),
+            SnapsToDevicePixels = true
         };
         StackPanel sp = new StackPanel();
         sp.Children.Add(new TextBlock { Text = "选择颜色或屏幕吸色", FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary, Margin = new Thickness(0, 0, 0, 6) });
 
-        // 18 curated cat & accessory quick swatches
         string[] quick = new[]
         {
             "#1E1D20", "#4C515A", "#868E98", "#B4BAC2", "#E4E7EC", "#FAF7F2",
@@ -825,20 +945,19 @@ internal sealed class WorkshopWindow : Window
             {
                 Height = 22, Margin = new Thickness(2), CornerRadius = new CornerRadius(6),
                 Background = new SolidColorBrush(CatSkinData.ParseHex(hex, Colors.Gray)),
-                BorderBrush = B(0xCFC4B0), BorderThickness = new Thickness(1), Cursor = Cursors.Hand
+                BorderBrush = CreamUi.B(0xCFC4B0), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, SnapsToDevicePixels = true
             };
             qb.MouseLeftButtonUp += delegate { ApplyPickedColor(hex); };
             qg.Children.Add(qb);
         }
         sp.Children.Add(qg);
 
-        // Hex input + Preview dot + Screen Eyedropper
         DockPanel row = new DockPanel { LastChildFill = true };
         popupPreviewDot = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), BorderBrush = CardBorder, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 6, 0) };
         DockPanel.SetDock(popupPreviewDot, Dock.Left);
         row.Children.Add(popupPreviewDot);
 
-        Border eyeBtn = MakeSmallButton("🎯 吸色", delegate
+        Border eyeBtn = MakeSmallButton("屏幕吸色", delegate
         {
             colorPopup.IsOpen = false;
             PickColorFromScreen();
@@ -847,16 +966,15 @@ internal sealed class WorkshopWindow : Window
         DockPanel.SetDock(eyeBtn, Dock.Right);
         row.Children.Add(eyeBtn);
 
-        popupHexBox = new TextBox { Height = 24, FontSize = 11.5, Padding = new Thickness(5, 2, 5, 2), Background = ItemBg, BorderBrush = CardBorder, Foreground = TextPrimary };
+        popupHexBox = new TextBox { FontSize = 11.5 };
         popupHexBox.KeyDown += delegate(object s, KeyEventArgs e)
         {
             if (e.Key == Key.Enter) { ApplyPickedColor(popupHexBox.Text); colorPopup.IsOpen = false; }
         };
-        row.Children.Add(popupHexBox);
+        row.Children.Add(CreamUi.WrapCreamTextBox(popupHexBox, 26, 7));
         sp.Children.Add(row);
 
-        // WinForms full ColorDialog fallback button for arbitrary RGB/HSV picking
-        Border fullBtn = MakeSmallButton("🎨 打开完整调色盘...", delegate
+        Border fullBtn = MakeSmallButton("打开系统完整调色盘", delegate
         {
             colorPopup.IsOpen = false;
             using (Forms.ColorDialog dlg = new Forms.ColorDialog { FullOpen = true })
@@ -962,6 +1080,7 @@ internal sealed class WorkshopWindow : Window
             {
                 bool on = bgBtns[i].Key == stageBg;
                 bgBtns[i].Value.Background = on ? CardBg : Brushes.Transparent;
+                bgBtns[i].Value.BorderBrush = on ? CreamUi.B(0xE2C488) : Brushes.Transparent;
             }
 
             SetSwatch("fur", editing.FurColor);
@@ -1028,7 +1147,7 @@ internal sealed class WorkshopWindow : Window
         }
     }
 
-    // Save / Export / Backup / Import actions
+    // Save / Export / Backup / Import actions (non-blocking top-bar toast feedback!)
     private void SaveAndApply()
     {
         if (string.IsNullOrWhiteSpace(editing.Name)) editing.Name = "我的小猫";
@@ -1038,7 +1157,7 @@ internal sealed class WorkshopWindow : Window
         dirty = false;
         if (onSavedAndApplied != null) onSavedAndApplied(editing.Clone());
         if (onLibraryChanged != null) onLibraryChanged();
-        MessageBox.Show("已保存并应用皮肤「" + editing.Name + "」到桌面小猫！", "皮肤工坊 2.0", MessageBoxButton.OK, MessageBoxImage.Information);
+        ShowToast("已保存并应用「" + editing.Name + "」到桌面小猫");
     }
 
     private void SaveAsCopy()
@@ -1051,99 +1170,102 @@ internal sealed class WorkshopWindow : Window
 
     private void ExportSingleSkin()
     {
-        using (Forms.SaveFileDialog dlg = new Forms.SaveFileDialog { Filter = "工坊 2.0 皮肤 (*.catskin2)|*.catskin2", FileName = (editing.Name ?? "myskin") + ".catskin2" })
+        Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog
         {
-            if (dlg.ShowDialog() == Forms.DialogResult.OK)
+            Title = "导出 2.0 皮肤文件",
+            Filter = "皮肤工坊 2.0 文件 (*.catskin2)|*.catskin2",
+            FileName = (string.IsNullOrWhiteSpace(editing.Name) ? "my-cat" : editing.Name.Trim()) + ".catskin2"
+        };
+        if (dlg.ShowDialog(this) == true)
+        {
+            try
             {
-                try { SkinV2Store.SaveToFile(editing, dlg.FileName); MessageBox.Show("已导出至：" + dlg.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information); }
-                catch (Exception ex) { MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                SkinV2Store.SaveToFile(editing, dlg.FileName);
+                ShowToast("已导出 " + System.IO.Path.GetFileName(dlg.FileName));
             }
+            catch (Exception ex) { MessageBox.Show("导出失败：" + ex.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
     }
 
     private void ExportCatPack()
     {
         List<CatSkinV2Data> all = SkinV2Store.LoadAll();
-        if (all.Count == 0)
+        if (all.Count == 0) { ShowToast("当前皮肤库为空，请先保存一套皮肤"); return; }
+        Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog
         {
-            all.Add(editing.Clone());
-        }
-        using (Forms.SaveFileDialog dlg = new Forms.SaveFileDialog { Filter = "皮肤合集包 (*.catpack)|*.catpack", FileName = "Catnesday-Skins-Backup.catpack" })
+            Title = "打包备份全部 2.0 皮肤",
+            Filter = "皮肤合集包 (*.catpack)|*.catpack",
+            FileName = "catnesday-skins-" + DateTime.Now.ToString("yyyyMMdd") + ".catpack"
+        };
+        if (dlg.ShowDialog(this) == true)
         {
-            if (dlg.ShowDialog() == Forms.DialogResult.OK)
+            try
             {
-                try
-                {
-                    int n = SkinV2Store.ExportPack(dlg.FileName, all);
-                    MessageBox.Show("已打包备份 " + n + " 套皮肤到：\n" + dlg.FileName, "备份成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                catch (Exception ex) { MessageBox.Show("打包失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                int n = SkinV2Store.ExportPack(dlg.FileName, all);
+                ShowToast("已打包备份 " + n + " 套皮肤 (.catpack)");
             }
+            catch (Exception ex) { MessageBox.Show("备份失败：" + ex.Message, "备份失败", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
     }
 
     private void ImportSkinOrPack()
     {
-        using (Forms.OpenFileDialog dlg = new Forms.OpenFileDialog { Filter = "工坊 2.0 皮肤或合集包 (*.catskin2;*.catpack)|*.catskin2;*.catpack" })
+        Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog
         {
-            if (dlg.ShowDialog() != Forms.DialogResult.OK) return;
-            string path = dlg.FileName;
-            if (path.EndsWith(".catpack", StringComparison.OrdinalIgnoreCase))
+            Title = "导入 .catskin2 皮肤或 .catpack 合集包",
+            Filter = "支持的文件 (*.catskin2;*.catpack)|*.catskin2;*.catpack|单个皮肤 (*.catskin2)|*.catskin2|皮肤合集包 (*.catpack)|*.catpack"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        string path = dlg.FileName;
+        if (path.EndsWith(".catpack", StringComparison.OrdinalIgnoreCase))
+        {
+            int skippedTooNew; string err;
+            List<CatSkinV2Data> list = SkinV2Store.InspectPack(path, out skippedTooNew, out err);
+            if (!string.IsNullOrEmpty(err)) { MessageBox.Show(err, "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            int saved = 0;
+            for (int i = 0; i < list.Count; ++i)
             {
-                int skippedTooNew; string err;
-                List<CatSkinV2Data> items = SkinV2Store.InspectPack(path, out skippedTooNew, out err);
-                if (!string.IsNullOrEmpty(err)) { MessageBox.Show(err, "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                if (items.Count == 0)
-                {
-                    MessageBox.Show(skippedTooNew > 0 ? "包内皮肤均需要更新版本才能导入。" : "合集包中未找到可导入的 .catskin2 皮肤。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                    return;
-                }
-                int imported = 0;
-                for (int i = 0; i < items.Count; ++i)
-                {
-                    CatSkinV2Data sk = items[i];
-                    if (SkinV2Store.HasConflict(sk))
-                    {
-                        MessageBoxResult r = MessageBox.Show("本地已存在同 ID 皮肤「" + sk.Name + "」。\n选「是」覆盖，选「否」另存为新副本，选「取消」跳过。",
-                            "导入冲突", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                        if (r == MessageBoxResult.Cancel) continue;
-                        if (r == MessageBoxResult.No) { sk.Id = CatSkinV2Data.NewId(); sk.Name += " (导入)"; }
-                    }
-                    SkinV2Store.Save(sk);
-                    imported++;
-                }
-                if (onLibraryChanged != null) onLibraryChanged();
-                MessageBox.Show("成功导入 " + imported + " 套皮肤" + (skippedTooNew > 0 ? "（跳过 " + skippedTooNew + " 套过高版本皮肤）" : "") + "！", "导入完成", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else
-            {
-                bool tooNew; string err;
-                CatSkinV2Data sk = SkinV2Store.LoadFile(path, out tooNew, out err);
-                if (sk == null) { MessageBox.Show(err ?? "无法解析该皮肤文件。", tooNew ? "版本过低提示" : "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                CatSkinV2Data sk = list[i];
                 if (SkinV2Store.HasConflict(sk))
                 {
-                    MessageBoxResult r = MessageBox.Show("本地已存在同 ID 皮肤「" + sk.Name + "」。\n选「是」覆盖，选「否」另存为新副本。",
+                    MessageBoxResult r = MessageBox.Show("皮肤「" + sk.Name + "」已存在。\n选「是」覆盖，选「否」保留两者，选「取消」跳过。",
                         "导入冲突", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                    if (r == MessageBoxResult.Cancel) return;
+                    if (r == MessageBoxResult.Cancel) continue;
                     if (r == MessageBoxResult.No) { sk.Id = CatSkinV2Data.NewId(); sk.Name += " (导入)"; }
                 }
-                SkinV2Store.Save(sk);
-                LoadSkin(sk);
-                if (onLibraryChanged != null) onLibraryChanged();
-                MessageBox.Show("已导入并在画布加载「" + sk.Name + "」！", "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (SkinV2Store.Save(sk)) saved++;
             }
+            if (onLibraryChanged != null) onLibraryChanged();
+            ShowToast("已导入 " + saved + " 套皮肤" + (skippedTooNew > 0 ? "（跳过 " + skippedTooNew + " 套新版）" : ""));
+        }
+        else
+        {
+            bool tooNew; string err;
+            CatSkinV2Data sk = SkinV2Store.LoadFile(path, out tooNew, out err);
+            if (sk == null) { MessageBox.Show(err ?? "无法解析该皮肤文件。", tooNew ? "版本过低提示" : "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            if (SkinV2Store.HasConflict(sk))
+            {
+                MessageBoxResult r = MessageBox.Show("本地已存在同 ID 皮肤「" + sk.Name + "」。\n选「是」覆盖，选「否」另存为新副本。",
+                    "导入冲突", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                if (r == MessageBoxResult.Cancel) return;
+                if (r == MessageBoxResult.No) { sk.Id = CatSkinV2Data.NewId(); sk.Name += " (导入)"; }
+            }
+            SkinV2Store.Save(sk);
+            LoadSkin(sk);
+            if (onLibraryChanged != null) onLibraryChanged();
+            ShowToast("已导入并载入「" + sk.Name + "」");
         }
     }
 
     // Small UI builder helpers
-    private void AddPoseBtn(StackPanel parent, StagePose pose, string label)
+    private void AddPoseBtn(Panel parent, StagePose pose, string label)
     {
         Border b = new Border
         {
-            Margin = new Thickness(3, 0, 0, 0), Padding = new Thickness(8, 3.5, 8, 3.5),
+            Margin = new Thickness(2.5, 1, 2.5, 1), Padding = new Thickness(3, 5, 3, 5),
             CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
-            Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand,
-            Child = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextPrimary }
+            Background = ItemBg, BorderBrush = CardBorder, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
+            Child = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
         };
         b.MouseLeftButtonUp += delegate { stageHost.Pose = pose; RecompileAndSync(); };
         poseBtns.Add(new KeyValuePair<StagePose, Border>(pose, b));
@@ -1154,7 +1276,9 @@ internal sealed class WorkshopWindow : Window
     {
         Border b = new Border
         {
-            Padding = new Thickness(7, 2.5, 7, 2.5), CornerRadius = new CornerRadius(9), Cursor = Cursors.Hand,
+            Padding = new Thickness(8, 2.5, 8, 2.5), Margin = new Thickness(1),
+            CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent,
+            Cursor = Cursors.Hand, SnapsToDevicePixels = true,
             Child = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary }
         };
         b.MouseLeftButtonUp += delegate
@@ -1172,7 +1296,7 @@ internal sealed class WorkshopWindow : Window
         Border dot = new Border
         {
             Width = 13, Height = 13, CornerRadius = new CornerRadius(7),
-            BorderBrush = B(0xB8AC99), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 5, 0)
+            BorderBrush = CreamUi.B(0xB8AC99), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 5, 0)
         };
         swatchDots[key] = dot;
         StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1180,10 +1304,12 @@ internal sealed class WorkshopWindow : Window
         sp.Children.Add(new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary });
         Border b = new Border
         {
-            Margin = new Thickness(0, 0, 5, 5), Padding = new Thickness(7, 3.5, 8, 3.5),
+            Margin = new Thickness(1, 1, 5, 5), Padding = new Thickness(7, 4, 8, 4),
             CornerRadius = new CornerRadius(8), Background = ItemBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
-            Cursor = Cursors.Hand, Child = sp
+            Cursor = Cursors.Hand, SnapsToDevicePixels = true, Child = sp
         };
+        b.MouseEnter += delegate { b.Background = CreamUi.HoverBg; };
+        b.MouseLeave += delegate { b.Background = ItemBg; };
         b.MouseLeftButtonUp += delegate
         {
             activeColorKey = key;
@@ -1225,40 +1351,57 @@ internal sealed class WorkshopWindow : Window
             dot.Background = new SolidColorBrush(CatSkinData.ParseHex(hex, Colors.Gray));
     }
 
-    private ComboBox AddEnumCombo(Panel parent, string label, string[] labels, Type enumType, Action<object> setter)
+    private CreamDropdown AddEnumDropdown(Panel parent, string label, string[] labels, Type enumType, Action<object> setter)
     {
         StackPanel sp = new StackPanel { Margin = new Thickness(3, 2, 3, 4) };
-        sp.Children.Add(new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, Margin = new Thickness(0, 0, 0, 2) });
-        ComboBox cb = new ComboBox { FontSize = 11, Height = 25 };
-        for (int i = 0; i < labels.Length; ++i) cb.Items.Add(labels[i]);
+        sp.Children.Add(new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, Margin = new Thickness(1, 0, 0, 2.5) });
+        CreamDropdown dd = new CreamDropdown(labels);
         Array vals = Enum.GetValues(enumType);
-        cb.SelectionChanged += delegate
+        dd.SelectionChanged += delegate
         {
-            if (syncing || cb.SelectedIndex < 0 || cb.SelectedIndex >= vals.Length) return;
+            if (syncing || dd.SelectedIndex < 0 || dd.SelectedIndex >= vals.Length) return;
             PushUndo();
             editing.Mode = SkinV2Mode.Build;
-            setter(vals.GetValue(cb.SelectedIndex));
+            setter(vals.GetValue(dd.SelectedIndex));
             RecompileAndSync();
         };
-        sp.Children.Add(cb);
+        allDropdowns.Add(dd);
+        sp.Children.Add(dd);
         parent.Children.Add(sp);
-        return cb;
+        return dd;
     }
 
-    private ComboBox AddAccSlot(Panel parent, string label, string colorKey, string[] labels, Type enumType, Action<object> setter, Action<string> colorSetter)
+    private CreamDropdown AddAccSlotRow(Panel parent, string label, string colorKey, string[] labels, Type enumType, Action<object> setter, Action<string> colorSetter)
     {
-        Border box = new Border
-        {
-            Margin = new Thickness(2.5), Padding = new Thickness(7, 6, 7, 7),
-            CornerRadius = new CornerRadius(9), Background = ItemBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1)
-        };
-        StackPanel sp = new StackPanel();
-        DockPanel hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-        TextBlock tl = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(tl, Dock.Left);
-        hdr.Children.Add(tl);
+        Grid row = new Grid { Margin = new Thickness(0, 2, 0, 4) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
 
-        Border cdot = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderBrush = B(0xB8AC99), BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
+        TextBlock tl = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(tl, 0);
+        row.Children.Add(tl);
+
+        CreamDropdown dd = new CreamDropdown(labels);
+        Array vals = Enum.GetValues(enumType);
+        dd.SelectionChanged += delegate
+        {
+            if (syncing || dd.SelectedIndex < 0 || dd.SelectedIndex >= vals.Length) return;
+            PushUndo();
+            setter(vals.GetValue(dd.SelectedIndex));
+            RecompileAndSync();
+        };
+        allDropdowns.Add(dd);
+        Grid.SetColumn(dd, 1);
+        row.Children.Add(dd);
+
+        Border cdot = new Border
+        {
+            Width = 20, Height = 20, CornerRadius = new CornerRadius(10),
+            BorderBrush = CreamUi.B(0xB8AC99), BorderThickness = new Thickness(1.2),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand, ToolTip = "点击修改" + label + "颜色", SnapsToDevicePixels = true
+        };
         swatchDots[colorKey] = cdot;
         cdot.MouseLeftButtonUp += delegate
         {
@@ -1270,30 +1413,17 @@ internal sealed class WorkshopWindow : Window
             colorPopup.PlacementTarget = cdot;
             colorPopup.IsOpen = true;
         };
-        DockPanel.SetDock(cdot, Dock.Right);
-        hdr.Children.Add(cdot);
-        sp.Children.Add(hdr);
+        Grid.SetColumn(cdot, 2);
+        row.Children.Add(cdot);
 
-        ComboBox cb = new ComboBox { FontSize = 11, Height = 25 };
-        for (int i = 0; i < labels.Length; ++i) cb.Items.Add(labels[i]);
-        Array vals = Enum.GetValues(enumType);
-        cb.SelectionChanged += delegate
-        {
-            if (syncing || cb.SelectedIndex < 0 || cb.SelectedIndex >= vals.Length) return;
-            PushUndo();
-            setter(vals.GetValue(cb.SelectedIndex));
-            RecompileAndSync();
-        };
-        sp.Children.Add(cb);
-        box.Child = sp;
-        parent.Children.Add(box);
-        return cb;
+        parent.Children.Add(row);
+        return dd;
     }
 
     private void AddAdjustSlider(Panel parent, string key, string label, double min, double max, double defVal, string fmt, Action<double> setter)
     {
         StackPanel sp = new StackPanel { Margin = new Thickness(4, 2, 4, 4) };
-        DockPanel hdr = new DockPanel();
+        DockPanel hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 1) };
         TextBlock tl = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted };
         TextBlock tv = new TextBlock { Text = defVal.ToString(fmt, CultureInfo.InvariantCulture), FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Right };
         DockPanel.SetDock(tl, Dock.Left);
@@ -1301,7 +1431,13 @@ internal sealed class WorkshopWindow : Window
         hdr.Children.Add(tv);
         sp.Children.Add(hdr);
 
-        Slider sl = new Slider { Minimum = min, Maximum = max, Value = defVal, SmallChange = (max - min) / 40.0, LargeChange = (max - min) / 10.0, Cursor = Cursors.Hand };
+        Slider sl = new Slider
+        {
+            Minimum = min, Maximum = max, Value = defVal,
+            SmallChange = (max - min) / 40.0, LargeChange = (max - min) / 10.0,
+            IsMoveToPointEnabled = true, Cursor = Cursors.Hand,
+            Style = CreamUi.GetCreamSliderStyle()
+        };
         bool pushedDrag = false;
         sl.PreviewMouseLeftButtonDown += delegate { pushedDrag = false; };
         sl.MouseDoubleClick += delegate { PushUndo(); setter(defVal); RecompileAndSync(); };
@@ -1333,11 +1469,12 @@ internal sealed class WorkshopWindow : Window
         Border card = new Border
         {
             Background = CardBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 8, 10, 9), Margin = new Thickness(0, 0, 0, 8)
+            CornerRadius = new CornerRadius(11), Padding = new Thickness(10, 8, 10, 9), Margin = new Thickness(0, 0, 0, 8),
+            SnapsToDevicePixels = true
         };
         StackPanel sp = new StackPanel();
-        DockPanel hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        TextBlock t = new TextBlock { Text = title, FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = TextPrimary };
+        DockPanel hdr = new DockPanel { Margin = new Thickness(1, 0, 1, 6) };
+        TextBlock t = new TextBlock { Text = title, FontSize = 11.8, FontWeight = FontWeights.Bold, Foreground = TextPrimary };
         TextBlock s = new TextBlock { Text = sub, FontSize = 10, Foreground = TextMuted, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(t, Dock.Left);
         hdr.Children.Add(t);
@@ -1350,15 +1487,25 @@ internal sealed class WorkshopWindow : Window
 
     private static Border MakeTopButton(string text, bool primary, Action onClick)
     {
+        Brush normalBg = primary ? (Brush)CreamUi.Grad(0xFFCA52, 0xF0A019) : CardBg;
+        Brush hoverBg = primary ? (Brush)CreamUi.Grad(0xFFD670, 0xF5AE28) : CreamUi.HoverBg;
         Border b = new Border
         {
-            Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(9, 4, 9, 4),
+            Margin = new Thickness(4, 1, 0, 1), Padding = new Thickness(10, 4.5, 10, 4.5),
             CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
-            Background = primary ? Grad(0xFFCA52, 0xF0A019) : CardBg,
-            BorderBrush = primary ? B(0xDF9112) : CardBorder,
-            Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = primary ? B(0x4D2E05) : TextPrimary }
+            Background = normalBg, BorderBrush = primary ? CreamUi.B(0xDF9112) : CardBorder,
+            SnapsToDevicePixels = true,
+            Child = new TextBlock { Text = text, FontSize = 11.2, FontWeight = FontWeights.Bold, Foreground = primary ? CreamUi.B(0x4D2E05) : TextPrimary }
         };
-        b.MouseLeftButtonUp += delegate { if (onClick != null) onClick(); };
+        CreamUi.MakeCaptionInteractive(b);
+        b.MouseEnter += delegate { b.Background = hoverBg; };
+        b.MouseLeave += delegate { b.Background = normalBg; };
+        b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (onClick != null) onClick();
+        };
         return b;
     }
 
@@ -1366,30 +1513,20 @@ internal sealed class WorkshopWindow : Window
     {
         Border b = new Border
         {
-            Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(4, 1, 0, 1), Padding = new Thickness(9, 5, 9, 5),
             CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
-            Background = CardBg, BorderBrush = CardBorder,
+            Background = CardBg, BorderBrush = CardBorder, SnapsToDevicePixels = true,
             Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
         };
-        b.MouseLeftButtonUp += delegate { if (onClick != null) onClick(); };
+        b.MouseEnter += delegate { b.Background = CreamUi.HoverBg; };
+        b.MouseLeave += delegate { b.Background = CardBg; };
+        b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (onClick != null) onClick();
+        };
         return b;
-    }
-
-    private static SolidColorBrush B(uint rgb)
-    {
-        SolidColorBrush br = new SolidColorBrush(Color.FromRgb((byte)((rgb >> 16) & 255), (byte)((rgb >> 8) & 255), (byte)(rgb & 255)));
-        br.Freeze();
-        return br;
-    }
-
-    private static LinearGradientBrush Grad(uint topRgb, uint botRgb)
-    {
-        LinearGradientBrush g = new LinearGradientBrush(
-            Color.FromRgb((byte)((topRgb >> 16) & 255), (byte)((topRgb >> 8) & 255), (byte)(topRgb & 255)),
-            Color.FromRgb((byte)((botRgb >> 16) & 255), (byte)((botRgb >> 8) & 255), (byte)(botRgb & 255)),
-            new Point(0, 0), new Point(0, 1));
-        g.Freeze();
-        return g;
     }
 
     private static Brush MakeLightStageBrush()
@@ -1402,9 +1539,9 @@ internal sealed class WorkshopWindow : Window
     private static Brush MakeCheckerBrush()
     {
         DrawingGroup dg = new DrawingGroup();
-        dg.Children.Add(new GeometryDrawing(B(0xEFE9DD), null, new RectangleGeometry(new Rect(0, 0, 20, 20))));
-        dg.Children.Add(new GeometryDrawing(B(0xE1D8C7), null, new RectangleGeometry(new Rect(0, 0, 10, 10))));
-        dg.Children.Add(new GeometryDrawing(B(0xE1D8C7), null, new RectangleGeometry(new Rect(10, 10, 10, 10))));
+        dg.Children.Add(new GeometryDrawing(CreamUi.B(0xEFE9DD), null, new RectangleGeometry(new Rect(0, 0, 20, 20))));
+        dg.Children.Add(new GeometryDrawing(CreamUi.B(0xE1D8C7), null, new RectangleGeometry(new Rect(0, 0, 10, 10))));
+        dg.Children.Add(new GeometryDrawing(CreamUi.B(0xE1D8C7), null, new RectangleGeometry(new Rect(10, 10, 10, 10))));
         dg.Freeze();
         DrawingBrush db = new DrawingBrush(dg) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 20, 20), ViewportUnits = BrushMappingMode.Absolute };
         db.Freeze();

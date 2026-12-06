@@ -198,13 +198,10 @@ internal sealed partial class SettingsWindow : Window
     {
         cb = callbacks;
         Title = "星期三的键盘 · 设置";
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        ResizeMode = ResizeMode.NoResize;
+        CreamUi.AttachNativeChrome(this, 44, false);
         ShowInTaskbar = false;
         Topmost = true;
-        Width = 684;
+        Width = 656;
         SizeToContent = SizeToContent.Height;
         FontFamily = UiFont;
         UseLayoutRounding = true;
@@ -303,34 +300,13 @@ internal sealed partial class SettingsWindow : Window
 
     private UIElement BuildRoot()
     {
-        // Keep DropShadowEffect on an empty sibling Border behind the content so WPF never
-        // rasterizes the window's text and vectors into a 96-DPI bitmap on 2K/4K displays.
-        Grid root = new Grid();
-
-        Border shadowLayer = new Border
-        {
-            Margin = new Thickness(14),
-            Background = CreamBg,
-            CornerRadius = new CornerRadius(16),
-            IsHitTestVisible = false,
-            Effect = new DropShadowEffect
-            {
-                BlurRadius = 20,
-                ShadowDepth = 5,
-                Direction = 270,
-                Opacity = 0.22,
-                Color = Color.FromRgb(66, 53, 41)
-            }
-        };
-        root.Children.Add(shadowLayer);
-
+        // Native DWM WindowChrome provides OS shadow & Win11 rounded corners with full GPU hardware acceleration.
         Border frame = new Border
         {
-            Margin = new Thickness(14),
             Background = CreamBg,
-            BorderBrush = BrushOf(0xDED5C3),
-            BorderThickness = new Thickness(1.5),
-            CornerRadius = new CornerRadius(16)
+            BorderBrush = BrushOf(0xDDD3BF),
+            BorderThickness = new Thickness(1),
+            SnapsToDevicePixels = true
         };
 
         DockPanel shell = new DockPanel { LastChildFill = true };
@@ -362,8 +338,7 @@ internal sealed partial class SettingsWindow : Window
 
         shell.Children.Add(body);
         frame.Child = shell;
-        root.Children.Add(frame);
-        return root;
+        return frame;
     }
 
     private UIElement BuildTitleBar()
@@ -372,7 +347,6 @@ internal sealed partial class SettingsWindow : Window
         {
             Height = 44,
             Padding = new Thickness(16, 0, 12, 0),
-            CornerRadius = new CornerRadius(15, 15, 0, 0),
             Background = Gradient(0xFFFDF6, 0xF4ECDC, 0, 0, 0, 1),
             BorderBrush = BrushOf(0xE6DEC9),
             BorderThickness = new Thickness(0, 0, 0, 1)
@@ -439,9 +413,9 @@ internal sealed partial class SettingsWindow : Window
                 VerticalAlignment = VerticalAlignment.Center
             }
         };
+        CreamUi.MakeCaptionInteractive(closeBtn);
         closeBtn.MouseEnter += delegate { closeBtn.Background = BrushOf(0xE6DCC7); };
         closeBtn.MouseLeave += delegate { closeBtn.Background = BrushOf(0xEFE8D8); };
-        // Intercept MouseLeftButtonDown so bar's DragMove never swallows clicks on the close button.
         closeBtn.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
         {
             e.Handled = true;
@@ -454,15 +428,6 @@ internal sealed partial class SettingsWindow : Window
         DockPanel.SetDock(closeBtn, Dock.Right);
         row.Children.Add(closeBtn);
 
-        bar.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
-        {
-            if (closeBtn.IsMouseOver) return;
-            if (e.ButtonState == MouseButtonState.Pressed)
-            {
-                try { DragMove(); } catch (InvalidOperationException) { }
-            }
-        };
-
         bar.Child = row;
         return bar;
     }
@@ -474,7 +439,6 @@ internal sealed partial class SettingsWindow : Window
             Background = SidebarBg,
             BorderBrush = BrushOf(0xE6DEC9),
             BorderThickness = new Thickness(0, 0, 1, 0),
-            CornerRadius = new CornerRadius(0, 0, 0, 15),
             Padding = new Thickness(9, 12, 9, 12)
         };
         DockPanel layout = new DockPanel { LastChildFill = false };
@@ -845,7 +809,7 @@ internal sealed partial class SettingsWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = "✨ 打开工坊 2.0",
+                Text = "打开工坊 2.0",
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = BrushOf(0x7B4E0E)
@@ -865,7 +829,7 @@ internal sealed partial class SettingsWindow : Window
         appearanceCustomStrip = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         ScrollViewer customScroll = new ScrollViewer
         {
-            Height = 40,
+            Height = 46,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = appearanceCustomStrip
@@ -968,7 +932,8 @@ internal sealed partial class SettingsWindow : Window
             IsSnapToTickEnabled = true,
             IsMoveToPointEnabled = true,
             Margin = new Thickness(2, 2, 2, 6),
-            Cursor = Cursors.Hand
+            Cursor = Cursors.Hand,
+            Style = CreamUi.GetCreamSliderStyle()
         };
         scaleSlider.ValueChanged += delegate
         {
