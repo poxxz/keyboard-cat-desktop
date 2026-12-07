@@ -883,8 +883,8 @@ internal sealed partial class WorkshopWindow : Window
         cbFacePat = AddEnumDropdown(g, "脸纹", new[] { "无", "美短虎斑", "布偶开脸", "蓝白正八", "简州面具", "虎斑M", "暹罗重点", "燕尾服", "三花斑", "奶牛斑", "玳瑁斑" }, typeof(SkinFacePattern), delegate(object v) { editing.FacePattern = (SkinFacePattern)v; });
         cbBodyPat = AddEnumDropdown(g, "身纹", new[] { "纯色", "侧肋条纹", "美短旋涡", "豹纹斑点", "三花斑块", "披风背纹", "奶牛大斑", "鱼骨虎斑", "玳瑁泼墨", "双肩披肩" }, typeof(SkinBodyPattern), delegate(object v) { editing.BodyPattern = (SkinBodyPattern)v; });
         cbBelly = AddEnumDropdown(g, "胸腹", new[] { "无", "小围兜", "全白肚", "毛绒围脖", "爱心胸毛", "虎斑白肚", "燕尾V领", "小领带胸", "星胸毛", "下腹白" }, typeof(SkinBellyStyle), delegate(object v) { editing.BellyStyle = (SkinBellyStyle)v; });
-        cbPaw = AddEnumDropdown(g, "爪袜", new[] { "同底色", "小奶袜", "长筒靴", "虎斑护腕", "暹罗黑爪" }, typeof(SkinPawStyle), delegate(object v) { editing.PawStyle = (SkinPawStyle)v; });
-        cbTailPat = AddEnumDropdown(g, "尾纹", new[] { "纯色", "虎斑环纹", "白尾尖", "黑尾尖", "粗毛绒", "短尾球" }, typeof(SkinTailStyle), delegate(object v) { editing.TailPattern = (SkinTailStyle)v; });
+        cbPaw = AddEnumDropdown(g, "爪袜", new[] { "同底色", "小奶袜", "长筒靴", "暹罗黑爪", "虎斑护腕" }, typeof(SkinPawStyle), delegate(object v) { editing.PawStyle = (SkinPawStyle)v; });
+        cbTailPat = AddEnumDropdown(g, "尾纹", new[] { "纯色", "粗毛绒", "虎斑环纹", "白尾尖", "黑尾尖", "短尾球" }, typeof(SkinTailStyle), delegate(object v) { editing.TailPattern = (SkinTailStyle)v; });
 
         StackPanel wrap = new StackPanel();
         wrap.Children.Add(g);

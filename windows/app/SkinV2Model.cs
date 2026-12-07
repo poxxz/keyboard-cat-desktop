@@ -316,11 +316,11 @@ public sealed class CatSkinV2Data
                 d.HeadShape = SkinV2HeadShape.Standard; d.EarLeft = SkinV2EarShape.Pointed; d.EarRight = SkinV2EarShape.Pointed;
                 d.BodyShape = SkinV2BodyShape.Standard; d.TailShape = SkinV2TailShape.BobtailPom;
                 d.FacePattern = SkinFacePattern.Calico; d.BodyPattern = SkinBodyPattern.Patches;
-                d.BellyStyle = SkinBellyStyle.FullBelly; d.PawStyle = SkinPawStyle.Socks; d.TailPattern = SkinTailStyle.BobtailPom;
+                d.BellyStyle = SkinBellyStyle.Bib; d.PawStyle = SkinPawStyle.Socks; d.TailPattern = SkinTailStyle.BobtailPom;
                 d.ShowRuff = false; d.DarkEarTips = false;
-                d.FurColor = "#FAF4E8"; d.AccentColor = "#DF863C"; d.BellyColor = "#FFFDF8"; d.PawColor = "#FFFDF8";
-                d.InnerEarColor = "#EFA9A0"; d.NoseColor = "#E58D90"; d.WhiskerColor = "#9A8B7C";
-                d.LeftEyeColor = "#D49B46"; d.RightEyeColor = "#D49B46"; d.PupilStyle = SkinV2PupilStyle.Oval;
+                d.FurColor = "#F7EFE0"; d.AccentColor = "#DD8D4E"; d.BellyColor = "#FFF8EC"; d.PawColor = "#F4E8D6";
+                d.InnerEarColor = "#EBAEA2"; d.NoseColor = "#DA938C"; d.WhiskerColor = "#A59A8E";
+                d.LeftEyeColor = "#CE9C4E"; d.RightEyeColor = "#CE9C4E"; d.PupilStyle = SkinV2PupilStyle.Oval;
                 break;
 
             case CatStyle.Coffee:
@@ -330,21 +330,21 @@ public sealed class CatSkinV2Data
                 d.FacePattern = SkinFacePattern.CoffeeMask; d.BodyPattern = SkinBodyPattern.FlankStripes;
                 d.BellyStyle = SkinBellyStyle.FullBelly; d.PawStyle = SkinPawStyle.Socks; d.TailPattern = SkinTailStyle.TabbyRings;
                 d.ShowRuff = false; d.DarkEarTips = true;
-                d.FurColor = "#BD8952"; d.AccentColor = "#634328"; d.BellyColor = "#FFFDF9"; d.PawColor = "#FFFDF9";
+                d.FurColor = "#B48350"; d.AccentColor = "#624227"; d.BellyColor = "#FFFDF9"; d.PawColor = "#FFFDF9";
                 d.InnerEarColor = "#ECC8A4"; d.NoseColor = "#EC989B"; d.WhiskerColor = "#FCF8F2";
-                d.LeftEyeColor = "#F2B528"; d.RightEyeColor = "#F2B528"; d.PupilStyle = SkinV2PupilStyle.Oval;
+                d.LeftEyeColor = "#ECA624"; d.RightEyeColor = "#ECA624"; d.PupilStyle = SkinV2PupilStyle.Oval;
                 break;
 
             case CatStyle.SilverShaded:
                 d.Name = customName ?? "银渐层 · 换色版";
-                d.HeadShape = SkinV2HeadShape.Chubby; d.EarLeft = SkinV2EarShape.Pointed; d.EarRight = SkinV2EarShape.Pointed;
-                d.BodyShape = SkinV2BodyShape.Chubby; d.TailShape = SkinV2TailShape.Sleek;
+                d.HeadShape = SkinV2HeadShape.Standard; d.EarLeft = SkinV2EarShape.Pointed; d.EarRight = SkinV2EarShape.Pointed;
+                d.BodyShape = SkinV2BodyShape.Standard; d.TailShape = SkinV2TailShape.Sleek;
                 d.FacePattern = SkinFacePattern.None; d.BodyPattern = SkinBodyPattern.FlankStripes;
-                d.BellyStyle = SkinBellyStyle.FullBelly; d.PawStyle = SkinPawStyle.Socks; d.TailPattern = SkinTailStyle.DarkTip;
+                d.BellyStyle = SkinBellyStyle.FullBelly; d.PawStyle = SkinPawStyle.Socks; d.TailPattern = SkinTailStyle.TabbyRings;
                 d.ShowRuff = false; d.DarkEarTips = false;
-                d.FurColor = "#E4E7EA"; d.AccentColor = "#9AA0A8"; d.BellyColor = "#F7F8FA"; d.PawColor = "#F7F8FA";
+                d.FurColor = "#E4E7EA"; d.AccentColor = "#A4AAB0"; d.BellyColor = "#F5F6F8"; d.PawColor = "#FAFBFC";
                 d.InnerEarColor = "#E6B4AE"; d.NoseColor = "#DF928A"; d.WhiskerColor = "#9CA2A8";
-                d.LeftEyeColor = "#6CC07B"; d.RightEyeColor = "#6CC07B"; d.PupilStyle = SkinV2PupilStyle.Round;
+                d.LeftEyeColor = "#6CC07B"; d.RightEyeColor = "#6CC07B"; d.PupilStyle = SkinV2PupilStyle.Oval;
                 break;
 
             case CatStyle.Siamese:
@@ -352,11 +352,11 @@ public sealed class CatSkinV2Data
                 d.HeadShape = SkinV2HeadShape.Standard; d.EarLeft = SkinV2EarShape.Pointed; d.EarRight = SkinV2EarShape.Pointed;
                 d.BodyShape = SkinV2BodyShape.Standard; d.TailShape = SkinV2TailShape.Sleek;
                 d.FacePattern = SkinFacePattern.SiamesePoint; d.BodyPattern = SkinBodyPattern.None;
-                d.BellyStyle = SkinBellyStyle.Bib; d.PawStyle = SkinPawStyle.DarkPoints; d.TailPattern = SkinTailStyle.DarkTip;
-                d.ShowRuff = false; d.DarkEarTips = true;
-                d.FurColor = "#E7D9C6"; d.AccentColor = "#4C3530"; d.BellyColor = "#F3EADF"; d.PawColor = "#523B35";
+                d.BellyStyle = SkinBellyStyle.Bib; d.PawStyle = SkinPawStyle.DarkPoints; d.TailPattern = SkinTailStyle.Solid;
+                d.ShowRuff = false; d.DarkEarTips = false;
+                d.FurColor = "#EDE2D0"; d.AccentColor = "#442E2A"; d.BellyColor = "#F4ECE0"; d.PawColor = "#523B35";
                 d.InnerEarColor = "#85605A"; d.NoseColor = "#3B2727"; d.WhiskerColor = "#9E8A7E";
-                d.LeftEyeColor = "#8DC0E6"; d.RightEyeColor = "#8DC0E6"; d.PupilStyle = SkinV2PupilStyle.Oval;
+                d.LeftEyeColor = "#9AC2E0"; d.RightEyeColor = "#9AC2E0"; d.PupilStyle = SkinV2PupilStyle.Oval;
                 break;
 
             case CatStyle.AmericanShorthair:

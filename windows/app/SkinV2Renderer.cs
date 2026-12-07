@@ -24,8 +24,14 @@ public sealed class CompiledSkinV2
     public readonly Brush LeftIrisBrush;
     public readonly Brush RightIrisBrush;
     public readonly Brush CalicoDarkBrush;
+    public readonly Brush CalicoTailFur;
+    public readonly Brush CalicoRightInnerEarBrush;
+    public readonly Pen CalicoTailStripePen;
+    public readonly Brush CoffeeMaskFeatherBrush;
     public readonly Brush SiameseEarWash;
     public readonly Brush SiameseMaskWash;
+    public readonly Brush SiameseMaskLowerWash;
+    public readonly Brush SiameseChestWash;
     public readonly Brush SiameseStretchWash;
     public readonly Brush NeckAccBrush;
     public readonly Brush HeadAccBrush;
@@ -73,13 +79,15 @@ public sealed class CompiledSkinV2
         Color headC = CatSkinData.ParseHex(Data.HeadAccColor, Color.FromRgb(194, 70, 84));
         Color backC = CatSkinData.ParseHex(Data.BackAccColor, Color.FromRgb(255, 247, 236));
 
-        FurLightColor = AdjustColor(fur, 1.08, 6);
-        FurDarkColor = AdjustColor(fur, 0.82, -5);
+        // Siamese has a slightly warmer/deeper fawn torso compared to its cream head (SiameseArt.cs).
+        Color bodyBase = Data.FacePattern == SkinFacePattern.SiamesePoint ? LerpColor(fur, accent, 0.28) : fur;
+        FurLightColor = AdjustColor(bodyBase, 1.08, 6);
+        FurDarkColor = AdjustColor(bodyBase, 0.82, -5);
         AccentColor = accent;
         PawColor = paw;
 
         BodyFur = AbsWash(FurLightColor, FurDarkColor, new Point(175, 102), new Point(255, 239));
-        HeadFur = RelWash(AdjustColor(fur, 1.10, 7), AdjustColor(fur, 0.84, -4), new Point(0.24, 0.05), new Point(0.84, 0.94));
+        HeadFur = RelWash(AdjustColor(fur, 1.07, 5), AdjustColor(fur, 0.86, -4), new Point(0.24, 0.05), new Point(0.84, 0.94));
         TailFur = RelWash(AdjustColor(fur, 1.04, 3), AdjustColor(fur, 0.80, -5), new Point(0.2, 0), new Point(0.85, 1));
         EarLeftFur = RelWash(AdjustColor(earL, 1.06, 5), AdjustColor(earL, 0.84, -4), new Point(0.2, 0), new Point(0.8, 1));
         EarRightFur = RelWash(AdjustColor(earR, 1.06, 5), AdjustColor(earR, 0.84, -4), new Point(0.2, 0), new Point(0.8, 1));
@@ -96,9 +104,16 @@ public sealed class CompiledSkinV2
         RightIrisBrush = RelWash(AdjustColor(rightEye, 1.12, 10), AdjustColor(rightEye, 0.82, -6), new Point(0.2, 0), new Point(0.83, 1));
 
         bool darkFur = (fur.R * 0.299 + fur.G * 0.587 + fur.B * 0.114) < 88;
-        CalicoDarkBrush = Solid(darkFur ? Color.FromRgb(242, 230, 212) : Color.FromRgb(50, 45, 44));
+        Color calicoDark = darkFur ? Color.FromRgb(242, 230, 212) : Color.FromRgb(58, 53, 60);
+        CalicoDarkBrush = RelWash(AdjustColor(calicoDark, 1.14, 6), AdjustColor(calicoDark, 0.82, -4), new Point(0.24, 0), new Point(0.78, 1));
+        CalicoTailFur = RelWash(AdjustColor(accent, 0.90, -6), LerpColor(accent, fur, 0.48), new Point(0.30, 0.1), new Point(0.85, 1.0));
+        CalicoRightInnerEarBrush = RelWash(LerpColor(innerEar, calicoDark, 0.34), LerpColor(innerEar, calicoDark, 0.16), new Point(0.2, 0), new Point(0.8, 1));
+        CalicoTailStripePen = MakePen(AdjustColor(accent, 1.08, 8), 1.35);
+        CoffeeMaskFeatherBrush = Solid(LerpColor(fur, muzzle, 0.48));
         SiameseEarWash = BuildSiameseEar(accent);
-        SiameseMaskWash = BuildRadialFade(accent, 232, 178);
+        SiameseMaskWash = BuildRadialFade(accent, 245, 210);
+        SiameseMaskLowerWash = BuildRadialFade(accent, 235, 190);
+        SiameseChestWash = BuildSiameseChest(belly);
         SiameseStretchWash = Solid(Color.FromArgb(62, accent.R, accent.G, accent.B));
 
         NeckAccBrush = RelWash(AdjustColor(neckC, 1.10, 8), AdjustColor(neckC, 0.82, -6), new Point(0.2, 0), new Point(0.8, 1));
@@ -148,6 +163,14 @@ public sealed class CompiledSkinV2
         return Color.FromRgb(ClampByte(c.R * mul + add), ClampByte(c.G * mul + add), ClampByte(c.B * mul + add));
     }
 
+    private static Color LerpColor(Color a, Color b, double t)
+    {
+        return Color.FromRgb(
+            ClampByte(a.R + (b.R - a.R) * t),
+            ClampByte(a.G + (b.G - a.G) * t),
+            ClampByte(a.B + (b.B - a.B) * t));
+    }
+
     private static byte ClampByte(double v)
     {
         if (v < 0) return 0;
@@ -181,9 +204,19 @@ public sealed class CompiledSkinV2
 
     private static Brush BuildSiameseEar(Color c)
     {
-        LinearGradientBrush g = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        g.GradientStops.Add(new GradientStop(Color.FromArgb(245, c.R, c.G, c.B), 0.0));
-        g.GradientStops.Add(new GradientStop(Color.FromArgb(215, c.R, c.G, c.B), 0.45));
+        LinearGradientBrush g = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 0.0));
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 0.66));
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1.0));
+        g.Freeze();
+        return g;
+    }
+
+    private static Brush BuildSiameseChest(Color c)
+    {
+        RadialGradientBrush g = new RadialGradientBrush();
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 0.0));
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 0.62));
         g.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1.0));
         g.Freeze();
         return g;
@@ -193,7 +226,7 @@ public sealed class CompiledSkinV2
     {
         RadialGradientBrush g = new RadialGradientBrush();
         g.GradientStops.Add(new GradientStop(Color.FromArgb(centerAlpha, c.R, c.G, c.B), 0.0));
-        g.GradientStops.Add(new GradientStop(Color.FromArgb(midAlpha, c.R, c.G, c.B), 0.56));
+        g.GradientStops.Add(new GradientStop(Color.FromArgb(midAlpha, c.R, c.G, c.B), 0.55));
         g.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1.0));
         g.Freeze();
         return g;
@@ -258,14 +291,56 @@ internal static class SkinV2Renderer
         "M 51,-7 C 45,-8 39,-7 34,-4 Q 41,-3 50,-3 Z M 50,2 Q 43,0 37,3 Q 42,5 49,7 Z");
     private static readonly Geometry MuzzleOval = G(
         "M -26,10 C -24,3 -17,-1 -9,.6 C -5,.9 -2,3 0,4 C 5,1 11,-1 18,1 C 26,3 29,10 25,17 C 21,24 12,29 1,30 C -10,31 -21,28 -25,21 Q -29,16 -26,10 Z");
+    // Coffee (简州猫) exact native paths from CoffeeArt.cs (3-stroke 川字纹 + 2 cheek bars + low open-face white mask + scalloped bib)
+    private static readonly Geometry CoffeeForeheadGeo = G(
+        "M -2.2,-46.5 Q 0,-47.5 2.2,-46.5 Q 1.5,-39.5 0,-34.5 Q -1.5,-39.5 -2.2,-46.5 Z " +
+        "M -11.5,-45.5 Q -9.0,-46.5 -6.8,-44.8 Q -7.2,-38.5 -10.5,-33.8 Q -11.8,-39.5 -11.5,-45.5 Z " +
+        "M 11.5,-45.5 Q 9.0,-46.5 6.8,-44.8 Q 7.2,-38.5 10.5,-33.8 Q 11.8,-39.5 11.5,-45.5 Z");
+    private static readonly Geometry CoffeeCheeksGeo = G(
+        "M -47.5,-9.5 Q -41.5,-10.2 -35.5,-8.0 Q -41.5,-6.6 -47.8,-6.2 Z " +
+        "M -46.8,0.5 Q -40.8,-0.2 -34.8,2.2 Q -40.8,3.6 -46.5,3.8 Z " +
+        "M 47.5,-9.5 Q 41.5,-10.2 35.5,-8.0 Q 41.5,-6.6 47.8,-6.2 Z " +
+        "M 46.8,0.5 Q 40.8,-0.2 34.8,2.2 Q 40.8,3.6 46.5,3.8 Z");
+    private static readonly Geometry CoffeeWhiteRimGeo = G(
+        "M 0,-18.8 C 2.0,-11.5 4.8,-3.5 9.2,2.6 C 13.5,8.2 19.5,12.4 26.8,14.5 " +
+        "Q 33.8,16.2 40.5,14.6 Q 46.2,13.2 51.5,9.5 L 52.5,38.0 L -52.5,38.0 L -51.5,9.5 " +
+        "Q -46.2,13.2 -40.5,14.6 Q -33.8,16.2 -26.8,14.5 C -19.5,12.4 -13.5,8.2 -9.2,2.6 C -4.8,-3.5 -2.0,-11.5 0,-18.8 Z");
     private static readonly Geometry CoffeeMaskWhite = G(
-        "M 0,-46 C -2,-36 -4,-24 -8,-14 C -14,-6 -24,-2 -34,1 C -42,4 -50,10 -52,18 L -48,38 L 48,38 L 52,18 C 50,10 42,4 34,1 C 24,-2 14,-6 8,-14 C 4,-24 2,-36 0,-46 Z");
+        "M 0,-17.0 C 1.6,-10.2 4.0,-2.6 8.2,3.4 C 12.4,9.2 18.2,13.8 25.5,16.0 " +
+        "Q 29.8,17.3 34.4,17.2 Q 39.2,17.0 43.8,15.2 Q 48.0,13.4 51.5,10.8 " +
+        "L 52.5,38.0 L -52.5,38.0 L -51.5,10.8 Q -48.0,13.4 -43.8,15.2 Q -39.2,17.0 -34.4,17.2 Q -29.8,17.3 -25.5,16.0 " +
+        "C -18.2,13.8 -12.4,9.2 -8.2,3.4 C -4.0,-2.6 -1.6,-10.2 0,-17.0 Z");
+    private static readonly Geometry CoffeeBibShort = G(
+        "M 182,102 C 189,112 205,110 214,111 C 225,110 240,111 244,102 " +
+        "Q 250.8,108 245.6,114 Q 238.5,120.8 247.4,127.5 Q 257.1,133.2 248.9,139 Q 241.5,146 250.1,153 " +
+        "Q 259.6,159.2 251.2,165.5 Q 243.7,172 252.6,178.5 Q 262.5,184.5 254.5,190.5 Q 247.6,197.2 256.5,204 " +
+        "Q 264.1,209.8 257.8,215.5 Q 252.8,220.8 259,226 C 260,233 259,238 254,239 L 178,239 C 172,238 167,233 166,226 " +
+        "Q 172,220.8 166.8,215.5 Q 160.2,209.8 167.7,204 Q 176.2,197.2 168.8,190.5 Q 160.2,184.5 169.7,178.5 " +
+        "Q 178.4,172 171.4,165.5 Q 163.2,159.2 173.1,153 Q 182.1,146 175.2,139 Q 167.2,133.2 177.3,127.5 " +
+        "Q 186.5,120.8 179.8,114 Q 174.9,108 182,102 Z");
+
     private static readonly Geometry RagdollBlaze = G(
         "M 0,-40 C -5,-26 -13,-14 -24,-2 C -34,9 -44,18 -49,29 L -46,42 L 46,42 L 49,29 C 44,18 34,9 24,-2 C 13,-14 5,-26 0,-40 Z");
     private static readonly Geometry TuxedoMask = G(
         "M 0,-8 C -10,-6 -24,2 -36,12 C -46,20 -50,28 -48,38 L 48,38 C 50,28 46,20 36,12 C 24,2 10,-6 0,-8 Z");
-    private static readonly Geometry CalicoPatchL = G("M -52,-56 L -4,-56 C -8,-36 -18,-18 -34,-8 C -42,-4 -48,-1 -54,2 Z");
-    private static readonly Geometry CalicoPatchR = G("M 52,-56 L 6,-56 C 12,-34 20,-18 36,-6 C 44,0 49,4 54,8 Z");
+
+    // Japanese Bobtail (短尾三花) exact native paths from BobtailArt.cs
+    private static readonly Geometry CalicoPatchL = G(
+        "M -54,-78 L -13,-74 L -4,-46 Q -6,-35 -11,-30 L -10,-34 Q -14,-24 -8,-18 Q -5,-13 -8,-6 Q -12,0 -19,-1 Q -24,-4 -34,0 L -46,5 L -54,-22 Z");
+    private static readonly Geometry CalicoPatchR = G(
+        "M 2,-48 Q 9,-47 19,-50 L 51,-77 L 57,-25 L 53,15 Q 40,22 30,16 L 31,13 Q 22,14 19,6 Q 16,3 11,4 Q 8,-1 8,-9 Q 8,-21 13,-28 L 10,-26 Q 12,-35 7,-39 L 5,-31 Q 3,-40 2,-48 Z");
+    private static readonly Geometry CalicoBrowL = G(
+        "M -30,-33 Q -23,-37 -16,-39 Q -21,-35 -22,-31 Z M -32,-28 Q -26,-32 -21,-31 L -27,-27 Z");
+    private static readonly Geometry CalicoBrowR = G(
+        "M 29,-31 Q 37,-35 43,-35 L 40,-31 Q 32,-30 29,-27 Z");
+    private static readonly Geometry CalicoMuzzle = G(
+        "M -20,8 Q -12,4 -5,6 L 0,8 L 5,6 Q 14,3 22,11 Q 19,19 10,21 Q 4,27 -1,26 Q -14,24 -20,17 Z");
+    private static readonly Geometry CalicoBodyDarkR = G("M 23,-10 Q 44,-8 53,18 L 58,66 Q 36,64 29,51 Q 22,37 26,25 Q 31,13 23,-10 Z");
+    private static readonly Geometry CalicoBodyAccentR = G("M 29,32 Q 41,29 53,40 L 58,72 Q 53,78 44,75 Q 32,68 29,63 Q 32,54 27,50 Q 24,39 29,32 Z");
+    private static readonly Geometry CalicoBodyAccentL = G("M -55,72 Q -43,66 -37,71 Q -28,77 -31,83 Q -26,94 -35,99 Q -41,104 -52,99 Z");
+    private static readonly Geometry CalicoBodyDarkL = G("M -54,95 Q -43,90 -36,96 Q -26,104 -34,115 L -56,117 Z");
+    private static readonly Geometry CalicoBodyChest = G("M -21,-4 Q -3,4 16,-4 Q 19,11 13,24 Q 10,25 7,31 Q -4,42 -3,44 Q -8,34 -15,31 Q -23,20 -21,-4 Z");
+    private static readonly Geometry CowSpotLeft = G("M -52,-56 L -4,-56 C -8,-36 -18,-18 -34,-8 C -42,-4 -48,-1 -54,2 Z");
 
     private static readonly Geometry FlanksShort = G(
         "M 155,168 C 167,166 174,170 181,176 Q 169,173 157,176 Z M 156,180 Q 171,178 179,186 Q 169,183 156,188 Z " +
@@ -287,10 +362,16 @@ internal static class SkinV2Renderer
     private static readonly Geometry WristBracelets = G(
         "M -15,-28 C -7,-29 -2,-26 2,-24.5 Q -6,-25 -15,-22 Z M -15,-19 C -7,-20 -2,-17 2,-15.5 Q -6,-16 -15,-13 Z");
     private static readonly Geometry TailBand = G("M -3,-13 Q .7,-11 4,-13 Q 1,0 4,13 Q -.2,11 -3,13 Q -4.4,0 -3,-13 Z");
-    private static readonly Geometry BobtailPomShape = G("M -4,8 C -10,0 -8,-14 4,-18 C 16,-22 28,-12 28,0 C 28,12 18,20 6,18 C 0,17 -2,12 -4,8 Z");
+    private static readonly Geometry BobtailPomShape = G(
+        "M -4,3 C -9,-7 -3,-16 5,-17 Q 7,-25 13,-22 Q 19,-27 20,-22 C 33,-25 37,-12 32,-8 Q 36,-2 30,0 Q 28,7 20,7 Q 8,12 -4,3 Z");
+    private static readonly Geometry BobtailCalicoDarkGeo = G(
+        "M -11,-13 Q -6,-17 1,-15 Q 8,-13 12,-7 L 10,-8 Q 13,-3 22,1 L 19,2 L 24,7 L 10,12 L -14,10 Z");
+    private static readonly Geometry BobtailCalicoStripesGeo = G(
+        "M 14,-18 Q 18,-18 20,-15 M 22,-17 Q 26,-16 28,-13");
 
     // Nose, mouth, pupil special geometries (all frozen once!)
     private static readonly Geometry NoseShape = G("M -4.8,5.0 Q -3.6,3.0 0,4.0 Q 3.6,3.0 4.8,5.0 Q 5.0,6.6 1.6,9.2 Q 0,10.2 -1.6,9.2 Q -5.0,6.6 -4.8,5.0 Z");
+    private static readonly Geometry SiameseNoseShape = G("M -4.2,13.2 Q 0,10.8 4.2,13.2 Q 2.4,18 0,18.6 Q -2.4,18 -4.2,13.2 Z");
     private static readonly Geometry SmileShape = G("M 0,9.2 L 0,12.2 C -1.6,15.5 -5.4,15.8 -7.6,12.8 M 0,12.2 C 1.8,15.4 5.4,15.6 7.6,12.8");
     private static readonly Geometry SlitPupilGeo = G("M 0,-10.2 C 2.4,-4.5 2.4,4.5 0,10.2 C -2.4,4.5 -2.4,-4.5 0,-10.2 Z");
     private static readonly Geometry StarPupilGeo = G("M 0,-5.4 L 1.4,-1.5 L 5.4,0 L 1.4,1.5 L 0,5.4 L -1.4,1.5 L -5.4,0 L -1.4,-1.5 Z");
@@ -571,11 +652,20 @@ internal static class SkinV2Renderer
             dc.PushTransform(new TranslateTransform(px, py));
             dc.PushTransform(new RotateTransform(Math.Sin(t * pomSpeed) * pomAmp - 12.0 * stretchS));
             dc.PushTransform(new ScaleTransform(adj.TailThick, adj.TailThick));
-            dc.DrawGeometry(skin.TailFur, null, BobtailPomShape);
+            bool calicoPom = d.FacePattern == SkinFacePattern.Calico || d.BodyPattern == SkinBodyPattern.Patches;
+            dc.DrawGeometry(calicoPom ? skin.CalicoTailFur : skin.TailFur, null, BobtailPomShape);
             dc.PushClip(BobtailPomShape);
-            dc.PushOpacity(0.55);
-            dc.DrawEllipse(skin.AccentBrush, null, new Point(16, -6), 11, 10);
-            dc.Pop();
+            if (calicoPom)
+            {
+                dc.DrawGeometry(skin.CalicoDarkBrush, null, BobtailCalicoDarkGeo);
+                dc.DrawGeometry(null, skin.CalicoTailStripePen, BobtailCalicoStripesGeo);
+            }
+            else if (d.TailPattern != SkinTailStyle.Solid)
+            {
+                dc.PushOpacity(0.65);
+                dc.DrawEllipse(skin.AccentBrush, null, new Point(16, -8), 12, 10);
+                dc.Pop();
+            }
             if (skin.TailOverlay != null) dc.DrawDrawing(skin.TailOverlay);
             dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
             return;
@@ -697,7 +787,16 @@ internal static class SkinV2Renderer
             dc.DrawGeometry(skin.AccentBrush, null, SwirlShort);
             dc.Pop();
         }
-        else if (d.BodyPattern == SkinBodyPattern.Patches || d.BodyPattern == SkinBodyPattern.CowMottled || d.BodyPattern == SkinBodyPattern.TortieMottle)
+        else if (d.BodyPattern == SkinBodyPattern.Patches)
+        {
+            dc.PushTransform(new TranslateTransform(214, 118));
+            dc.DrawGeometry(skin.CalicoDarkBrush, null, CalicoBodyDarkR);
+            dc.DrawGeometry(skin.AccentBrush, null, CalicoBodyAccentR);
+            dc.DrawGeometry(skin.AccentBrush, null, CalicoBodyAccentL);
+            dc.DrawGeometry(skin.CalicoDarkBrush, null, CalicoBodyDarkL);
+            dc.Pop();
+        }
+        else if (d.BodyPattern == SkinBodyPattern.CowMottled || d.BodyPattern == SkinBodyPattern.TortieMottle)
         {
             dc.DrawEllipse(skin.AccentBrush, null, new Point(180, 152), 24, 26);
             dc.DrawEllipse(skin.CalicoDarkBrush, null, new Point(248, 178), 24, 28);
@@ -719,10 +818,29 @@ internal static class SkinV2Renderer
             dc.Pop();
         }
 
-        if (d.BellyStyle == SkinBellyStyle.Bib) dc.DrawGeometry(skin.BellyBrush, null, BibShort);
+        if (d.FacePattern == SkinFacePattern.SiamesePoint && d.BellyStyle != SkinBellyStyle.None)
+        {
+            // Exact SiameseArt.cs soft radial-gradient cream chest fading smoothly into fawn sides.
+            dc.DrawEllipse(skin.SiameseChestWash, null, new Point(214, 150), 36, 56);
+        }
+        else if (d.BodyPattern == SkinBodyPattern.Patches && d.BellyStyle == SkinBellyStyle.Bib)
+        {
+            dc.PushTransform(new TranslateTransform(214, 118));
+            dc.DrawGeometry(skin.BellyBrush, null, CalicoBodyChest);
+            dc.Pop();
+        }
+        else if (d.BellyStyle == SkinBellyStyle.Bib)
+        {
+            dc.DrawGeometry(skin.BellyBrush, null, BibShort);
+        }
         else if (d.BellyStyle == SkinBellyStyle.FullBelly || d.BellyStyle == SkinBellyStyle.TabbyBelly || d.BellyStyle == SkinBellyStyle.TuxedoV)
-            dc.DrawGeometry(skin.BellyBrush, null, FullBellyShort);
-        else if (d.BellyStyle == SkinBellyStyle.HeartChest) dc.DrawGeometry(skin.BellyBrush, null, HeartChestShort);
+        {
+            dc.DrawGeometry(skin.BellyBrush, null, d.FacePattern == SkinFacePattern.CoffeeMask ? CoffeeBibShort : FullBellyShort);
+        }
+        else if (d.BellyStyle == SkinBellyStyle.HeartChest)
+        {
+            dc.DrawGeometry(skin.BellyBrush, null, HeartChestShort);
+        }
         if (skin.BodyOverlay != null)
         {
             dc.PushTransform(new TranslateTransform(214, 175));
@@ -747,7 +865,14 @@ internal static class SkinV2Renderer
             dc.DrawEllipse(skin.AccentBrush, null, new Point(40, 96), 18, 6.5);
             dc.Pop();
         }
-        else if (d.BodyPattern == SkinBodyPattern.Patches || d.BodyPattern == SkinBodyPattern.CowMottled || d.BodyPattern == SkinBodyPattern.TortieMottle)
+        else if (d.BodyPattern == SkinBodyPattern.Patches)
+        {
+            dc.DrawGeometry(skin.CalicoDarkBrush, null, CalicoBodyDarkR);
+            dc.DrawGeometry(skin.AccentBrush, null, CalicoBodyAccentR);
+            dc.DrawGeometry(skin.AccentBrush, null, CalicoBodyAccentL);
+            dc.DrawGeometry(skin.CalicoDarkBrush, null, CalicoBodyDarkL);
+        }
+        else if (d.BodyPattern == SkinBodyPattern.CowMottled || d.BodyPattern == SkinBodyPattern.TortieMottle)
         {
             dc.DrawEllipse(skin.AccentBrush, null, new Point(-34, 56), 24, 26);
             dc.DrawEllipse(skin.CalicoDarkBrush, null, new Point(34, 80), 24, 28);
@@ -758,7 +883,15 @@ internal static class SkinV2Renderer
             dc.DrawEllipse(skin.AccentBrush, null, new Point(0, 22), 48, 32);
             dc.Pop();
         }
-        if (d.BellyStyle != SkinBellyStyle.None)
+        if (d.FacePattern == SkinFacePattern.SiamesePoint && d.BellyStyle != SkinBellyStyle.None)
+        {
+            dc.DrawEllipse(skin.SiameseChestWash, null, new Point(0, 48), 34, 52);
+        }
+        else if (d.BodyPattern == SkinBodyPattern.Patches && d.BellyStyle == SkinBellyStyle.Bib)
+        {
+            dc.DrawGeometry(skin.BellyBrush, null, CalicoBodyChest);
+        }
+        else if (d.BellyStyle != SkinBellyStyle.None)
         {
             dc.DrawEllipse(skin.BellyBrush, null, new Point(0, 76), 23, 44);
         }
@@ -803,7 +936,9 @@ internal static class SkinV2Renderer
         double pawRadius = 8.4 + CatArt.Limit(activity, 0, 1) * 1.0;
         StreamGeometry limb = CatArt.BuildArmGeometry(a, b, c, paw, pawRadius);
 
-        dc.DrawGeometry(skin.BodyFur, null, limb);
+        Brush armBrush = (skin.Data.FacePattern == SkinFacePattern.CoffeeMask && skin.Data.BellyStyle == SkinBellyStyle.FullBelly)
+            ? skin.BellyBrush : skin.BodyFur;
+        dc.DrawGeometry(armBrush, null, limb);
         Vector dir = paw - c;
         if (dir.LengthSquared < 0.001) dir = new Vector(0, 1);
         dir.Normalize();
@@ -849,6 +984,7 @@ internal static class SkinV2Renderer
             || d.EarLeft == SkinV2EarShape.Fold
             || d.EarLeft == SkinV2EarShape.Rounded;
 
+        bool bakedStandard = !useDecoupled && d.HeadShape == SkinV2HeadShape.Standard;
         Geometry skullClip;
         if (!useDecoupled && d.HeadShape == SkinV2HeadShape.MaineCoon)
         {
@@ -866,21 +1002,10 @@ internal static class SkinV2Renderer
                 dc.Pop();
             }
         }
-        else if (!useDecoupled && d.HeadShape == SkinV2HeadShape.Standard)
+        else if (bakedStandard)
         {
             skullClip = CatArt.Head;
             dc.DrawGeometry(skin.HeadFur, null, CatArt.Head);
-            dc.DrawGeometry(skin.InnerEarBrush, null, CatArt.EarLeft);
-            dc.DrawGeometry(skin.InnerEarBrush, null, CatArt.EarRight);
-            if (d.DarkEarTips)
-            {
-                dc.PushClip(CatArt.Head);
-                dc.DrawGeometry(skin.AccentBrush, null, EarPointTipL);
-                dc.PushTransform(new ScaleTransform(-1, 1));
-                dc.DrawGeometry(skin.AccentBrush, null, EarPointTipL);
-                dc.Pop();
-                dc.Pop();
-            }
         }
         else
         {
@@ -892,9 +1017,21 @@ internal static class SkinV2Renderer
             dc.DrawGeometry(skin.HeadFur, null, skullClip);
         }
 
-        // Face pattern + P3/P4 Head patches & strokes clipped cleanly inside skull (below eyes & accessories!)
+        // Face pattern + inner ears (on baked standard head, drawn ABOVE Calico/Siamese ear masks!) + P3/P4 Head patches
         dc.PushClip(skullClip);
-        DrawFacePattern(dc, skin);
+        DrawFacePattern(dc, skin, bakedStandard);
+        if (bakedStandard)
+        {
+            dc.DrawGeometry(skin.InnerEarBrush, null, CatArt.EarLeft);
+            dc.DrawGeometry(d.FacePattern == SkinFacePattern.Calico ? skin.CalicoRightInnerEarBrush : skin.InnerEarBrush, null, CatArt.EarRight);
+            if (d.DarkEarTips)
+            {
+                dc.DrawGeometry(skin.AccentBrush, null, EarPointTipL);
+                dc.PushTransform(new ScaleTransform(-1, 1));
+                dc.DrawGeometry(skin.AccentBrush, null, EarPointTipL);
+                dc.Pop();
+            }
+        }
         if (skin.HeadOverlay != null) dc.DrawDrawing(skin.HeadOverlay);
         dc.Pop();
 
@@ -906,8 +1043,15 @@ internal static class SkinV2Renderer
         bool showMuzzleDetail = d.FacePattern != SkinFacePattern.None || d.PupilStyle != SkinV2PupilStyle.Bead || d.HeadShape == SkinV2HeadShape.MaineCoon;
         if (showMuzzleDetail)
         {
-            dc.DrawGeometry(null, skin.LipPen, SmileShape);
-            dc.DrawGeometry(skin.NoseBrush, null, NoseShape);
+            if (d.FacePattern == SkinFacePattern.SiamesePoint)
+            {
+                dc.DrawGeometry(skin.NoseBrush, null, SiameseNoseShape);
+            }
+            else
+            {
+                dc.DrawGeometry(null, skin.LipPen, SmileShape);
+                dc.DrawGeometry(skin.NoseBrush, null, NoseShape);
+            }
         }
         DrawWhiskers(dc, skin, -1, gx);
         DrawWhiskers(dc, skin, 1, gx);
@@ -926,8 +1070,16 @@ internal static class SkinV2Renderer
             : (kind == SkinV2EarShape.Fold ? EarFoldInL : (kind == SkinV2EarShape.Rounded ? EarRoundInL : EarPointInL));
 
         Brush outerBrush = side < 0 ? skin.EarLeftFur : skin.EarRightFur;
+        Brush innerBrush = skin.InnerEarBrush;
         if (skin.Data.FacePattern == SkinFacePattern.SiamesePoint || skin.Data.FacePattern == SkinFacePattern.RagdollMask)
+        {
             outerBrush = skin.AccentBrush;
+        }
+        else if (skin.Data.FacePattern == SkinFacePattern.Calico && !skin.Data.HeteroEars)
+        {
+            outerBrush = side < 0 ? skin.AccentBrush : skin.CalicoDarkBrush;
+            if (side > 0) innerBrush = skin.CalicoRightInnerEarBrush;
+        }
 
         double sx = 1.0 + (scale - 1.0) * 0.45;
         dc.PushTransform(new ScaleTransform(-side, 1.0));
@@ -937,7 +1089,7 @@ internal static class SkinV2Renderer
         dc.PushTransform(new TranslateTransform(28, 22));
 
         dc.DrawGeometry(outerBrush, null, outer);
-        dc.DrawGeometry(skin.InnerEarBrush, null, inner);
+        dc.DrawGeometry(innerBrush, null, inner);
         if (skin.Data.DarkEarTips && (kind == SkinV2EarShape.Lynx || kind == SkinV2EarShape.Pointed))
         {
             dc.DrawGeometry(skin.AccentBrush, null, kind == SkinV2EarShape.Lynx ? EarLynxTipL : EarPointTipL);
@@ -949,7 +1101,7 @@ internal static class SkinV2Renderer
         dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
     }
 
-    private static void DrawFacePattern(DrawingContext dc, CompiledSkinV2 skin)
+    private static void DrawFacePattern(DrawingContext dc, CompiledSkinV2 skin, bool bakedEars)
     {
         SkinFacePattern fp = skin.Data.FacePattern;
         if (fp == SkinFacePattern.TabbyM || fp == SkinFacePattern.AmericanShorthair)
@@ -962,21 +1114,36 @@ internal static class SkinV2Renderer
         }
         else if (fp == SkinFacePattern.CoffeeMask)
         {
-            dc.DrawGeometry(skin.MuzzleBrush, null, CoffeeMaskWhite);
-            dc.PushOpacity(0.75);
-            dc.DrawGeometry(skin.AccentBrush, null, ForeheadM);
+            // Exact CoffeeArt.cs: 3-stroke 川字纹 + 2 short cheek strokes + feathered low inverted-V white open face.
+            dc.PushOpacity(0.86);
+            dc.DrawGeometry(skin.AccentBrush, null, CoffeeForeheadGeo);
             dc.Pop();
+            dc.PushOpacity(0.76);
+            dc.DrawGeometry(skin.AccentBrush, null, CoffeeCheeksGeo);
+            dc.Pop();
+            dc.PushOpacity(0.72);
+            dc.DrawGeometry(skin.CoffeeMaskFeatherBrush, null, CoffeeWhiteRimGeo);
+            dc.Pop();
+            dc.DrawGeometry(skin.MuzzleBrush, null, CoffeeMaskWhite);
         }
         else if (fp == SkinFacePattern.SiamesePoint)
         {
-            dc.DrawEllipse(skin.SiameseEarWash, null, new Point(-34, -46), 22, 26);
-            dc.DrawEllipse(skin.SiameseEarWash, null, new Point(34, -46), 22, 26);
-            dc.DrawEllipse(skin.SiameseMaskWash, null, new Point(0, 4), 29, 22);
+            // Exact SiameseArt.cs: top-down gradient dark seal ears + dual soft radial eye/muzzle mask.
+            if (bakedEars)
+            {
+                dc.DrawRectangle(skin.SiameseEarWash, null, new Rect(-48, -66, 40, 30));
+                dc.DrawRectangle(skin.SiameseEarWash, null, new Rect(14, -66, 34, 30));
+            }
+            dc.DrawEllipse(skin.SiameseMaskWash, null, new Point(0, -5), 33, 27);
+            dc.DrawEllipse(skin.SiameseMaskLowerWash, null, new Point(0, 9), 14, 17);
         }
         else if (fp == SkinFacePattern.RagdollMask)
         {
-            dc.DrawEllipse(skin.AccentBrush, null, new Point(-34, -46), 24, 28);
-            dc.DrawEllipse(skin.AccentBrush, null, new Point(34, -46), 24, 28);
+            if (bakedEars)
+            {
+                dc.DrawEllipse(skin.AccentBrush, null, new Point(-34, -46), 24, 28);
+                dc.DrawEllipse(skin.AccentBrush, null, new Point(34, -46), 24, 28);
+            }
             dc.DrawEllipse(skin.SiameseMaskWash, null, new Point(0, -14), 38, 22);
             dc.DrawGeometry(skin.MuzzleBrush, null, RagdollBlaze);
         }
@@ -986,12 +1153,18 @@ internal static class SkinV2Renderer
         }
         else if (fp == SkinFacePattern.Calico || fp == SkinFacePattern.Tortie)
         {
+            // Exact BobtailArt.cs: jagged apricot left mask + charcoal right mask + subtle brows + cream muzzle.
             dc.DrawGeometry(skin.AccentBrush, null, CalicoPatchL);
             dc.DrawGeometry(skin.CalicoDarkBrush, null, CalicoPatchR);
+            dc.PushOpacity(0.35);
+            dc.DrawGeometry(skin.CalicoDarkBrush, null, CalicoBrowL);
+            dc.DrawGeometry(skin.MuzzleBrush, null, CalicoBrowR);
+            dc.Pop();
+            dc.DrawGeometry(skin.MuzzleBrush, null, CalicoMuzzle);
         }
         else if (fp == SkinFacePattern.CowSpots)
         {
-            dc.DrawGeometry(skin.AccentBrush, null, CalicoPatchL);
+            dc.DrawGeometry(skin.AccentBrush, null, CowSpotLeft);
             dc.DrawEllipse(skin.AccentBrush, null, new Point(32, -32), 20, 18);
         }
     }
