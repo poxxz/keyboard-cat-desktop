@@ -219,7 +219,7 @@ internal static class CreamUi
             Width = 460, Height = 200,
             WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             Owner = owner,
-            Topmost = true,
+            Topmost = owner != null && owner.Topmost,
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
             UseLayoutRounding = true,
             SnapsToDevicePixels = true
@@ -292,6 +292,94 @@ internal static class CreamUi
             // Keep click routing inside WPF while still allowing the element's own MouseLeftButtonUp/Click to run.
             if (e.ClickCount >= 2) e.Handled = true;
         };
+    }
+
+    // Pure-vector pushpin Topmost toggle button for Settings / Workshop title bars (zero monochrome emojis).
+    public static Border MakePinChromeButton(Window target, bool showLabel, Action<bool> onToggled)
+    {
+        Path pinPath = new Path
+        {
+            Data = Geometry.Parse("M 4.2,1.5 L 7.8,1.5 L 7.2,5.0 L 9.2,6.6 L 9.2,7.6 L 6.5,7.6 L 6.0,11.0 L 5.5,7.6 L 2.8,7.6 L 2.8,6.6 L 4.8,5.0 Z"),
+            Width = 12, Height = 12,
+            StrokeThickness = 1.15,
+            StrokeLineJoin = PenLineJoin.Round,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            RenderTransformOrigin = new Point(0.5, 0.5)
+        };
+        RotateTransform pinRot = new RotateTransform(32.0);
+        pinPath.RenderTransform = pinRot;
+
+        TextBlock lbl = showLabel ? new TextBlock
+        {
+            Text = "置顶",
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(4, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        } : null;
+
+        UIElement inner;
+        if (showLabel)
+        {
+            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(pinPath);
+            sp.Children.Add(lbl);
+            inner = sp;
+        }
+        else
+        {
+            inner = pinPath;
+        }
+
+        Border btn = new Border
+        {
+            Height = 26,
+            MinWidth = 26,
+            CornerRadius = new CornerRadius(7),
+            Padding = showLabel ? new Thickness(8, 0, 8, 0) : new Thickness(0),
+            BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand,
+            VerticalAlignment = VerticalAlignment.Center,
+            SnapsToDevicePixels = true,
+            Child = inner
+        };
+        MakeCaptionInteractive(btn);
+
+        Action syncVisual = delegate
+        {
+            bool pinned = target != null && target.Topmost;
+            btn.Background = pinned ? ActiveBg : B(0xEFE7D8);
+            btn.BorderBrush = pinned ? BorderActive : B(0xDFD5C0);
+            pinPath.Stroke = pinned ? TextAmber : TextMuted;
+            pinPath.Fill = pinned ? BorderActive : Brushes.Transparent;
+            pinRot.Angle = pinned ? 0.0 : 32.0;
+            if (lbl != null)
+            {
+                lbl.Text = pinned ? "已置顶" : "置顶";
+                lbl.Foreground = pinned ? TextAmber : TextMuted;
+                lbl.FontWeight = pinned ? FontWeights.Bold : FontWeights.SemiBold;
+            }
+            btn.ToolTip = pinned ? "窗口已置顶（点击取消置顶）" : "窗口未置顶（点击临时钉在最前）";
+        };
+        syncVisual();
+
+        btn.MouseEnter += delegate
+        {
+            bool pinned = target != null && target.Topmost;
+            btn.Background = pinned ? B(0xFFE9AD) : B(0xE5DBC7);
+        };
+        btn.MouseLeave += delegate { syncVisual(); };
+        btn.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        btn.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (target == null) return;
+            target.Topmost = !target.Topmost;
+            syncVisual();
+            if (onToggled != null) onToggled(target.Topmost);
+        };
+        return btn;
     }
 
     public static Style GetCreamSliderStyle()

@@ -199,8 +199,8 @@ internal sealed partial class SettingsWindow : Window
         cb = callbacks;
         Title = "星期三的键盘 · 设置";
         CreamUi.AttachNativeChrome(this, 44, false);
-        ShowInTaskbar = false;
-        Topmost = true;
+        ShowInTaskbar = true;
+        Topmost = false;
         Width = 656;
         SizeToContent = SizeToContent.Height;
         FontFamily = UiFont;
@@ -425,8 +425,17 @@ internal sealed partial class SettingsWindow : Window
             e.Handled = true;
             Hide();
         };
-        DockPanel.SetDock(closeBtn, Dock.Right);
-        row.Children.Add(closeBtn);
+        StackPanel rightBtns = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Border pinBtn = CreamUi.MakePinChromeButton(this, true, null);
+        pinBtn.Margin = new Thickness(0, 0, 6, 0);
+        rightBtns.Children.Add(pinBtn);
+        rightBtns.Children.Add(closeBtn);
+        DockPanel.SetDock(rightBtns, Dock.Right);
+        row.Children.Add(rightBtns);
 
         bar.Child = row;
         return bar;

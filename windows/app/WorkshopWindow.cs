@@ -230,7 +230,7 @@ internal sealed partial class WorkshopWindow : Window
 
         Title = "星期三的键盘 · 皮肤工坊 2.0";
         CreamUi.AttachNativeChrome(this, 46, true);
-        Topmost = true;
+        Topmost = false;
         FontFamily = UiFont;
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
@@ -500,6 +500,14 @@ internal sealed partial class WorkshopWindow : Window
         right.Children.Add(MakeTopButton("存为新皮肤", false, SaveAsNewSkin));
         right.Children.Add(MakeTopButton("保存并应用", true, SaveAndApply));
 
+        // Pin (Topmost) toggle button
+        Border pinBtn = CreamUi.MakePinChromeButton(this, false, delegate(bool on)
+        {
+            ShowToast(on ? "工坊窗口已置顶" : "已取消工坊窗口置顶");
+        });
+        pinBtn.Margin = new Thickness(8, 0, 0, 0);
+        right.Children.Add(pinBtn);
+
         // Maximize / Restore button
         maxBtnPath = new System.Windows.Shapes.Path
         {
@@ -512,7 +520,7 @@ internal sealed partial class WorkshopWindow : Window
         {
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         });
-        maxBtn.Margin = new Thickness(8, 0, 0, 0);
+        maxBtn.Margin = new Thickness(4, 0, 0, 0);
         right.Children.Add(maxBtn);
 
         // Close button

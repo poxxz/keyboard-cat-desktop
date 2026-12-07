@@ -39,7 +39,7 @@ internal sealed class WorkshopImportDialog : Window
         CreamUi.AttachNativeChrome(this, 42, false);
         Owner = owner;
         WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
-        Topmost = true;
+        Topmost = owner != null && owner.Topmost;
         ShowInTaskbar = false;
         Width = 480;
         SizeToContent = SizeToContent.Height;
@@ -386,7 +386,7 @@ internal sealed class ImageColorPickerDialog : Window
         CreamUi.AttachNativeChrome(this, 40, false);
         Owner = owner;
         WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
-        Topmost = true;
+        Topmost = owner != null && owner.Topmost;
         ShowInTaskbar = false;
         Width = 520;
         Height = 440;

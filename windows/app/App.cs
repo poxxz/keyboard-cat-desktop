@@ -1801,6 +1801,8 @@ internal sealed class PetWindow : Window
         {
             ClampSettingsWindow(ScreenForSettingsWindow());
         }
+        if (settingsWindow.WindowState == WindowState.Minimized)
+            settingsWindow.WindowState = WindowState.Normal;
         settingsWindow.Activate();
     }
     private Rect LogicalAreaFor(Drawing.Rectangle r, Visual target)
@@ -1933,6 +1935,8 @@ internal sealed class PetWindow : Window
         if (workshopWindow != null && workshopWindow.IsVisible)
         {
             if (editSkin != null) workshopWindow.LoadSkin(editSkin);
+            if (workshopWindow.WindowState == WindowState.Minimized)
+                workshopWindow.WindowState = WindowState.Normal;
             workshopWindow.Activate();
             return;
         }

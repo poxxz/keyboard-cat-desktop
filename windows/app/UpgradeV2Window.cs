@@ -93,7 +93,8 @@ internal sealed class UpgradeV2Window : Window
 
         Title = "星期三的键盘 v" + UpdateManager.CurrentVersionText + " · 新功能速览";
         CreamUi.AttachNativeChrome(this, 46, false);
-        Topmost = true;
+        Topmost = false;
+        ShowInTaskbar = true;
         FontFamily = UiFont;
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;

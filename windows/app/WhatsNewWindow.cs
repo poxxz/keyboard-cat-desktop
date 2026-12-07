@@ -94,8 +94,8 @@ internal sealed class WhatsNewWindow : Window
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
-        Topmost = true;
-        ShowInTaskbar = false;
+        Topmost = false;
+        ShowInTaskbar = true;
         Width = 684;
         SizeToContent = SizeToContent.Height;
         FontFamily = UiFont;
