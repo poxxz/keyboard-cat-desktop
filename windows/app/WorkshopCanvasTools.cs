@@ -13,10 +13,51 @@ using System.Windows.Shapes;
 internal sealed partial class WorkshopWindow
 {
     private enum CanvasToolMode { View, Patch, Brush, Eraser }
+    private enum PatchCatalogCat { All, Face, Body, Fun }
+    private struct PatchCatalogEntry
+    {
+        public SkinV2PatchKind Kind;
+        public string Name;
+        public PatchCatalogCat Cat;
+        public PatchCatalogEntry(SkinV2PatchKind k, string n, PatchCatalogCat c) { Kind = k; Name = n; Cat = c; }
+    }
+
+    private static readonly PatchCatalogEntry[] PatchCatalog = new PatchCatalogEntry[]
+    {
+        // 脸部毛纹 (11)
+        new PatchCatalogEntry(SkinV2PatchKind.ChuanMark, "川字纹", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.TabbyM, "额头M", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.NoseBlaze, "通天鼻", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.SoftBlazeV, "柔边倒V", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.ForeheadCap, "双侧额帽", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.SideCap, "偏分额斑", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.CheekTabby, "虎斑颊纹", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.EyeLiner, "猫眼线纹", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.EyePatch, "眼周花斑", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.ChinSpot, "下巴小斑", PatchCatalogCat.Face),
+        new PatchCatalogEntry(SkinV2PatchKind.Blush, "腮红", PatchCatalogCat.Face),
+        // 身体与尾巴毛纹 (12)
+        new PatchCatalogEntry(SkinV2PatchKind.MackerelRibs, "鱼骨肋纹", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.ChestNecklace, "胸前项链", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.SpineStripe, "背脊线", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.BullseyeMark, "美短牛眼", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.LeopardRosette, "豹猫玫瑰", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.CalicoPatch, "三花大斑", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.TortieSpeckles, "碎斑点簇", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.ChestTuft, "胸口毛簇", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.Saddle, "马鞍斑", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.TuxedoV, "燕尾V", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.Spot, "圆斑", PatchCatalogCat.Body),
+        new PatchCatalogEntry(SkinV2PatchKind.TailRing, "尾环纹", PatchCatalogCat.Body),
+        // 趣纹（兼容旧版）(2)
+        new PatchCatalogEntry(SkinV2PatchKind.Heart, "爱心", PatchCatalogCat.Fun),
+        new PatchCatalogEntry(SkinV2PatchKind.Star, "小星星", PatchCatalogCat.Fun)
+    };
 
     private CanvasToolMode canvasTool = CanvasToolMode.View;
     private SkinV2Zone activePatchZone = SkinV2Zone.Head;
     private SkinV2Zone activeBrushZone = SkinV2Zone.Head;
+    private PatchCatalogCat activePatchCat = PatchCatalogCat.All;
     private int selectedPatchIndex = -1;
     private bool draggingPatch;
     private bool pushedPatchDragUndo;
@@ -45,6 +86,8 @@ internal sealed partial class WorkshopWindow
     private readonly List<KeyValuePair<CanvasToolMode, Border>> canvasToolBtns = new List<KeyValuePair<CanvasToolMode, Border>>();
     private readonly List<KeyValuePair<SkinV2Zone, Border>> patchZoneBtns = new List<KeyValuePair<SkinV2Zone, Border>>();
     private readonly List<KeyValuePair<SkinV2Zone, Border>> brushZoneBtns = new List<KeyValuePair<SkinV2Zone, Border>>();
+    private readonly List<KeyValuePair<PatchCatalogCat, Border>> patchCatBtns = new List<KeyValuePair<PatchCatalogCat, Border>>();
+    private UniformGrid patchStampGrid;
     private Border brushModePill, eraserModePill;
     private TextBlock patchCountText, strokeCountText, selectedPatchLabel;
     private UIElement patchInspectorBox;
@@ -276,37 +319,26 @@ internal sealed partial class WorkshopWindow
         pTopRow.Children.Add(pzRow);
         pBody.Children.Add(pTopRow);
 
-        // 8 Patch Stamp Buttons (4 x 2) — unrestricted across Head/Body/Tail!
-        UniformGrid stampGrid = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 6) };
-        var stamps = new[]
+        // Category filter row (for browsing convenience ONLY — all 24 decals remain unrestricted across Head/Body/Tail!)
+        UniformGrid catRow = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 5) };
+        AddPatchCatPill(catRow, PatchCatalogCat.All, "全部");
+        AddPatchCatPill(catRow, PatchCatalogCat.Face, "脸部");
+        AddPatchCatPill(catRow, PatchCatalogCat.Body, "身体");
+        AddPatchCatPill(catRow, PatchCatalogCat.Fun, "趣纹");
+        pBody.Children.Add(catRow);
+
+        // 24 Patch Stamp Buttons with crisp mini vector thumbnails (4 columns, scrollable when showing All)
+        patchStampGrid = new UniformGrid { Columns = 4 };
+        ScrollViewer stampScroll = new ScrollViewer
         {
-            new { K = SkinV2PatchKind.Spot, N = "圆斑" },
-            new { K = SkinV2PatchKind.TabbyM, N = "额头M" },
-            new { K = SkinV2PatchKind.Saddle, N = "马鞍斑" },
-            new { K = SkinV2PatchKind.TuxedoV, N = "燕尾V" },
-            new { K = SkinV2PatchKind.TailRing, N = "尾环纹" },
-            new { K = SkinV2PatchKind.Blush, N = "腮红" },
-            new { K = SkinV2PatchKind.Heart, N = "爱心" },
-            new { K = SkinV2PatchKind.Star, N = "小星星" }
+            MaxHeight = 166,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Margin = new Thickness(0, 0, 0, 6),
+            Content = patchStampGrid
         };
-        for (int i = 0; i < stamps.Length; ++i)
-        {
-            SkinV2PatchKind kind = stamps[i].K;
-            string nm = stamps[i].N;
-            Border sb = new Border
-            {
-                Margin = new Thickness(2, 2, 2, 2), Padding = new Thickness(2, 5, 2, 5),
-                CornerRadius = new CornerRadius(7), Background = ItemBg, BorderBrush = CardBorder, BorderThickness = new Thickness(1),
-                Cursor = Cursors.Hand, SnapsToDevicePixels = true,
-                Child = new TextBlock { Text = nm, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimary, HorizontalAlignment = HorizontalAlignment.Center }
-            };
-            sb.MouseEnter += delegate { sb.Background = CreamUi.HoverBg; };
-            sb.MouseLeave += delegate { sb.Background = ItemBg; };
-            sb.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
-            sb.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; AddNewPatch(kind); };
-            stampGrid.Children.Add(sb);
-        }
-        pBody.Children.Add(stampGrid);
+        pBody.Children.Add(stampScroll);
+        SelectPatchCategory(PatchCatalogCat.All);
 
         // Selected Patch Inspector
         StackPanel insp = new StackPanel();
@@ -619,6 +651,135 @@ internal sealed partial class WorkshopWindow
         return new Point(42, -18);
     }
 
+    private void AddPatchCatPill(Panel parent, PatchCatalogCat cat, string label)
+    {
+        Border b = new Border
+        {
+            Margin = new Thickness(2, 0, 2, 0),
+            Padding = new Thickness(0, 3.5, 0, 3.5),
+            CornerRadius = new CornerRadius(6),
+            Background = ItemBg,
+            BorderBrush = CardBorder,
+            BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand,
+            SnapsToDevicePixels = true,
+            Child = new TextBlock
+            {
+                Text = label,
+                FontSize = 10.2,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = TextMuted,
+                HorizontalAlignment = HorizontalAlignment.Center
+            }
+        };
+        b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+        b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; SelectPatchCategory(cat); };
+        patchCatBtns.Add(new KeyValuePair<PatchCatalogCat, Border>(cat, b));
+        parent.Children.Add(b);
+    }
+
+    private void SelectPatchCategory(PatchCatalogCat cat)
+    {
+        activePatchCat = cat;
+        for (int i = 0; i < patchCatBtns.Count; ++i)
+        {
+            bool active = patchCatBtns[i].Key == cat;
+            Border b = patchCatBtns[i].Value;
+            b.Background = active ? CreamUi.ActiveBg : ItemBg;
+            b.BorderBrush = active ? CreamUi.BorderActive : CardBorder;
+            TextBlock tb = b.Child as TextBlock;
+            if (tb != null)
+            {
+                tb.Foreground = active ? CreamUi.TextAmber : TextMuted;
+                tb.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
+            }
+        }
+        RebuildPatchStampGrid();
+    }
+
+    private static Brush GetPatchThumbBrush(SkinV2PatchKind kind)
+    {
+        if (kind == SkinV2PatchKind.Blush || kind == SkinV2PatchKind.Heart)
+            return CreamUi.B(0xE87C90);
+        if (kind == SkinV2PatchKind.Star)
+            return CreamUi.B(0xE2A425);
+        return CreamUi.B(0x6D5A48);
+    }
+
+    private static bool IsSoftStripePatch(SkinV2PatchKind kind)
+    {
+        return kind == SkinV2PatchKind.ChuanMark || kind == SkinV2PatchKind.TabbyM
+            || kind == SkinV2PatchKind.CheekTabby || kind == SkinV2PatchKind.EyeLiner
+            || kind == SkinV2PatchKind.MackerelRibs || kind == SkinV2PatchKind.ChestNecklace
+            || kind == SkinV2PatchKind.SpineStripe || kind == SkinV2PatchKind.BullseyeMark
+            || kind == SkinV2PatchKind.LeopardRosette || kind == SkinV2PatchKind.TortieSpeckles
+            || kind == SkinV2PatchKind.TailRing;
+    }
+
+    private void RebuildPatchStampGrid()
+    {
+        if (patchStampGrid == null) return;
+        patchStampGrid.Children.Clear();
+        for (int i = 0; i < PatchCatalog.Length; ++i)
+        {
+            PatchCatalogEntry entry = PatchCatalog[i];
+            if (activePatchCat != PatchCatalogCat.All && entry.Cat != activePatchCat) continue;
+            SkinV2PatchKind kind = entry.Kind;
+            string nm = entry.Name;
+
+            StackPanel sp = new StackPanel
+            {
+                Orientation = Orientation.Vertical,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Path glyph = new Path
+            {
+                Data = SkinV2Renderer.GetPatchGeometry(kind),
+                Fill = GetPatchThumbBrush(kind),
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Border glyphBox = new Border
+            {
+                Width = 22,
+                Height = 18,
+                Margin = new Thickness(0, 0, 0, 2),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Child = glyph
+            };
+            sp.Children.Add(glyphBox);
+            sp.Children.Add(new TextBlock
+            {
+                Text = nm,
+                FontSize = 9.8,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = TextPrimary,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+
+            Border sb = new Border
+            {
+                Margin = new Thickness(2, 2, 2, 2),
+                Padding = new Thickness(2, 4, 2, 4),
+                CornerRadius = new CornerRadius(7),
+                Background = ItemBg,
+                BorderBrush = CardBorder,
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand,
+                SnapsToDevicePixels = true,
+                ToolTip = nm + "（点击添加，可拖至头 / 身 / 尾任意位置）",
+                Child = sp
+            };
+            sb.MouseEnter += delegate { sb.Background = CreamUi.HoverBg; };
+            sb.MouseLeave += delegate { sb.Background = ItemBg; };
+            sb.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; };
+            sb.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; AddNewPatch(kind); };
+            patchStampGrid.Children.Add(sb);
+        }
+    }
+
     private void AddNewPatch(SkinV2PatchKind kind)
     {
         if (editing.Patches == null) editing.Patches = new List<SkinV2Patch>();
@@ -628,25 +789,29 @@ internal sealed partial class WorkshopWindow
             return;
         }
         PushUndo();
-        // No per-kind zone restriction: all 8 patch kinds can be freely placed on Head / Body / Tail
+        // No per-kind zone restriction: all 25 patch kinds can be freely placed on Head / Body / Tail
         // and dragged seamlessly across body parts!
         SkinV2Zone zone = activePatchZone;
         Point spawn = DefaultPatchLocalForZone(zone);
 
         string col = (kind == SkinV2PatchKind.Blush || kind == SkinV2PatchKind.Heart) ? "#EF8B9C"
-            : (kind == SkinV2PatchKind.Star ? "#F4C244" : editing.AccentColor);
+            : (kind == SkinV2PatchKind.Star) ? "#F4C244"
+            : (kind == SkinV2PatchKind.NoseBlaze || kind == SkinV2PatchKind.SoftBlazeV || kind == SkinV2PatchKind.ChestTuft) ? editing.BellyColor
+            : editing.AccentColor;
+        double defaultOpacity = kind == SkinV2PatchKind.Blush ? 0.65
+            : (IsSoftStripePatch(kind) ? 0.85 : 0.94);
         SkinV2Patch p = new SkinV2Patch
         {
             Id = "p_" + Guid.NewGuid().ToString("N").Substring(0, 6),
             Kind = kind, Zone = zone, X = spawn.X, Y = spawn.Y,
-            Scale = 1.0, Rotation = 0, Opacity = kind == SkinV2PatchKind.Blush ? 0.65 : 0.92,
+            Scale = 1.0, Rotation = 0, Opacity = defaultOpacity,
             Color = col, FlipX = false
         };
         editing.Patches.Add(p);
         selectedPatchIndex = editing.Patches.Count - 1;
         SetCanvasTool(CanvasToolMode.Patch);
         RecompileAndSync();
-        ShowToast("已添加贴花，可直接拖到头部 / 身体 / 尾巴任意位置");
+        ShowToast("已添加「" + PatchLabel(kind) + "」，可直接拖到头 / 身 / 尾任意位置");
     }
 
     private void MirrorDuplicateSelectedPatch()
@@ -1118,17 +1283,9 @@ internal sealed partial class WorkshopWindow
 
     private static string PatchLabel(SkinV2PatchKind k)
     {
-        switch (k)
-        {
-            case SkinV2PatchKind.TabbyM: return "额头M";
-            case SkinV2PatchKind.Saddle: return "马鞍斑";
-            case SkinV2PatchKind.TuxedoV: return "燕尾V";
-            case SkinV2PatchKind.TailRing: return "尾环纹";
-            case SkinV2PatchKind.Blush: return "腮红";
-            case SkinV2PatchKind.Heart: return "爱心";
-            case SkinV2PatchKind.Star: return "小星星";
-            default: return "圆斑";
-        }
+        for (int i = 0; i < PatchCatalog.Length; ++i)
+            if (PatchCatalog[i].Kind == k) return PatchCatalog[i].Name;
+        return "圆斑";
     }
 
     private static string ZoneLabel(SkinV2Zone z)

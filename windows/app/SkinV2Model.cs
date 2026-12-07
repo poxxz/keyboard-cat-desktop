@@ -18,7 +18,12 @@ public enum SkinV2HeadAcc { None, Beret, Crown, WizardHat, HeadRibbon, HeadOrang
 public enum SkinV2BackAcc { None, AngelWings, DevilWings, Cape, Backpack }
 
 public enum SkinV2Zone { Head, Body, Tail }
-public enum SkinV2PatchKind { Spot, TabbyM, Saddle, TuxedoV, TailRing, Blush, Heart, Star }
+public enum SkinV2PatchKind
+{
+    Spot, TabbyM, Saddle, TuxedoV, TailRing, Blush, Heart, Star,
+    ChuanMark, NoseBlaze, SoftBlazeV, ForeheadCap, SideCap, CheekTabby, EyeLiner, EyePatch, ChinSpot,
+    MackerelRibs, ChestNecklace, SpineStripe, BullseyeMark, LeopardRosette, CalicoPatch, TortieSpeckles, ChestTuft
+}
 
 public sealed class SkinV2Patch
 {

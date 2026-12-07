@@ -1435,7 +1435,7 @@ internal static class SkinV2Renderer
         return fallback;
     }
 
-    // --- P3: 8 Frozen Patch Geometries (centered at 0,0) ---
+    // --- P3: 25 Frozen Patch Geometries (centered at 0,0; organic fur-flow contours) ---
     private static readonly Geometry PatchSpotGeo = G("M -14,-4 C -16,-13 -5,-18 6,-15 C 16,-12 18,-1 13,8 C 8,16 -6,17 -13,10 C -17,6 -13,1 -14,-4 Z");
     private static readonly Geometry PatchTabbyMGeo = G("M -18,8 C -17,0 -15,-7 -12,-12 L -6,-12 Q -3,-5 0,-2 Q 3,-5 6,-12 L 12,-12 Q 16,-4 16,8 Q 11,4 8,-4 Q 3,1 0,6 Q -4,1 -9,-4 Q -13,4 -18,8 Z");
     private static readonly Geometry PatchSaddleGeo = G("M -28,-10 C -14,-18 14,-18 28,-10 C 34,2 24,14 0,16 C -24,14 -34,2 -28,-10 Z");
@@ -1444,6 +1444,76 @@ internal static class SkinV2Renderer
     private static readonly Geometry PatchBlushGeo = G("M -13,0 C -13,-6 -7,-9 0,-9 C 7,-9 13,-6 13,0 C 13,6 7,9 0,9 C -7,9 -13,6 -13,0 Z");
     private static readonly Geometry PatchHeartGeo = G("M 0,-6 C -5,-15 -17,-13 -17,-3 C -17,6 -6,12 0,17 C 6,12 17,6 17,-3 C 17,-13 5,-15 0,-6 Z");
     private static readonly Geometry PatchStarGeo = G("M 0,-16 L 4.6,-5.4 L 16,-4.4 L 7.4,3.2 L 9.8,14.4 L 0,8.6 L -9.8,14.4 L -7.4,3.2 L -16,-4.4 L -4.6,-5.4 Z");
+
+    // Realistic Facial Coat Markings (+9)
+    // 1. 简州/狸花川字纹：自然毛尖收尾、沿额骨弧度舒展的三道竖纹
+    private static readonly Geometry PatchChuanMarkGeo = G(
+        "M -9.2,-15 C -11.4,-8 -13.2,2 -15.4,13.5 C -14.2,14.2 -12.6,12.5 -10.8,8.5 C -9.2,4.5 -8,-2.5 -7.4,-11.5 C -7.2,-14 -8.2,-15.8 -9.2,-15 Z " +
+        "M -1.8,-16.5 C -2.5,-7 -2.1,5 -0.8,15 C -0.2,16.5 0.5,16.5 1.0,15 C 2.1,5 2.5,-7 1.8,-16.5 C 0.9,-17.8 -0.9,-17.8 -1.8,-16.5 Z " +
+        "M 9.2,-15 C 8.2,-15.8 7.2,-14 7.4,-11.5 C 8,-2.5 9.2,4.5 10.8,8.5 C 12.6,12.5 14.2,14.2 15.4,13.5 C 13.2,2 11.4,-8 9.2,-15 Z");
+    // 2. 通天鼻白线：眉心自然毛尖起笔，顺鼻梁柔和舒展至鼻头上方
+    private static readonly Geometry PatchNoseBlazeGeo = G(
+        "M 0,-22 C 2.2,-15 4.4,-6 6.2,4 C 7.6,11 9.4,16 7.5,20 C 5.2,22.2 -5.2,22.2 -7.5,20 C -9.4,16 -7.6,11 -6.2,4 C -4.4,-6 -2.2,-15 0,-22 Z");
+    // 3. 柔边倒V开脸：布偶/蓝白自然弧形毛边开脸（非硬直三角形）
+    private static readonly Geometry PatchSoftBlazeVGeo = G(
+        "M 0,-19 C 3,-12 9,-5 16,2 C 22,7 28,12 29,17 C 24,19 16,18 9,19 C 3,19.5 -3,19.5 -9,19 C -16,18 -24,19 -29,17 C -28,12 -22,7 -16,2 C -9,-5 -3,-12 0,-19 Z");
+    // 4. 双侧额头花帽：奶牛/三花/简州猫头顶双瓣自然盖毛，中间留柔和毛缝与绒边
+    private static readonly Geometry PatchForeheadCapGeo = G(
+        "M 0,-16 C -15,-18 -32,-12 -36,3 C -37,9 -33,14 -27,13 C -22,12 -18,8 -13,5 C -9,2 -5,-1 -2,-5 Q 0,-7.5 2,-5 C 5,-1 9,2 13,5 C 18,8 22,12 27,13 C 33,14 37,9 36,3 C 32,-12 15,-18 0,-16 Z");
+    // 5. 偏分额斑：头顶一侧斜向覆盖额角的自然毛色块（带柔和毛流波折）
+    private static readonly Geometry PatchSideCapGeo = G(
+        "M -32,10 C -35,-4 -24,-17 -4,-17 C 11,-17 25,-10 33,0 C 31,5 25,5 19,3 C 11,0 3,-1 -6,2 C -12,4 -17,8 -22,12 C -27,15 -31,14 -32,10 Z");
+    // 6. 虎斑颊纹：两道主颊纹 + 一道细辅纹，顺颧骨外展收尖
+    private static readonly Geometry PatchCheekTabbyGeo = G(
+        "M -19,-7 C -9,-10.5 4,-10 18,-6.5 C 12,-4.5 2,-4.8 -12,-3.8 C -16,-3.6 -20,-5.2 -19,-7 Z " +
+        "M -21,1.5 C -9,-1.5 6,-1 20,2.5 C 14,4.5 3,4 -13,4.8 C -17.5,5 -22,3.5 -21,1.5 Z " +
+        "M -15,9.5 C -5,7.5 5,8 15,10.5 C 10,12 1,11.5 -10,12 C -13.5,12.2 -16.5,10.8 -15,9.5 Z");
+    // 7. 猫眼线纹：狸花/阿比西尼亚外眼角标志性细长延伸眼线（一粗一细双尾）
+    private static readonly Geometry PatchEyeLinerGeo = G(
+        "M -16,-6 C -8,-7.5 2,-4.5 14,1.5 C 16.5,2.8 18,4.2 15.5,4.6 C 8,3.2 -2,0.2 -12,-1.5 C -16,-2.2 -18.5,-5.2 -16,-6 Z " +
+        "M -8,1.5 C -1,2 6,4.5 13,8.5 C 11,9.5 6,8.2 -1,6 C -6,4.4 -10,2.2 -8,1.5 Z");
+    // 8. 眼周花斑：三花/奶牛包覆眼周的不规则自然有机色块
+    private static readonly Geometry PatchEyePatchGeo = G(
+        "M -21,-4 C -22,-14 -12,-20 1,-18 C 8,-17 14,-14 19,-8 C 23,-2 22,7 16,13 C 10,18 1,18 -6,15 C -12,13 -16,14 -20,9 C -23,5 -21,1 -21,-4 Z");
+    // 9. 嘴角/下巴小斑：真猫下巴或鼻侧常见的自然扁弧毛斑（与圆斑明显区分）
+    private static readonly Geometry PatchChinSpotGeo = G(
+        "M -15,-3 C -12,-9 -4,-10 5,-8 C 12,-6 17,-2 15,4 C 13,9 5,11 -4,9 C -11,8 -17,3 -15,-3 Z");
+
+    // Realistic Body & Tail Coat Markings (+8)
+    // 10. 鱼骨肋纹：狸花/橘猫侧腹三道自然弧形收尖肋条纹
+    private static readonly Geometry PatchMackerelRibsGeo = G(
+        "M -22,-11 C -10,-16.5 8,-15 22,-8 C 17,-5 6,-7.5 -10,-7.5 C -17,-7.5 -24,-8.5 -22,-11 Z " +
+        "M -24,0.5 C -10,-4.5 10,-3 24,4 C 18,7 7,4.5 -11,4.2 C -18.5,4 -26,3 -24,0.5 Z " +
+        "M -19,12 C -7,8 7,9 19,14.5 C 14,17 4,15 -9,14.8 C -15,14.8 -21,14 -19,12 Z");
+    // 11. 胸前项链纹：狸花/美短胸口标志性的双层断开式弧形项链条纹
+    private static readonly Geometry PatchChestNecklaceGeo = G(
+        "M -26,-9 C -16,-1 -4,2 0,2 C 4,2 16,-1 26,-9 C 27,-7 25,-4 21,-1 C 13,5 5,7 0,7 C -5,7 -13,5 -21,-1 C -25,-4 -27,-7 -26,-9 Z " +
+        "M -19,4 C -11,10 -4,12 0,12 C 4,12 11,10 19,4 C 20,6 18,8.5 14,11 C 8,14.5 3,16 0,16 C -3,16 -8,14.5 -14,11 C -18,8.5 -20,6 -19,4 Z");
+    // 12. 背脊鳗鱼线：从后颈延伸到脊背的宽窄自然变化深色背线
+    private static readonly Geometry PatchSpineStripeGeo = G(
+        "M 0,-25 C 3.5,-17 5.8,-6 5.2,6 C 4.6,15 2.8,21 0,25.5 C -2.8,21 -4.6,15 -5.2,6 C -5.8,-6 -3.5,-17 0,-25 Z");
+    // 13. 美短牛眼斑：经典虎斑侧腹真实同心弧形牛眼斑（外弧+中心实心毛斑）
+    private static readonly Geometry PatchBullseyeMarkGeo = G(
+        "M -21,-8 C -15,-19 4,-22 17,-14 C 22,-10 21,-5 17,-5 C 11,-11 -2,-14 -11,-9 C -16,-6 -18,1 -16,7 C -14,10 -19,11 -21,7 C -24,2 -24,-3 -21,-8 Z " +
+        "M 22,-1 C 25,8 17,18 3,20 C -7,21 -16,17 -19,11 C -16,9 -12,11 -8,13 C 1,15 11,12 15,5 C 17,1 18,-3 22,-1 Z " +
+        "M -7,0 C -8,-6 -1,-9 5,-7 C 10,-5 11,2 7,6 C 2,9 -6,6 -7,0 Z");
+    // 14. 豹猫玫瑰斑：孟加拉豹猫粗细错落的开放式双弧环斑
+    private static readonly Geometry PatchLeopardRosetteGeo = G(
+        "M -15,-10 C -8,-18 7,-19 15,-11 C 18,-7 16,-2 12,-3 C 9,-5 7,-9 2,-10 C -4,-11 -9,-8 -12,-4 C -15,-2 -17,-6 -15,-10 Z " +
+        "M 16,3 C 17,12 8,19 -4,18 C -14,17 -20,8 -17,-1 C -15,-4 -11,-3 -11,1 C -10,7 -4,12 3,11 C 9,10 11,6 12,2 C 13,0 16,0 16,3 Z " +
+        "M -4,-1 C -4,-4 1,-5 4,-3 C 6,-1 4,4 0,3 C -3,3 -4,1 -4,-1 Z");
+    // 15. 三花/奶牛大花斑：自然多瓣有机大斑块（边缘带柔和毛流转折）
+    private static readonly Geometry PatchCalicoPatchGeo = G(
+        "M -25,-5 C -27,-15 -15,-22 -4,-17 C 2,-14 8,-20 17,-17 C 26,-13 28,-2 22,7 C 19,12 20,19 11,21 C 2,22 -2,16 -10,18 C -20,20 -28,12 -24,3 C -23,0 -24,-2 -25,-5 Z");
+    // 16. 碎斑点簇：玳瑁/三花/点状虎斑的大小错落自然散点毛簇（非对称排布）
+    private static readonly Geometry PatchTortieSpecklesGeo = G(
+        "M -19,-6 C -20,-13 -11,-17 -4,-13 C 0,-10 -2,-2 -9,-1 C -15,0 -19,-2 -19,-6 Z " +
+        "M 7,-13 C 9,-17 17,-16 19,-11 C 21,-7 16,-2 11,-4 C 7,-5 5,-9 7,-13 Z " +
+        "M -10,8 C -11,4 -5,3 -2,6 C 1,9 -2,14 -6,13 C -10,13 -10,10 -10,8 Z " +
+        "M 5,5 C 6,0 15,-1 19,4 C 22,8 17,15 11,14 C 5,13 4,9 5,5 Z");
+    // 17. 胸口毛簇：黑猫/蓝猫/纯色猫胸口那一撮真实毛绒小白毛（下方 3 撮自然毛尖）
+    private static readonly Geometry PatchChestTuftGeo = G(
+        "M 0,-16 C 9,-16 16,-9 16,0 C 16,6 13,11 9,14 C 8,11 7,9 6,8 C 5,12 3,17 0,19 C -3,17 -5,12 -6,8 C -7,9 -8,11 -9,14 C -13,11 -16,6 -16,0 C -16,-9 -9,-16 0,-16 Z");
 
     public static Geometry GetPatchGeometry(SkinV2PatchKind kind)
     {
@@ -1456,6 +1526,23 @@ internal static class SkinV2Renderer
             case SkinV2PatchKind.Blush: return PatchBlushGeo;
             case SkinV2PatchKind.Heart: return PatchHeartGeo;
             case SkinV2PatchKind.Star: return PatchStarGeo;
+            case SkinV2PatchKind.ChuanMark: return PatchChuanMarkGeo;
+            case SkinV2PatchKind.NoseBlaze: return PatchNoseBlazeGeo;
+            case SkinV2PatchKind.SoftBlazeV: return PatchSoftBlazeVGeo;
+            case SkinV2PatchKind.ForeheadCap: return PatchForeheadCapGeo;
+            case SkinV2PatchKind.SideCap: return PatchSideCapGeo;
+            case SkinV2PatchKind.CheekTabby: return PatchCheekTabbyGeo;
+            case SkinV2PatchKind.EyeLiner: return PatchEyeLinerGeo;
+            case SkinV2PatchKind.EyePatch: return PatchEyePatchGeo;
+            case SkinV2PatchKind.ChinSpot: return PatchChinSpotGeo;
+            case SkinV2PatchKind.MackerelRibs: return PatchMackerelRibsGeo;
+            case SkinV2PatchKind.ChestNecklace: return PatchChestNecklaceGeo;
+            case SkinV2PatchKind.SpineStripe: return PatchSpineStripeGeo;
+            case SkinV2PatchKind.BullseyeMark: return PatchBullseyeMarkGeo;
+            case SkinV2PatchKind.LeopardRosette: return PatchLeopardRosetteGeo;
+            case SkinV2PatchKind.CalicoPatch: return PatchCalicoPatchGeo;
+            case SkinV2PatchKind.TortieSpeckles: return PatchTortieSpecklesGeo;
+            case SkinV2PatchKind.ChestTuft: return PatchChestTuftGeo;
             default: return PatchSpotGeo;
         }
     }
