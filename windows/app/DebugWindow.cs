@@ -16,7 +16,7 @@ internal sealed class DebugWindow : Window
     internal sealed class Callbacks
     {
         public Action<HolidayOutfitKind?> SetHolidayOverride;
-        public Action<HolidayOutfitKind, bool> PreviewFestivalGreeting;
+        public Action<HolidayOutfitKind, bool, bool> PreviewFestivalGreeting;
         public Action<AppContextKind, AiToolKind, CodingEditorKind, OfficeAppKind, string, bool> PreviewContextToast;
         public Action<AppContextKind, string> PreviewSaveNudge;
         public Action<bool> PreviewMeal;
@@ -258,25 +258,39 @@ internal sealed class DebugWindow : Window
         WrapPanel wrap = new WrapPanel { Margin = new Thickness(0, 4, 0, 6) };
         AddHolidayChoice(wrap, "恢复今日", null);
         AddHolidayChoice(wrap, "春节", HolidayOutfitKind.SpringFestival);
-        AddHolidayChoice(wrap, "中秋", HolidayOutfitKind.MidAutumn);
-        AddHolidayChoice(wrap, "万圣节", HolidayOutfitKind.Halloween);
-        AddHolidayChoice(wrap, "圣诞节", HolidayOutfitKind.Christmas);
-        AddHolidayChoice(wrap, "元旦", HolidayOutfitKind.NewYear);
-        AddHolidayChoice(wrap, "端午节", HolidayOutfitKind.DragonBoat);
-        AddHolidayChoice(wrap, "七夕/情人节", HolidayOutfitKind.Valentines);
+        AddHolidayChoice(wrap, "元宵", HolidayOutfitKind.LanternFestival);
+        AddHolidayChoice(wrap, "猫咪日", HolidayOutfitKind.CatDay);
+        AddHolidayChoice(wrap, "情人/七夕", HolidayOutfitKind.Valentines);
+        AddHolidayChoice(wrap, "愚人节", HolidayOutfitKind.AprilFools);
+        AddHolidayChoice(wrap, "劳动节", HolidayOutfitKind.LaborDay);
+        AddHolidayChoice(wrap, "端午", HolidayOutfitKind.DragonBoat);
         AddHolidayChoice(wrap, "儿童节", HolidayOutfitKind.ChildrensDay);
+        AddHolidayChoice(wrap, "中秋", HolidayOutfitKind.MidAutumn);
+        AddHolidayChoice(wrap, "重阳", HolidayOutfitKind.DoubleNinth);
+        AddHolidayChoice(wrap, "国庆", HolidayOutfitKind.NationalDay);
+        AddHolidayChoice(wrap, "1024", HolidayOutfitKind.ProgrammerDay);
+        AddHolidayChoice(wrap, "万圣节", HolidayOutfitKind.Halloween);
+        AddHolidayChoice(wrap, "冬至", HolidayOutfitKind.WinterSolstice);
+        AddHolidayChoice(wrap, "圣诞节", HolidayOutfitKind.Christmas);
+        AddHolidayChoice(wrap, "腊八", HolidayOutfitKind.Laba);
+        AddHolidayChoice(wrap, "元旦", HolidayOutfitKind.NewYear);
         sp.Children.Add(wrap);
 
         WrapPanel greetRow = new WrapPanel();
         greetRow.Children.Add(MakePrimaryChip("弹当前节日祝福", delegate
         {
-            if (cb.PreviewFestivalGreeting != null) cb.PreviewFestivalGreeting(selectedHoliday, false);
+            if (cb.PreviewFestivalGreeting != null) cb.PreviewFestivalGreeting(selectedHoliday, false, false);
             SetStatus("已预览节日祝福：" + selectedHoliday);
         }));
-        greetRow.Children.Add(MakeChip("弹副文案（除夕/平安夜/七夕）", delegate
+        greetRow.Children.Add(MakeChip("弹副文案（除夕/平安夜/七夕/猫之日）", delegate
         {
-            if (cb.PreviewFestivalGreeting != null) cb.PreviewFestivalGreeting(selectedHoliday, true);
+            if (cb.PreviewFestivalGreeting != null) cb.PreviewFestivalGreeting(selectedHoliday, true, false);
             SetStatus("已预览节日副文案：" + selectedHoliday);
+        }));
+        greetRow.Children.Add(MakeChip("弹前晚提前祝福", delegate
+        {
+            if (cb.PreviewFestivalGreeting != null) cb.PreviewFestivalGreeting(selectedHoliday, false, true);
+            SetStatus("已预览前晚提前祝福：" + selectedHoliday);
         }));
         sp.Children.Add(greetRow);
         return MakeCard(sp);

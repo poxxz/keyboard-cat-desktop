@@ -313,10 +313,11 @@ internal sealed class PetWindow : Window
             }
             return;
         }
-        string today = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (lastHolidayOutfitDate == today) return;
-        lastHolidayOutfitDate = today;
-        HolidayOutfitKind next = HolidayManager.GetTodayHolidayOutfit(nowLocal);
+        string slot = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            + (HolidayManager.IsEvePreviewTime(nowLocal) ? ":EVE" : ":DAY");
+        if (lastHolidayOutfitDate == slot) return;
+        lastHolidayOutfitDate = slot;
+        HolidayOutfitKind next = HolidayManager.GetActiveHolidayOutfit(nowLocal);
         if (cat.ActiveHolidayOutfit != next)
         {
             cat.ActiveHolidayOutfit = next;
@@ -2123,10 +2124,10 @@ internal sealed class PetWindow : Window
                 lastHolidayOutfitDate = "";
                 RefreshTodayHolidayOutfit(DateTime.Now);
             },
-            PreviewFestivalGreeting = delegate(HolidayOutfitKind kind, bool altVariant)
+            PreviewFestivalGreeting = delegate(HolidayOutfitKind kind, bool altVariant, bool isEvePreview)
             {
                 StopDebugSimTimer();
-                HolidayManager.ReminderNotice n = HolidayManager.BuildFestivalGreeting(kind, altVariant);
+                HolidayManager.ReminderNotice n = HolidayManager.BuildFestivalGreeting(kind, altVariant, isEvePreview);
                 if (n != null) ShowHolidayNoticeBubble(n, 16.0);
             },
             PreviewContextToast = delegate(AppContextKind ctx, AiToolKind ai, CodingEditorKind code, OfficeAppKind off, string label, bool syncProp)

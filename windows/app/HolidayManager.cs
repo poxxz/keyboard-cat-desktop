@@ -120,24 +120,81 @@ internal static class HolidayManager
         });
     }
 
-    // --- Dynamic lunar + solar seasonal outfit resolver (never hardcodes lunar calendar dates!) ---
+    // --- Dynamic lunar + solar + astronomical solar-term outfit resolver ---
     public static HolidayOutfitKind GetTodayHolidayOutfit(DateTime today)
     {
         DateTime d = today.Date;
         // 1. Dynamic Chinese lunar festivals via ChineseLunisolarCalendar (handles leap months automatically)
         if (IsLunarSpringFestivalWindow(d)) return HolidayOutfitKind.SpringFestival;
+        if (IsLunarDay(d, 1, 15)) return HolidayOutfitKind.LanternFestival;
         if (IsLunarDay(d, 5, 5)) return HolidayOutfitKind.DragonBoat;
-        if (IsLunarDay(d, 8, 15)) return HolidayOutfitKind.MidAutumn;
         if (IsLunarDay(d, 7, 7)) return HolidayOutfitKind.Valentines;
+        if (IsLunarDay(d, 8, 15)) return HolidayOutfitKind.MidAutumn;
+        if (IsLunarDay(d, 9, 9)) return HolidayOutfitKind.DoubleNinth;
+        if (IsLunarDay(d, 12, 8)) return HolidayOutfitKind.Laba;
 
-        // 2. Solar festivals
+        // 2. Dynamic astronomical solar-term check (Winter Solstice: Dec 21 or Dec 22)
+        if (IsWinterSolstice(d)) return HolidayOutfitKind.WinterSolstice;
+
+        // 3. Solar & community festivals
         if (d.Month == 1 && d.Day == 1) return HolidayOutfitKind.NewYear;
         if (d.Month == 2 && d.Day == 14) return HolidayOutfitKind.Valentines;
+        if ((d.Month == 2 && d.Day == 22) || (d.Month == 8 && d.Day == 8)) return HolidayOutfitKind.CatDay;
+        if (d.Month == 4 && d.Day == 1) return HolidayOutfitKind.AprilFools;
+        if (d.Month == 5 && d.Day == 1) return HolidayOutfitKind.LaborDay;
         if (d.Month == 6 && d.Day == 1) return HolidayOutfitKind.ChildrensDay;
+        if (d.Month == 10 && d.Day >= 1 && d.Day <= 3) return HolidayOutfitKind.NationalDay;
+        if (d.Month == 10 && d.Day == 24) return HolidayOutfitKind.ProgrammerDay;
         if (d.Month == 10 && d.Day == 31) return HolidayOutfitKind.Halloween;
         if (d.Month == 12 && (d.Day == 24 || d.Day == 25)) return HolidayOutfitKind.Christmas;
 
         return HolidayOutfitKind.None;
+    }
+
+    public const int EvePreviewHour = 17;
+    public const int EvePreviewMinute = 30;
+
+    public static bool IsEvePreviewTime(DateTime nowLocal)
+    {
+        return nowLocal.Hour > EvePreviewHour
+            || (nowLocal.Hour == EvePreviewHour && nowLocal.Minute >= EvePreviewMinute);
+    }
+
+    public static HolidayOutfitKind GetActiveHolidayOutfit(DateTime nowLocal)
+    {
+        bool isEve;
+        return GetActiveHolidayOutfit(nowLocal, out isEve);
+    }
+
+    public static HolidayOutfitKind GetActiveHolidayOutfit(DateTime nowLocal, out bool isEvePreview)
+    {
+        isEvePreview = false;
+        HolidayOutfitKind todayKind = GetTodayHolidayOutfit(nowLocal.Date);
+        if (todayKind != HolidayOutfitKind.None) return todayKind;
+        if (IsEvePreviewTime(nowLocal))
+        {
+            HolidayOutfitKind tomorrowKind = GetTodayHolidayOutfit(nowLocal.Date.AddDays(1));
+            if (tomorrowKind != HolidayOutfitKind.None)
+            {
+                isEvePreview = true;
+                return tomorrowKind;
+            }
+        }
+        return HolidayOutfitKind.None;
+    }
+
+    internal static int GetWinterSolsticeDay(int year)
+    {
+        int y = year % 100;
+        double c = year >= 2000 ? 21.94 : 22.60;
+        int day = (int)(y * 0.2422 + c) - (y / 4);
+        if (year == 1918 || year == 2021) day -= 1;
+        return day;
+    }
+
+    private static bool IsWinterSolstice(DateTime d)
+    {
+        return d.Month == 12 && d.Day == GetWinterSolsticeDay(d.Year);
     }
 
     private static bool IsLunarSpringFestivalWindow(DateTime d)
@@ -167,23 +224,28 @@ internal static class HolidayManager
         catch (Exception) { return false; }
     }
 
-    // --- Festival-day greeting bubble (once per festival day) ---
-    public static ReminderNotice CheckTodayFestivalGreeting(DateTime today, string lastGreetKey)
+    // --- Festival-day & D-1 17:30 pre-holiday evening greeting bubble (once per day/eve slot) ---
+    public static ReminderNotice CheckTodayFestivalGreeting(DateTime nowLocal, string lastGreetKey)
     {
-        HolidayOutfitKind kind = GetTodayHolidayOutfit(today);
+        bool isEvePreview;
+        HolidayOutfitKind kind = GetActiveHolidayOutfit(nowLocal, out isEvePreview);
         if (kind == HolidayOutfitKind.None) return null;
-        string key = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + kind.ToString();
+        DateTime festDate = isEvePreview ? nowLocal.Date.AddDays(1) : nowLocal.Date;
+        string key = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            + ":" + kind.ToString()
+            + (isEvePreview ? ":eve" : "");
         if (string.Equals(lastGreetKey, key, StringComparison.Ordinal)) return null;
 
-        bool altVariant = (kind == HolidayOutfitKind.SpringFestival && IsLunarDay(today.Date.AddDays(1), 1, 1))
-            || (kind == HolidayOutfitKind.Christmas && today.Month == 12 && today.Day == 24)
-            || (kind == HolidayOutfitKind.Valentines && (today.Month != 2 || today.Day != 14));
-        ReminderNotice n = BuildFestivalGreeting(kind, altVariant);
+        bool altVariant = (kind == HolidayOutfitKind.SpringFestival && IsLunarDay(festDate.AddDays(1), 1, 1))
+            || (kind == HolidayOutfitKind.Christmas && festDate.Month == 12 && festDate.Day == 24)
+            || (kind == HolidayOutfitKind.Valentines && (festDate.Month != 2 || festDate.Day != 14))
+            || (kind == HolidayOutfitKind.CatDay && festDate.Month == 2 && festDate.Day == 22);
+        ReminderNotice n = BuildFestivalGreeting(kind, altVariant, isEvePreview);
         if (n != null) n.Key = key;
         return n;
     }
 
-    internal static ReminderNotice BuildFestivalGreeting(HolidayOutfitKind kind, bool altVariant)
+    internal static ReminderNotice BuildFestivalGreeting(HolidayOutfitKind kind, bool altVariant, bool isEvePreview = false)
     {
         if (kind == HolidayOutfitKind.None) return null;
         ReminderNotice n = new ReminderNotice
@@ -242,10 +304,149 @@ internal static class HolidayManager
                 n.ButtonText = "童心未泯！";
                 n.AccentRgb = 0xE59A18u;
                 break;
+            case HolidayOutfitKind.WinterSolstice:
+                n.Title = "冬至大如年！热饺子甜汤圆都备好，小猫陪你暖暖过冬~";
+                n.Subtitle = "南北甜咸都不落，小猫戴好护耳暖帽陪你暖暖和和别冻着喵！";
+                n.ButtonText = "冬至安康！";
+                n.AccentRgb = 0xC87838u;
+                break;
+            case HolidayOutfitKind.LanternFestival:
+                n.Title = "元宵快乐！小猫挂起小宫灯、煮好热汤圆啦~";
+                n.Subtitle = "祝你新的一年花好月圆、诸事圆满、甜甜蜜蜜喵！";
+                n.ButtonText = "元宵快乐！";
+                n.AccentRgb = 0xD94C30u;
+                break;
+            case HolidayOutfitKind.Laba:
+                n.Title = "腊八安康！小猫熬好一碗热乎乎的腊八粥啦~";
+                n.Subtitle = "过了腊八就是年，天冷记得喝碗热粥暖暖胃喵！";
+                n.ButtonText = "喝碗热粥~";
+                n.AccentRgb = 0xA83B32u;
+                break;
+            case HolidayOutfitKind.AprilFools:
+                n.Title = "愚人节快乐！叮咚，小猫送你一个神秘礼盒喵~";
+                n.Subtitle = "放心没有 Bug，只有一整天的好心情和轻松小惊喜！";
+                n.ButtonText = "才不上当！";
+                n.AccentRgb = 0x7852C4u;
+                break;
+            case HolidayOutfitKind.LaborDay:
+                n.Title = "劳动节快乐！颁发给你的「模范打工人」小红花与小奖杯~";
+                n.Subtitle = "辛苦啦！假期记得好好放空休息，把电量充满喵！";
+                n.ButtonText = "劳动光荣！";
+                n.AccentRgb = 0xD9503Au;
+                break;
+            case HolidayOutfitKind.CatDay:
+                n.Title = altVariant ? "222 猫之日快乐！今天也是本喵的主场喵~" : "国际猫咪日快乐！戴上小鱼干皇冠接受rua摸~";
+                n.Subtitle = "豪华猫罐头已经开好啦，感谢你每天带着我一起敲键盘！";
+                n.ButtonText = "给本喵加餐！";
+                n.AccentRgb = 0xDF9A20u;
+                break;
+            case HolidayOutfitKind.DoubleNinth:
+                n.Title = "重阳安康！小猫泡好热菊花茶陪你赏秋啦~";
+                n.Subtitle = "岁岁重阳，愿你和家人都健康平安、顺心自在喵！";
+                n.ButtonText = "重阳安康！";
+                n.AccentRgb = 0xCC8220u;
+                break;
+            case HolidayOutfitKind.NationalDay:
+                n.Title = "国庆快乐！小猫戴上红金星帽陪你一起放烟花啦~";
+                n.Subtitle = "祝祖国繁荣昌盛，也祝你假期玩得尽兴、一路好心情喵！";
+                n.ButtonText = "国庆快乐！";
+                n.AccentRgb = 0xD6342Cu;
+                break;
+            case HolidayOutfitKind.ProgrammerDay:
+                n.Title = "1024 程序员节快乐！Debug 小黄鸭和像素护目镜已就位~";
+                n.Subtitle = "愿你写的每行代码一次编译通过、永不加班、需求不改喵！";
+                n.ButtonText = "0 Bug！";
+                n.AccentRgb = 0x1F9C8Au;
+                break;
             default:
                 return null;
         }
+        if (isEvePreview)
+        {
+            string eveTitle = GetFestivalEveTitle(kind, altVariant);
+            if (!string.IsNullOrEmpty(eveTitle)) n.Title = eveTitle;
+        }
         return n;
+    }
+
+    private static string GetFestivalEveTitle(HolidayOutfitKind kind, bool altVariant)
+    {
+        string name;
+        string wish;
+        switch (kind)
+        {
+            case HolidayOutfitKind.SpringFestival:
+                name = altVariant ? "除夕" : "春节";
+                wish = altVariant ? "除夕团圆" : "新春快乐";
+                break;
+            case HolidayOutfitKind.MidAutumn:
+                name = "中秋节";
+                wish = "中秋快乐";
+                break;
+            case HolidayOutfitKind.Halloween:
+                name = "万圣节";
+                wish = "万圣节快乐";
+                break;
+            case HolidayOutfitKind.Christmas:
+                name = altVariant ? "平安夜" : "圣诞节";
+                wish = altVariant ? "平安喜乐" : "圣诞快乐";
+                break;
+            case HolidayOutfitKind.NewYear:
+                name = "元旦";
+                wish = "新年快乐";
+                break;
+            case HolidayOutfitKind.DragonBoat:
+                name = "端午节";
+                wish = "端午安康";
+                break;
+            case HolidayOutfitKind.Valentines:
+                name = altVariant ? "七夕" : "情人节";
+                wish = altVariant ? "七夕快乐" : "情人节快乐";
+                break;
+            case HolidayOutfitKind.ChildrensDay:
+                name = "儿童节";
+                wish = "儿童节快乐";
+                break;
+            case HolidayOutfitKind.WinterSolstice:
+                name = "冬至";
+                wish = "冬至安康";
+                break;
+            case HolidayOutfitKind.LanternFestival:
+                name = "元宵节";
+                wish = "元宵快乐";
+                break;
+            case HolidayOutfitKind.Laba:
+                name = "腊八节";
+                wish = "腊八安康";
+                break;
+            case HolidayOutfitKind.AprilFools:
+                name = "愚人节";
+                wish = "愚人节快乐";
+                break;
+            case HolidayOutfitKind.LaborDay:
+                name = "劳动节";
+                wish = "劳动节快乐";
+                break;
+            case HolidayOutfitKind.CatDay:
+                name = altVariant ? "222 猫之日" : "国际猫咪日";
+                wish = altVariant ? "猫之日快乐" : "猫咪日快乐";
+                break;
+            case HolidayOutfitKind.DoubleNinth:
+                name = "重阳节";
+                wish = "重阳安康";
+                break;
+            case HolidayOutfitKind.NationalDay:
+                name = "国庆节";
+                wish = "国庆快乐";
+                break;
+            case HolidayOutfitKind.ProgrammerDay:
+                name = "1024 程序员节";
+                wish = "程序员节快乐";
+                break;
+            default:
+                return null;
+        }
+        return "明天就是" + name + "啦！小猫提前换装祝你" + wish + "~";
     }
 
     internal static List<HolidayEntry> GetAllKnownHolidayEntries()

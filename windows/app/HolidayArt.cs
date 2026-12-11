@@ -2,7 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Media;
 
-// Internal provenance: 8 seasonal Easter egg outfits (headwear, scarves, 2.5D desk props & ambient particles).
+// Internal provenance: 17 seasonal Easter egg outfits (headwear, scarves, 2.5D desk props & ambient particles).
 // Kept undisclosed in public release notes; see docs/EASTER_EGGS.md for trigger calendar & design records.
 public enum HolidayOutfitKind
 {
@@ -14,7 +14,16 @@ public enum HolidayOutfitKind
     NewYear,
     DragonBoat,
     Valentines,
-    ChildrensDay
+    ChildrensDay,
+    WinterSolstice,
+    LanternFestival,
+    Laba,
+    AprilFools,
+    LaborDay,
+    CatDay,
+    DoubleNinth,
+    NationalDay,
+    ProgrammerDay
 }
 
 public static partial class CatArt
@@ -118,6 +127,95 @@ public static partial class CatArt
     private static readonly Geometry CdDomeGeo = Shape("M -21,-44 C -22,-58 -12,-64 0,-64 C 12,-64 22,-58 21,-44 Q 0,-39 -21,-44 Z");
     private static readonly Geometry CdBrimGeo = Shape("M -30,-41 Q 0,-34 30,-41 C 27,-47 18,-48 0,-48 C -18,-48 -27,-47 -30,-41 Z");
 
+    // --- 9. Winter Solstice (冬至：奶油杏护耳暖帽 + 焦糖格纹围巾 + 青花瓷饺子暖碗 + 飘落冬梅) ---
+    private static readonly Brush WsCap = Wash(new byte[] { 248, 224, 186 }, new byte[] { 222, 182, 132 }, new Point(0.2, 0.05), new Point(0.85, 0.95));
+    private static readonly Brush WsScarf = Wash(new byte[] { 206, 136, 74 }, new byte[] { 154, 88, 42 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Pen WsEdge = Stroke(Ink(126, 76, 38), 1.15);
+    private static readonly Pen WsPlaidPen = Stroke(Ink(246, 224, 192), 1.25);
+    private static readonly Brush WsPlum = Ink(240, 128, 152);
+    private static readonly Brush WsBowlBlue = Ink(58, 108, 174);
+    private static readonly Pen WsBowlBluePen = Stroke(WsBowlBlue, 1.3);
+    private static readonly Brush WsDumpling = Wash(new byte[] { 255, 250, 236 }, new byte[] { 236, 220, 188 }, new Point(0.2, 0.1), new Point(0.8, 0.95));
+    private static readonly Pen WsDumpEdge = Stroke(Ink(172, 142, 102), 1.15);
+    private static readonly Pen WsSteamPen = Stroke(AlphaBrush(195, 222, 212, 198), 1.65);
+    private static readonly Geometry WsCapDome = Shape("M -23,-43 C -24,-59 -13,-66 0,-66 C 13,-66 24,-59 23,-43 Q 0,-38 -23,-43 Z");
+    private static readonly Geometry WsFlapL = Shape("M -17,-44 C -24,-46 -29,-54 -27,-61 C -25,-64 -19,-61 -16,-52 Z");
+    private static readonly Geometry WsFlapR = Shape("M 17,-44 C 24,-46 29,-54 27,-61 C 25,-64 19,-61 16,-52 Z");
+    private static readonly Geometry WsFlapFurL = Shape("M -18.5,-46 C -23,-48 -26.5,-54 -25,-59 C -23.5,-61 -19.5,-58.5 -17.5,-52 Z");
+    private static readonly Geometry WsFlapFurR = Shape("M 18.5,-46 C 23,-48 26.5,-54 25,-59 C 23.5,-61 19.5,-58.5 17.5,-52 Z");
+    private static readonly Geometry WsDumplingGeo = Shape("M -8.2,2.5 C -8.6,-4.2 -3.6,-6.8 0,-6.8 C 3.6,-6.8 8.6,-4.2 8.2,2.5 Q 0,5.2 -8.2,2.5 Z");
+
+    // --- 10. Lantern Festival (元宵：红金双宫灯发箍 + 青瓷热汤圆碗 + 升空孔明灯) ---
+    private static readonly Brush LfCeladon = Wash(new byte[] { 196, 226, 206 }, new byte[] { 142, 184, 158 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Pen LfCeladonEdge = Stroke(Ink(92, 132, 108), 1.1);
+    private static readonly Brush LfBroth = Ink(248, 228, 178);
+    private static readonly Brush LfSkyGlow = BuildRadial(Color.FromArgb(145, 255, 206, 98), Color.FromArgb(0, 255, 142, 54));
+    private static readonly Brush LfSkyLantern = Wash(new byte[] { 255, 212, 102 }, new byte[] { 236, 114, 42 }, new Point(0.2, 0.1), new Point(0.8, 0.95));
+    private static readonly Geometry LfSkyGeo = Shape("M -4.2,-5.0 Q 0,-6.6 4.2,-5.0 L 3.0,3.8 L -3.0,3.8 Z");
+
+    // --- 11. Laba (腊八：枣红罗纹毛线帽 + 暖陶腊八粥碗 + 飘落谷粒) ---
+    private static readonly Brush LbKnitRed = Wash(new byte[] { 196, 66, 64 }, new byte[] { 134, 34, 38 }, new Point(0.2, 0.05), new Point(0.85, 0.95));
+    private static readonly Pen LbKnitEdge = Stroke(Ink(102, 24, 28), 1.15);
+    private static readonly Pen LbRibPen = Stroke(AlphaBrush(120, 248, 186, 172), 1.05);
+    private static readonly Brush LbClayBowl = Wash(new byte[] { 188, 122, 78 }, new byte[] { 132, 76, 44 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Pen LbClayEdge = Stroke(Ink(96, 54, 30), 1.15);
+    private static readonly Brush LbPorridge = Ink(156, 92, 48);
+    private static readonly Brush LbJujube = Ink(198, 46, 42);
+    private static readonly Brush LbLotus = Ink(250, 238, 206);
+    private static readonly Geometry LbBeanieDome = Shape("M -22,-44 C -22,-59 -12,-66 0,-66 C 12,-66 22,-59 22,-44 Z");
+    private static readonly Geometry LbGrainGeo = Shape("M 0,-3.4 Q 2.4,0 0,3.4 Q -2.4,0 0,-3.4 Z");
+
+    // --- 12. April Fools (愚人节：三叉彩球小丑帽 + 惊喜弹簧礼盒 + 飘浮彩色问号) ---
+    private static readonly Brush AfViolet = Wash(new byte[] { 142, 102, 224 }, new byte[] { 98, 64, 178 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Pen AfEdge = Stroke(Ink(72, 46, 118), 1.15);
+    private static readonly Pen AfSpringPen = Stroke(Ink(142, 148, 158), 1.9);
+    private static readonly Pen AfQMarkPen = Stroke(Ink(132, 86, 212), 1.85);
+    private static readonly Pen AfQMarkGold = Stroke(Ink(234, 154, 38), 1.85);
+    private static readonly Brush AfNoseRed = Wash(new byte[] { 255, 92, 92 }, new byte[] { 206, 22, 34 }, new Point(0.25, 0.15), new Point(0.85, 0.95));
+    private static readonly Pen AfNoseEdge = Stroke(Ink(136, 18, 26), 1.15);
+    private static readonly Geometry AfHornL = Shape("M -22,-43 C -28,-52 -31,-62 -25,-66 C -19,-68 -13,-57 -9,-44 Z");
+    private static readonly Geometry AfHornC = Shape("M -9,-44 C -8,-60 -5,-70 0,-71 C 5,-70 8,-60 9,-44 Z");
+    private static readonly Geometry AfHornR = Shape("M 22,-43 C 28,-52 31,-62 25,-66 C 19,-68 13,-57 9,-44 Z");
+
+    // --- 13. Labor Day (劳动节：模范小红花发饰 + 金色小奖杯 + 飘落红花星光) ---
+    private static readonly Pen LdRibbonPen = Stroke(Ink(228, 56, 48), 2.5);
+    private static readonly Pen LdEdge = Stroke(Ink(148, 34, 32), 1.05);
+    private static readonly Geometry LdFourStar = Shape("M 0,-4.4 L 1.2,-1.2 L 4.4,0 L 1.2,1.2 L 0,4.4 L -1.2,1.2 L -4.4,0 L -1.2,-1.2 Z");
+    private static readonly Geometry LdTrophyCup = Shape("M -9,-12 L 9,-12 L 7,-1 C 6,5 -6,5 -7,-1 Z");
+
+    // --- 14. Cat Day (猫咪日：小鱼干金皇冠 + 豪华开盖猫罐头 + 飘落小肉垫/小鱼) ---
+    private static readonly Pen CtCrownEdge = Stroke(Ink(148, 96, 24), 1.15);
+    private static readonly Brush CtTin = Wash(new byte[] { 112, 192, 238 }, new byte[] { 62, 138, 198 }, new Point(0.15, 0), new Point(0.85, 1));
+    private static readonly Pen CtTinEdge = Stroke(Ink(46, 98, 146), 1.1);
+    private static readonly Brush CtLidSilver = Wash(new byte[] { 236, 242, 248 }, new byte[] { 184, 192, 202 }, new Point(0, 0), new Point(1, 1));
+    private static readonly Brush CtTuna = Wash(new byte[] { 244, 168, 142 }, new byte[] { 208, 118, 92 }, new Point(0.2, 0), new Point(0.8, 1));
+    private static readonly Geometry CtCrownGeo = Shape("M -18,-43 L -20,-61 L -9,-52 L 0,-64 L 9,-52 L 20,-61 L 18,-43 Q 0,-39 -18,-43 Z");
+    private static readonly Geometry CtFishGeo = Shape("M -4.2,0 Q -0.5,-3.0 2.6,0 Q -0.5,3.0 -4.2,0 Z M 2.4,0 L 5.0,-2.2 L 5.0,2.2 Z");
+
+    // --- 15. Double Ninth (重阳：秋日金菊发卡 + 热菊花茶壶与小茶杯 + 飘落红枫银杏) ---
+    private static readonly Brush DnAmber = Wash(new byte[] { 255, 214, 92 }, new byte[] { 226, 142, 34 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Brush DnTeapot = Wash(new byte[] { 188, 102, 62 }, new byte[] { 132, 64, 38 }, new Point(0.2, 0.1), new Point(0.85, 0.95));
+    private static readonly Pen DnPotEdge = Stroke(Ink(92, 42, 24), 1.15);
+    private static readonly Pen DnSpoutPen = Stroke(Ink(92, 42, 24), 4.0);
+    private static readonly Brush DnMaple = Ink(222, 84, 48);
+    private static readonly Geometry DnMapleGeo = Shape("M 0,-4.5 L 1.6,-1.6 L 4.5,-2.0 L 2.2,0.8 L 3.4,3.8 L 0,2.2 L -3.4,3.8 L -2.2,0.8 L -4.5,-2.0 L -1.6,-1.6 Z");
+
+    // --- 16. National Day (国庆：红金五角星小贝雷帽 + 双层庆典蛋糕 + 绚丽烟花) ---
+    private static readonly Brush NdBeret = Wash(new byte[] { 238, 58, 52 }, new byte[] { 172, 22, 28 }, new Point(0.2, 0.05), new Point(0.85, 0.95));
+    private static readonly Brush NdCake = Wash(new byte[] { 255, 248, 232 }, new byte[] { 236, 220, 194 }, new Point(0.2, 0), new Point(0.85, 1));
+    private static readonly Geometry NdBeretGeo = Shape("M -24,-43 C -27,-56 -14,-66 2,-66 C 18,-66 27,-55 24,-43 Q 0,-38 -24,-43 Z");
+    private static readonly Geometry NdStarGeo = Shape("M 0,-5.4 L 1.5,-1.8 L 5.2,-1.6 L 2.3,0.7 L 3.2,4.4 L 0,2.3 L -3.2,4.4 L -2.3,0.7 L -5.2,-1.6 L -1.5,-1.8 Z");
+
+    // --- 17. Programmer Day (1024 程序员节：额前推起式发光像素护目镜 + Debug 小黄鸭 + 0/1 粒子) ---
+    private static readonly Brush PgFrame = Ink(42, 48, 58);
+    private static readonly Pen PgFrameEdge = Stroke(Ink(24, 28, 36), 1.15);
+    private static readonly Brush PgScreen = Wash(new byte[] { 24, 74, 88 }, new byte[] { 14, 42, 56 }, new Point(0, 0), new Point(1, 1));
+    private static readonly Brush PgCyan = Ink(54, 236, 198);
+    private static readonly Pen PgCyanPen = Stroke(PgCyan, 1.45);
+    private static readonly Brush PgDuckYellow = Wash(new byte[] { 255, 226, 72 }, new byte[] { 236, 174, 24 }, new Point(0.25, 0.1), new Point(0.85, 0.95));
+    private static readonly Pen PgDuckEdge = Stroke(Ink(168, 114, 18), 1.1);
+    private static readonly Brush PgBeakOrange = Ink(244, 118, 38);
+
     // --- Head & scarf holiday overlay (automatically yields to headphones/beret/hard-hat/visor) ---
     internal static void DrawHolidayHeadOverlay(DrawingContext dc, double t, HolidayOutfitKind kind, bool hatBlocked, bool hasNeckAcc)
     {
@@ -150,6 +248,35 @@ public static partial class CatArt
                 break;
             case HolidayOutfitKind.ChildrensDay:
                 if (!hatBlocked) DrawChildrensDayHat(dc, t);
+                break;
+            case HolidayOutfitKind.WinterSolstice:
+                if (!hasNeckAcc) DrawWinterSolsticeScarf(dc);
+                if (!hatBlocked) DrawWinterSolsticeHat(dc, t);
+                break;
+            case HolidayOutfitKind.LanternFestival:
+                if (!hatBlocked) DrawLanternHeadband(dc, t);
+                break;
+            case HolidayOutfitKind.Laba:
+                if (!hatBlocked) DrawLabaBeanie(dc, t);
+                break;
+            case HolidayOutfitKind.AprilFools:
+                if (!hatBlocked) DrawAprilFoolsHat(dc, t);
+                DrawAprilFoolsNose(dc, t);
+                break;
+            case HolidayOutfitKind.LaborDay:
+                if (!hatBlocked) DrawLaborDayFlower(dc, t);
+                break;
+            case HolidayOutfitKind.CatDay:
+                if (!hatBlocked) DrawCatDayCrown(dc, t);
+                break;
+            case HolidayOutfitKind.DoubleNinth:
+                if (!hatBlocked) DrawDoubleNinthFlower(dc, t);
+                break;
+            case HolidayOutfitKind.NationalDay:
+                if (!hatBlocked) DrawNationalDayBeret(dc, t);
+                break;
+            case HolidayOutfitKind.ProgrammerDay:
+                if (!hatBlocked) DrawProgrammerGoggles(dc, t);
                 break;
         }
     }
@@ -287,6 +414,181 @@ public static partial class CatArt
         dc.Pop();
     }
 
+    private static void DrawWinterSolsticeHat(DrawingContext dc, double t)
+    {
+        dc.PushTransform(new RotateTransform(Math.Sin(t * 1.7) * 1.1, 0, -45));
+        dc.DrawGeometry(WsCap, WsEdge, WsCapDome);
+        dc.DrawGeometry(WsCap, WsEdge, WsFlapL);
+        dc.DrawGeometry(WsCap, WsEdge, WsFlapR);
+        dc.DrawGeometry(XmFluff, XmFluffEdge, WsFlapFurL);
+        dc.DrawGeometry(XmFluff, XmFluffEdge, WsFlapFurR);
+        dc.DrawEllipse(WsScarf, WsEdge, new Point(-23.2, -57.2), 1.6, 1.6);
+        dc.DrawEllipse(WsScarf, WsEdge, new Point(23.2, -57.2), 1.6, 1.6);
+        dc.DrawEllipse(XmFluff, XmFluffEdge, new Point(0, -67.5), 5.6, 5.2);
+        for (int i = -2; i <= 2; ++i)
+            dc.DrawEllipse(XmFluff, XmFluffEdge, new Point(i * 9.0, -43.2), 6.2, 4.1);
+        dc.Pop();
+    }
+
+    private static void DrawWinterSolsticeScarf(DrawingContext dc)
+    {
+        dc.DrawGeometry(WsScarf, WsEdge, SfScarfTail);
+        dc.DrawLine(WsPlaidPen, new Point(15.5, 53.5), new Point(15.5, 57.5));
+        dc.DrawLine(WsPlaidPen, new Point(19.5, 53.5), new Point(19.5, 57.5));
+        dc.DrawLine(WsPlaidPen, new Point(23.5, 53.0), new Point(23.5, 57.0));
+        dc.DrawGeometry(WsScarf, WsEdge, SfScarfBody);
+        dc.DrawLine(WsPlaidPen, new Point(-18, 34.5), new Point(18, 34.5));
+        dc.DrawLine(WsPlaidPen, new Point(-8, 32.0), new Point(-8, 40.5));
+        dc.DrawLine(WsPlaidPen, new Point(8, 32.0), new Point(8, 40.5));
+    }
+
+    private static void DrawLanternHeadband(DrawingContext dc, double t)
+    {
+        double sway = Math.Sin(t * 2.6) * 3.5;
+        DrawArcLine(dc, -24, -42, 0, -50, 24, -42, MaBandPen);
+        dc.DrawEllipse(SfGold, SfEdge, new Point(0, -46.8), 2.8, 2.8);
+        for (int s = -1; s <= 1; s += 2)
+        {
+            double lx = s * 19.0;
+            dc.DrawLine(SfGoldPen, new Point(lx, -45.5), new Point(lx, -51.5));
+            dc.PushTransform(new RotateTransform(sway * s, lx, -51.5));
+            dc.DrawEllipse(SfLanternGlow, null, new Point(lx, -58.0), 10.5, 9.5);
+            dc.DrawEllipse(SfRed, SfEdge, new Point(lx, -58.5), 6.6, 5.8);
+            dc.DrawEllipse(null, SfGoldPen, new Point(lx, -58.5), 3.4, 5.6);
+            dc.DrawRoundedRectangle(SfGold, SfEdge, new Rect(lx - 3.6, -65.2, 7.2, 2.2), 0.8, 0.8);
+            dc.DrawRoundedRectangle(SfGold, SfEdge, new Rect(lx - 3.6, -53.2, 7.2, 2.2), 0.8, 0.8);
+            dc.DrawLine(SfGoldPen, new Point(lx, -65.2), new Point(lx, -69.0));
+            dc.Pop();
+        }
+    }
+
+    private static void DrawLabaBeanie(DrawingContext dc, double t)
+    {
+        dc.PushTransform(new RotateTransform(Math.Sin(t * 1.6) * 1.0, 0, -45));
+        dc.DrawGeometry(LbKnitRed, LbKnitEdge, LbBeanieDome);
+        DrawArcLine(dc, -10, -45, -7, -56, 0, -65, LbRibPen);
+        DrawArcLine(dc, 10, -45, 7, -56, 0, -65, LbRibPen);
+        dc.DrawLine(LbRibPen, new Point(0, -45), new Point(0, -65));
+        dc.DrawRoundedRectangle(XmFluff, WsEdge, new Rect(-23.5, -45.8, 47.0, 6.2), 3.0, 3.0);
+        dc.DrawEllipse(XmFluff, WsEdge, new Point(0, -67.2), 5.6, 5.2);
+        dc.DrawEllipse(HolSoftWhite, null, new Point(-1.6, -68.8), 1.8, 1.4);
+        dc.Pop();
+    }
+
+    private static void DrawAprilFoolsHat(DrawingContext dc, double t)
+    {
+        double j1 = Math.Sin(t * 3.8) * 1.5;
+        double j2 = Math.Sin(t * 3.8 + 1.4) * 1.5;
+        double j3 = Math.Sin(t * 3.8 + 2.8) * 1.5;
+        dc.PushTransform(new RotateTransform(Math.Sin(t * 2.1) * 1.6, 0, -45));
+        dc.DrawGeometry(NyCoral, AfEdge, AfHornL);
+        dc.DrawGeometry(NyMint, AfEdge, AfHornR);
+        dc.DrawGeometry(AfViolet, AfEdge, AfHornC);
+        dc.DrawRoundedRectangle(SfGold, AfEdge, new Rect(-23.0, -45.5, 46.0, 4.6), 2.2, 2.2);
+        dc.DrawEllipse(SfGold, AfEdge, new Point(-26.5, -66.5 + j1), 3.8, 3.8);
+        dc.DrawEllipse(SfGold, AfEdge, new Point(0, -72.5 + j2), 4.2, 4.2);
+        dc.DrawEllipse(SfGold, AfEdge, new Point(26.5, -66.5 + j3), 3.8, 3.8);
+        dc.DrawEllipse(HolSoftWhite, null, new Point(-1.2, -73.8 + j2), 1.3, 1.1);
+        dc.Pop();
+    }
+
+    private static void DrawAprilFoolsNose(DrawingContext dc, double t)
+    {
+        double s = 1.0 + 0.04 * Math.Sin(t * 4.2);
+        dc.DrawEllipse(HolGroundShadow, null, new Point(0.4, 8.6), 6.2, 4.6);
+        dc.DrawEllipse(AfNoseRed, AfNoseEdge, new Point(0, 6.8), 6.2 * s, 5.8 * s);
+        dc.DrawEllipse(HolSoftWhite, null, new Point(-2.0, 4.8), 2.0, 1.35);
+        dc.DrawEllipse(HolSoftWhite, null, new Point(-0.2, 3.8), 0.7, 0.6);
+    }
+
+    private static void DrawLaborDayFlower(DrawingContext dc, double t)
+    {
+        double rock = Math.Sin(t * 2.2) * 2.5;
+        dc.PushTransform(new TranslateTransform(18.0, -49.0));
+        dc.PushTransform(new RotateTransform(14.0 + rock));
+        dc.DrawLine(LdRibbonPen, new Point(-2.2, 2.0), new Point(-6.2, 13.0));
+        dc.DrawLine(LdRibbonPen, new Point(2.2, 2.0), new Point(7.2, 12.2));
+        for (int p = 0; p < 5; ++p)
+        {
+            double ang = p * 72.0 * Math.PI / 180.0;
+            dc.DrawEllipse(SfRed, LdEdge, new Point(Math.Sin(ang) * 5.2, -Math.Cos(ang) * 5.2), 4.0, 4.0);
+        }
+        dc.DrawEllipse(SfGold, LdEdge, new Point(0, 0), 3.2, 3.2);
+        dc.DrawEllipse(HolSoftWhite, null, new Point(-1.0, -1.0), 1.0, 0.9);
+        dc.Pop();
+        dc.Pop();
+    }
+
+    private static void DrawCatDayCrown(DrawingContext dc, double t)
+    {
+        dc.PushTransform(new RotateTransform(Math.Sin(t * 1.9) * 1.4, 0, -44));
+        dc.DrawGeometry(SfGold, CtCrownEdge, CtCrownGeo);
+        dc.DrawEllipse(SfGold, CtCrownEdge, new Point(-20.0, -61.8), 2.7, 2.7);
+        dc.DrawEllipse(SfGold, CtCrownEdge, new Point(0, -64.8), 3.2, 3.2);
+        dc.DrawEllipse(SfGold, CtCrownEdge, new Point(20.0, -61.8), 2.7, 2.7);
+        dc.DrawEllipse(VlPink, null, new Point(-9.2, -49.5), 2.0, 2.0);
+        dc.DrawEllipse(NySky, null, new Point(9.2, -49.5), 2.0, 2.0);
+        dc.PushTransform(new TranslateTransform(0, -50.2));
+        dc.PushTransform(new ScaleTransform(0.9, 0.9));
+        dc.DrawGeometry(NyCoral, CtCrownEdge, CtFishGeo);
+        dc.Pop();
+        dc.Pop();
+        dc.Pop();
+    }
+
+    private static void DrawDoubleNinthFlower(DrawingContext dc, double t)
+    {
+        double rock = Math.Sin(t * 2.0) * 2.2;
+        dc.PushTransform(new TranslateTransform(18.0, -49.0));
+        dc.PushTransform(new RotateTransform(14.0 + rock));
+        dc.DrawEllipse(DbLeaf, DbEdge, new Point(-7.5, 4.5), 4.8, 2.3);
+        dc.DrawEllipse(DbLeaf, DbEdge, new Point(6.5, 5.2), 4.5, 2.2);
+        for (int p = 0; p < 8; ++p)
+        {
+            double ang = p * 45.0;
+            dc.PushTransform(new RotateTransform(ang));
+            dc.DrawEllipse(DnAmber, CdEdge, new Point(0, -5.8), 2.4, 5.0);
+            dc.Pop();
+        }
+        dc.DrawEllipse(SfGold, CdEdge, new Point(0, 0), 3.6, 3.6);
+        dc.DrawEllipse(HwBand, null, new Point(0, 0), 1.8, 1.8);
+        dc.Pop();
+        dc.Pop();
+    }
+
+    private static void DrawNationalDayBeret(DrawingContext dc, double t)
+    {
+        dc.PushTransform(new RotateTransform(6.0 + Math.Sin(t * 1.9) * 1.2, 0, -45));
+        dc.DrawGeometry(NdBeret, SfEdge, NdBeretGeo);
+        dc.DrawLine(SfEdge, new Point(0, -66), new Point(2.2, -70));
+        dc.DrawRoundedRectangle(SfGold, SfEdge, new Rect(-23.5, -45.2, 47.0, 3.8), 1.8, 1.8);
+        dc.DrawEllipse(HolSoftWhite, null, new Point(-8.0, -58.5), 6.2, 2.4);
+        dc.PushTransform(new TranslateTransform(0, -53.2));
+        dc.PushTransform(new ScaleTransform(1.22, 1.22));
+        dc.DrawGeometry(SfGold, SfEdge, NdStarGeo);
+        dc.Pop();
+        dc.Pop();
+        dc.Pop();
+    }
+
+    private static void DrawProgrammerGoggles(DrawingContext dc, double t)
+    {
+        double pulse = 0.55 + 0.45 * Math.Sin(t * 5.0);
+        dc.DrawRoundedRectangle(PgFrame, PgFrameEdge, new Rect(-23.0, -48.5, 46.0, 4.5), 2.0, 2.0);
+        for (int s = -1; s <= 1; s += 2)
+        {
+            double gx = s * 11.2;
+            dc.DrawRoundedRectangle(PgFrame, PgFrameEdge, new Rect(gx - 9.4, -60.5, 18.8, 13.0), 3.6, 3.6);
+            dc.DrawRoundedRectangle(PgScreen, null, new Rect(gx - 7.4, -58.5, 14.8, 9.0), 2.2, 2.2);
+            dc.DrawRoundedRectangle(PgCyan, null, new Rect(gx - 5.2, -55.8, 5.2, 1.9), 0.7, 0.7);
+            dc.PushOpacity(pulse);
+            dc.DrawRoundedRectangle(PgCyan, null, new Rect(gx + 1.4, -53.2, 3.8, 1.9), 0.6, 0.6);
+            dc.Pop();
+            dc.DrawEllipse(HolSoftWhite, null, new Point(gx - 5.2, -57.2), 2.2, 1.0);
+        }
+        dc.DrawRoundedRectangle(PgFrame, PgFrameEdge, new Rect(-2.6, -55.5, 5.2, 3.2), 1.0, 1.0);
+    }
+
     // --- Ambient falling / floating festival particles around the cat ---
     public static void DrawHolidayAmbientParticles(DrawingContext dc, double t, HolidayOutfitKind kind)
     {
@@ -300,7 +602,10 @@ public static partial class CatArt
             double alpha = Smooth(p / 0.16) * (1.0 - Smooth((p - 0.78) / 0.22));
             if (alpha <= 0.02) continue;
 
-            bool rise = kind == HolidayOutfitKind.ChildrensDay;
+            bool rise = kind == HolidayOutfitKind.ChildrensDay
+                || kind == HolidayOutfitKind.LanternFestival
+                || kind == HolidayOutfitKind.AprilFools
+                || kind == HolidayOutfitKind.NationalDay;
             double x = laneX[i] + Math.Sin(p * Math.PI * 2.0 + i * 1.7) * 9.0;
             double y = rise ? (212.0 - p * 176.0) : (26.0 + p * 184.0);
             double rot = Math.Sin(t * 2.2 + i * 1.3) * 24.0;
@@ -387,6 +692,101 @@ public static partial class CatArt
                     double r = 3.8 + (i % 3) * 1.5;
                     dc.DrawEllipse(CdBubbleFill, CdBubbleRim, new Point(0, 0), r, r);
                     dc.DrawEllipse(HolSoftWhite, null, new Point(-r * 0.35, -r * 0.35), r * 0.28, r * 0.22);
+                    break;
+
+                case HolidayOutfitKind.WinterSolstice:
+                    dc.PushTransform(new RotateTransform(rot * 1.1));
+                    for (int k = 0; k < 5; ++k)
+                    {
+                        double a = k * 72.0 * Math.PI / 180.0;
+                        dc.DrawEllipse(WsPlum, null, new Point(Math.Sin(a) * 2.5, -Math.Cos(a) * 2.5), 1.8, 1.8);
+                    }
+                    dc.DrawEllipse(SfGold, null, new Point(0, 0), 1.1, 1.1);
+                    dc.Pop();
+                    break;
+
+                case HolidayOutfitKind.LanternFestival:
+                    dc.DrawEllipse(LfSkyGlow, null, new Point(0, 0), 7.5, 7.5);
+                    dc.DrawGeometry(LfSkyLantern, WsEdge, LfSkyGeo);
+                    dc.DrawEllipse(SfCream, null, new Point(0, 2.2), 1.4, 1.4);
+                    break;
+
+                case HolidayOutfitKind.Laba:
+                    dc.PushTransform(new RotateTransform(rot * 1.3));
+                    dc.DrawGeometry(i % 2 == 0 ? SfGold : LbJujube, null, LbGrainGeo);
+                    dc.Pop();
+                    break;
+
+                case HolidayOutfitKind.AprilFools:
+                    if (i % 2 == 0)
+                    {
+                        dc.PushTransform(new RotateTransform(rot * 0.5));
+                        Pen qPen = i == 0 ? AfQMarkPen : AfQMarkGold;
+                        DrawArcLine(dc, -2.5, -3.5, 0.5, -5.5, 2.6, -2.6, qPen);
+                        dc.DrawLine(qPen, new Point(2.4, -2.4), new Point(0, 1.2));
+                        dc.DrawEllipse(i == 0 ? AfViolet : HwBand, null, new Point(0, 4.2), 1.25, 1.25);
+                        dc.Pop();
+                    }
+                    else
+                    {
+                        dc.PushTransform(new RotateTransform(p * 150.0));
+                        dc.DrawGeometry(NyMint, null, LdFourStar);
+                        dc.Pop();
+                    }
+                    break;
+
+                case HolidayOutfitKind.LaborDay:
+                    dc.PushTransform(new RotateTransform(rot * 1.2));
+                    if (i % 2 == 0)
+                    {
+                        dc.DrawEllipse(SfRed, null, new Point(0, 0), 3.6, 2.3);
+                        dc.DrawEllipse(SfGold, null, new Point(0, 0), 1.2, 1.2);
+                    }
+                    else
+                    {
+                        dc.DrawGeometry(SfGold, null, LdFourStar);
+                    }
+                    dc.Pop();
+                    break;
+
+                case HolidayOutfitKind.CatDay:
+                    dc.PushTransform(new RotateTransform(rot * 0.8));
+                    if (i % 2 == 0)
+                    {
+                        dc.DrawEllipse(VlPink, null, new Point(0, 1.2), 2.6, 2.1);
+                        dc.DrawEllipse(VlPink, null, new Point(-2.4, -1.6), 0.95, 1.1);
+                        dc.DrawEllipse(VlPink, null, new Point(0, -2.4), 0.95, 1.15);
+                        dc.DrawEllipse(VlPink, null, new Point(2.4, -1.6), 0.95, 1.1);
+                    }
+                    else
+                    {
+                        dc.DrawGeometry(SfGold, CtCrownEdge, CtFishGeo);
+                    }
+                    dc.Pop();
+                    break;
+
+                case HolidayOutfitKind.DoubleNinth:
+                    dc.PushTransform(new RotateTransform(rot * 1.5));
+                    dc.DrawGeometry(i % 2 == 0 ? DnMaple : DnAmber, null, DnMapleGeo);
+                    dc.Pop();
+                    break;
+
+                case HolidayOutfitKind.NationalDay:
+                {
+                    double burst = 0.65 + 0.55 * Math.Sin(p * Math.PI);
+                    dc.PushTransform(new RotateTransform(rot * 0.8));
+                    dc.PushTransform(new ScaleTransform(burst, burst));
+                    dc.DrawGeometry(i % 2 == 0 ? SfGold : NyCoral, null, NdStarGeo);
+                    dc.Pop();
+                    dc.Pop();
+                    break;
+                }
+
+                case HolidayOutfitKind.ProgrammerDay:
+                    if (i % 2 == 0)
+                        dc.DrawEllipse(null, PgCyanPen, new Point(0, 0), 2.4, 3.6);
+                    else
+                        dc.DrawLine(PgCyanPen, new Point(0, -3.6), new Point(0, 3.6));
                     break;
             }
 
@@ -480,8 +880,170 @@ public static partial class CatArt
                 dc.DrawEllipse(HolSoftWhite, null, new Point(-3.4, 7.5), 2.0, 4.2);
                 break;
             }
+            case HolidayOutfitKind.WinterSolstice:
+            {
+                DrawHolidayBowlSteam(dc, t, -11.0);
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 16.5), 19.5, 4.8);
+                dc.DrawEllipse(MaPlate, WsBowlBluePen, new Point(0, 8.0), 17.5, 9.2);
+                dc.DrawEllipse(LfBroth, WsBowlBluePen, new Point(0, 2.5), 16.2, 5.2);
+                dc.PushTransform(new TranslateTransform(-5.2, -1.0));
+                dc.PushTransform(new ScaleTransform(0.86, 0.86));
+                dc.DrawGeometry(WsDumpling, WsDumpEdge, WsDumplingGeo);
+                dc.Pop();
+                dc.Pop();
+                dc.PushTransform(new TranslateTransform(-7.0, 2.2));
+                dc.PushTransform(new ScaleTransform(0.82, 0.82));
+                dc.DrawGeometry(WsDumpling, WsDumpEdge, WsDumplingGeo);
+                dc.Pop();
+                dc.Pop();
+                dc.DrawEllipse(MaEarWhite, MaEarEdge, new Point(4.6, -0.3), 4.0, 3.5);
+                dc.DrawEllipse(MaEarPink, MaEarEdge, new Point(8.2, 2.5), 3.9, 3.4);
+                dc.DrawEllipse(HolSoftWhite, null, new Point(3.5, -1.4), 1.1, 0.85);
+                dc.DrawEllipse(HolSoftWhite, null, new Point(7.1, 1.4), 1.05, 0.8);
+                dc.DrawEllipse(MaOsmanthus, null, new Point(2.2, 2.6), 1.1, 1.1);
+                dc.DrawEllipse(MaOsmanthus, null, new Point(6.6, -1.8), 1.0, 1.0);
+                DrawArcLine(dc, -10.5, 11.5, 0, 14.5, 10.5, 11.5, WsBowlBluePen);
+                dc.DrawEllipse(WsBowlBlue, null, new Point(-5.5, 10.6), 1.05, 1.05);
+                dc.DrawEllipse(WsBowlBlue, null, new Point(0, 11.6), 1.15, 1.15);
+                dc.DrawEllipse(WsBowlBlue, null, new Point(5.5, 10.6), 1.05, 1.05);
+                break;
+            }
+            case HolidayOutfitKind.LanternFestival:
+            {
+                DrawHolidayBowlSteam(dc, t, -11.0);
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 16.5), 19.0, 4.8);
+                dc.DrawEllipse(LfCeladon, LfCeladonEdge, new Point(0, 8.0), 17.2, 9.0);
+                dc.DrawEllipse(LfBroth, LfCeladonEdge, new Point(0, 2.5), 15.8, 5.2);
+                dc.DrawEllipse(MaEarWhite, MaEarEdge, new Point(-5.6, 2.2), 4.2, 3.6);
+                dc.DrawEllipse(MaEarPink, MaEarEdge, new Point(5.6, 2.0), 4.2, 3.6);
+                dc.DrawEllipse(SfCream, MaEarEdge, new Point(0, 0.4), 4.4, 3.8);
+                dc.DrawEllipse(MaOsmanthus, null, new Point(-2.2, 1.5), 1.3, 1.3);
+                dc.DrawEllipse(MaOsmanthus, null, new Point(3.4, -0.5), 1.2, 1.2);
+                dc.DrawEllipse(HolSoftWhite, null, new Point(-1.2, -0.8), 1.3, 1.0);
+                DrawArcLine(dc, -10.0, 11.0, 0, 13.8, 10.0, 11.0, LfCeladonEdge);
+                break;
+            }
+            case HolidayOutfitKind.Laba:
+            {
+                DrawHolidayBowlSteam(dc, t, -11.0);
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 16.5), 19.0, 4.8);
+                dc.DrawEllipse(LbClayBowl, LbClayEdge, new Point(0, 8.0), 17.5, 9.2);
+                dc.DrawEllipse(LbPorridge, LbClayEdge, new Point(0, 2.4), 16.0, 5.2);
+                dc.DrawEllipse(LbJujube, null, new Point(-4.6, 2.0), 3.4, 2.2);
+                dc.DrawEllipse(LbJujube, null, new Point(5.0, 2.6), 3.0, 2.0);
+                dc.DrawEllipse(LbLotus, null, new Point(0.4, 0.6), 2.6, 2.1);
+                dc.DrawEllipse(SfGold, null, new Point(-1.2, 3.8), 1.6, 1.4);
+                dc.DrawEllipse(DbLeafLight, null, new Point(4.2, 0.4), 1.5, 1.3);
+                DrawArcLine(dc, -9.5, 11.5, 0, 14.0, 9.5, 11.5, LbClayEdge);
+                break;
+            }
+            case HolidayOutfitKind.AprilFools:
+            {
+                double bob = Math.Sin(t * 5.0) * 1.6;
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 17.0), 18.0, 4.6);
+                dc.DrawRoundedRectangle(NyMint, AfEdge, new Rect(-13.0, 1.0, 26.0, 15.0), 3.0, 3.0);
+                dc.DrawRectangle(SfRed, null, new Rect(-2.5, 1.0, 5.0, 15.0));
+                dc.PushTransform(new TranslateTransform(-11.0, 1.0));
+                dc.PushTransform(new RotateTransform(-26.0));
+                dc.DrawRoundedRectangle(NyMint, AfEdge, new Rect(-2.0, -5.0, 24.0, 4.8), 1.8, 1.8);
+                dc.Pop();
+                dc.Pop();
+                dc.DrawLine(AfSpringPen, new Point(0, 1.0), new Point(-3.5, -5.0));
+                dc.DrawLine(AfSpringPen, new Point(-3.5, -5.0), new Point(3.5, -9.5));
+                dc.DrawLine(AfSpringPen, new Point(3.5, -9.5), new Point(0, -14.5 + bob));
+                dc.DrawEllipse(SfGold, AfEdge, new Point(0, -17.5 + bob), 6.2, 6.2);
+                dc.DrawEllipse(SfCream, null, new Point(-2.0, -19.5 + bob), 1.8, 1.5);
+                break;
+            }
+            case HolidayOutfitKind.LaborDay:
+            {
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 17.0), 15.5, 4.2);
+                dc.DrawRoundedRectangle(LbClayBowl, DnPotEdge, new Rect(-9.0, 10.5, 18.0, 5.8), 1.6, 1.6);
+                dc.DrawRoundedRectangle(SfGold, LdEdge, new Rect(-2.8, 3.0, 5.6, 8.2), 1.2, 1.2);
+                DrawArcLine(dc, -8.5, -10.0, -14.5, -5.0, -6.5, 0.5, SfGoldPen);
+                DrawArcLine(dc, 8.5, -10.0, 14.5, -5.0, 6.5, 0.5, SfGoldPen);
+                dc.DrawGeometry(SfGold, LdEdge, LdTrophyCup);
+                dc.DrawEllipse(HolSoftWhite, null, new Point(-4.0, -7.2), 2.0, 4.2);
+                dc.PushTransform(new TranslateTransform(0, -5.5));
+                dc.PushTransform(new ScaleTransform(0.75, 0.75));
+                dc.DrawGeometry(SfRed, null, NdStarGeo);
+                dc.Pop();
+                dc.Pop();
+                break;
+            }
+            case HolidayOutfitKind.CatDay:
+            {
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 17.0), 17.5, 4.6);
+                dc.DrawEllipse(CtTin, CtTinEdge, new Point(0, 12.2), 14.5, 4.8);
+                dc.DrawRectangle(CtTin, CtTinEdge, new Rect(-14.5, 0.5, 29.0, 11.7));
+                dc.DrawEllipse(CtTuna, CtTinEdge, new Point(0, 0.5), 14.5, 4.8);
+                dc.PushTransform(new TranslateTransform(11.0, -2.5));
+                dc.PushTransform(new RotateTransform(-22.0));
+                dc.DrawEllipse(CtLidSilver, CtTinEdge, new Point(0, -4.5), 9.0, 4.0);
+                dc.Pop();
+                dc.Pop();
+                dc.PushTransform(new TranslateTransform(0, 10.2));
+                dc.DrawGeometry(SfGold, CtCrownEdge, CtFishGeo);
+                dc.Pop();
+                break;
+            }
+            case HolidayOutfitKind.DoubleNinth:
+            {
+                DrawHolidayBowlSteam(dc, t, -14.0);
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 16.5), 21.0, 5.0);
+                DrawArcLine(dc, 6.0, -3.5, 16.5, -6.0, 10.5, 6.5, DnPotEdge);
+                dc.DrawLine(DnSpoutPen, new Point(-11.0, 5.0), new Point(-19.5, -2.5));
+                dc.DrawEllipse(DnTeapot, DnPotEdge, new Point(-2.0, 5.5), 12.2, 9.6);
+                dc.DrawEllipse(DnTeapot, DnPotEdge, new Point(-2.0, -4.0), 7.2, 3.0);
+                dc.DrawEllipse(SfGold, DnPotEdge, new Point(-2.0, -7.2), 2.5, 2.2);
+                dc.DrawRoundedRectangle(LfCeladon, LfCeladonEdge, new Rect(10.0, 7.2, 10.5, 8.2), 3.6, 3.6);
+                dc.DrawEllipse(LfBroth, LfCeladonEdge, new Point(15.2, 7.6), 5.2, 2.0);
+                break;
+            }
+            case HolidayOutfitKind.NationalDay:
+            {
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 16.5), 19.5, 4.8);
+                dc.DrawEllipse(MaPlate, MaEarEdge, new Point(0, 12.0), 18.5, 5.4);
+                dc.DrawRoundedRectangle(NdCake, LdEdge, new Rect(-13.5, 2.5, 27.0, 10.0), 4.0, 3.2);
+                dc.DrawRoundedRectangle(NdCake, LdEdge, new Rect(-9.5, -5.5, 19.0, 9.0), 3.2, 2.8);
+                dc.DrawEllipse(SfRed, LdEdge, new Point(0, -5.5), 9.4, 3.2);
+                dc.DrawEllipse(SfRed, null, new Point(-4.2, 3.8), 2.4, 2.2);
+                dc.DrawEllipse(SfRed, null, new Point(4.6, 3.5), 2.4, 2.2);
+                dc.PushTransform(new TranslateTransform(0, -11.5));
+                dc.PushTransform(new ScaleTransform(1.05, 1.05));
+                dc.DrawGeometry(SfGold, SfEdge, NdStarGeo);
+                dc.Pop();
+                dc.Pop();
+                break;
+            }
+            case HolidayOutfitKind.ProgrammerDay:
+            {
+                double glow = 0.55 + 0.45 * Math.Sin(t * 3.6);
+                dc.DrawEllipse(HolGroundShadow, null, new Point(0, 16.5), 15.5, 4.2);
+                dc.DrawEllipse(PgDuckYellow, PgDuckEdge, new Point(0, 6.5), 12.2, 9.0);
+                dc.DrawEllipse(PgDuckYellow, PgDuckEdge, new Point(-3.5, -6.5), 7.8, 7.2);
+                dc.DrawEllipse(PgDuckYellow, PgDuckEdge, new Point(3.0, 6.2), 6.2, 3.8);
+                dc.DrawEllipse(PgBeakOrange, PgDuckEdge, new Point(-11.2, -5.5), 4.2, 2.3);
+                dc.DrawEllipse(PgFrame, null, new Point(-6.2, -8.5), 1.5, 1.5);
+                dc.DrawEllipse(HolSoftWhite, null, new Point(-6.7, -9.0), 0.55, 0.55);
+                dc.PushOpacity(glow);
+                dc.PushTransform(new TranslateTransform(9.0, -13.0));
+                dc.DrawGeometry(PgCyan, null, LdFourStar);
+                dc.Pop();
+                dc.Pop();
+                break;
+            }
         }
 
         dc.Pop();
+    }
+
+    private static void DrawHolidayBowlSteam(DrawingContext dc, double t, double topY)
+    {
+        for (int s = -1; s <= 1; s += 2)
+        {
+            double drift = Math.Sin(t * 2.2 + s * 1.4) * 2.2;
+            DrawArcLine(dc, s * 4.5, topY + 6.0, s * 4.5 + drift, topY, s * 4.5 - drift * 0.5, topY - 7.5, WsSteamPen);
+        }
     }
 }
